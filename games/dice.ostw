@@ -1,0 +1,34 @@
+// ============================================================================
+//  Dice: rolls, coin flips and an animated roll for board-game modes (Roll the Dice, Mario Party).
+// ============================================================================
+
+// A roll from 1 to sides.
+Number DiceRoll(Number sides = 6): RandomInteger(1, sides);
+// Two dice added together.
+Number DiceRollTwo(Number sides = 6): RandomInteger(1, sides) + RandomInteger(1, sides);
+// The better of two rolls.
+Number DiceRollWithAdvantage(Number sides = 20): Max(RandomInteger(1, sides), RandomInteger(1, sides));
+// The worse of two rolls.
+Number DiceRollWithDisadvantage(Number sides = 20): Min(RandomInteger(1, sides), RandomInteger(1, sides));
+// Heads (true) or tails.
+Boolean DiceCoinFlip(): RandomInteger(0, 1) == 1;
+// "Heads" or "Tails" for a flip result.
+String DiceCoinText(Boolean heads): heads ? "Heads" : "Tails";
+
+// Flashes random numbers big on screen like a rolling die, then lands on a roll stored in result. Waits about 1.5 seconds.
+void DiceRollAnimated(ref Number result, in Any viewer, in Number sides = 6)
+{
+    BigMessage(viewer, <"<0>", RandomInteger(1, sides)>);
+    Wait(0.15, WaitBehavior.IgnoreCondition);
+    BigMessage(viewer, <"<0>", RandomInteger(1, sides)>);
+    Wait(0.15, WaitBehavior.IgnoreCondition);
+    BigMessage(viewer, <"<0>", RandomInteger(1, sides)>);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    BigMessage(viewer, <"<0>", RandomInteger(1, sides)>);
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    BigMessage(viewer, <"<0>", RandomInteger(1, sides)>);
+    Wait(0.3, WaitBehavior.IgnoreCondition);
+    result = RandomInteger(1, sides);
+    BigMessage(viewer, <"Rolled <0>!", result>);
+    Wait(0.45, WaitBehavior.IgnoreCondition);
+}

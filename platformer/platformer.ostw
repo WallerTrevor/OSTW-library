@@ -1,0 +1,62 @@
+import "../vectors/vectors.ostw";
+import "../input/input.ostw";
+
+// ============================================================================
+//  Platformer: movement tech for parkour and side-scrolling modes: double jumps, wall jumps, air dashes,
+//  coyote time and keeping players on a 2D plane. "used" flags are variables of yours; clear them when the player lands.
+// ============================================================================
+
+// The player is falling (in the air and going down).
+Boolean PlatformerIsFalling(Player player = EventPlayer()): IsInAir(player) && YOf(VelocityOf(player)) < 0;
+// The player left the ground less than window seconds ago (leftGroundAt is a variable you set when they leave it), so a late jump still counts.
+Boolean PlatformerCoyoteTime(Number leftGroundAt, Number window = 0.15): TotalTimeElapsed() - leftGroundAt <= window;
+// The player may jump: on the ground, or just left it.
+Boolean PlatformerCanJump(Player player, Number leftGroundAt, Number window = 0.15): IsOnGround(player) || PlatformerCoyoteTime(leftGroundAt, window);
+// How far the player has drifted off a 2D plane.
+Number PlatformerPlaneDrift(Player player, Vector planePoint, Vector planeNormal): DotProduct(PositionOf(player) - planePoint, Normalize(planeNormal));
+
+// A second jump in the air, once until they land.
+void PlatformerDoubleJump(ref Boolean used, in Player player, in Number speed = 10)
+{
+    if (IsInAir(player) && !used)
+    {
+        used = true;
+        ApplyImpulse(player, Up(), speed, Relative.ToWorld, ContraryMotion.Cancel);
+        PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.White, PositionOf(player), 1.5);
+    }
+}
+
+// Kicks off a wall: up and back from the way the player faces.
+void PlatformerWallJump(in Player player, in Number speed = 11)
+{
+    if (IsOnWall(player))
+    {
+        ApplyImpulse(player, Normalize(Up() * 1.2 - VectorFlatFacing(player)), speed, Relative.ToWorld, ContraryMotion.Cancel);
+    }
+}
+
+// A dash in the air the way the movement keys point, once until they land.
+void PlatformerAirDash(ref Boolean used, in Player player, in Number speed = 14)
+{
+    if (IsInAir(player) && !used)
+    {
+        used = true;
+        ApplyImpulse(player, InputHasMovement(player) ? InputMoveDirection(player) : VectorFlatFacing(player), speed, Relative.ToWorld, ContraryMotion.Cancel);
+    }
+}
+
+// Pulls the player back onto a 2D plane if they've drifted (call it in a loop for side-scrollers).
+void PlatformerSnapToPlane(in Player player, in Vector planePoint, in Vector planeNormal)
+{
+    if (AbsoluteValue(PlatformerPlaneDrift(player, planePoint, planeNormal)) > 0.3)
+    {
+        Teleport(player, PositionOf(player) - Normalize(planeNormal) * PlatformerPlaneDrift(player, planePoint, planeNormal));
+    }
+}
+
+// Sets jump height and gravity as percents (floaty or snappy platforming).
+void PlatformerSetPhysics(in Player player, in Number jumpPercent = 100, in Number gravityPercent = 100)
+{
+    SetJumpVerticalSpeed(player, jumpPercent);
+    SetGravity(player, gravityPercent);
+}

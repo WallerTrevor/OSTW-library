@@ -1,0 +1,61 @@
+import "../math/math.ostw";
+import "../vectors/vectors.ostw";
+import "../math/noise.ostw";
+
+// ============================================================================
+//  Steering: movement directions for bots, flying effects and homing things (classic steering behaviors).
+//  Each gives a flat direction to walk (the ...3D ones point anywhere); feed it to BotWalk, a throttle or a velocity,
+//  and mix several with SteerBlend (for example chase the player, but keep away from other bots and walls).
+// ============================================================================
+
+// Straight toward target.
+Vector SteerSeek(Vector from, Vector target): VectorFlatDirectionTowards(from, target);
+// Straight away from threat.
+Vector SteerFlee(Vector from, Vector threat): VectorFlatDirectionTowards(threat, from);
+// Toward target, shrinking to nothing as it arrives inside slowRadius (use the length as a throttle amount).
+Vector SteerArrive(Vector from, Vector target, Number slowRadius = 5): VectorFlatDirectionTowards(from, target) * MathClamp01(VectorFlatDistance(from,
+    target) / slowRadius);
+// Toward where target is heading (its position led by its velocity), not where it is now: catches players who run.
+Vector SteerPursue(Vector from, Player target, Number speed = 5.5): VectorFlatDirectionTowards(from, PositionOf(target) + VelocityOf(target) * Min(2,
+    VectorFlatDistance(from, PositionOf(target)) / speed));
+// Away from where chaser is heading.
+Vector SteerEvade(Vector from, Player chaser, Number speed = 5.5): VectorFlatDirectionTowards(PositionOf(chaser) + VelocityOf(chaser) * Min(2,
+    VectorFlatDistance(from, PositionOf(chaser)) / speed), from);
+// Around center at radius (side 1 or -1 picks the way round), drifting in or out to stay on the circle.
+Vector SteerOrbit(Vector from, Vector center, Number radius, Number side = 1): Normalize(VectorRightOf(VectorFlatDirectionTowards(from, center)) * side +
+    VectorFlatDirectionTowards(from, center) * MathClamp((VectorFlatDistance(from, center) - radius) / radius, -1, 1));
+// A direction that wanders smoothly on its own (each seed wanders differently).
+Vector SteerWander(Number seed, Number speed = 0.2): NoiseWanderDirection(seed, speed);
+// Away from the closest of others within radius, stronger the closer it is (keeps bots from bunching up). 0 when nobody's close.
+Vector SteerSeparate(Vector from, Player[] others, Number radius = 3): VectorFlatDirectionTowards(PositionOf(FirstOf(SortedArray(FilteredArray(others,
+    DistanceBetween(PositionOf(ArrayElement()), from) > 0.1), DistanceBetween(PositionOf(ArrayElement()), from)))), from) * MathClamp01(1 -
+    VectorFlatDistance(PositionOf(FirstOf(SortedArray(FilteredArray(others, DistanceBetween(PositionOf(ArrayElement()), from) > 0.1),
+    DistanceBetween(PositionOf(ArrayElement()), from)))), from) / radius);
+// Toward the middle of up to 4 players (keeping a group together).
+Vector SteerCohesion(Vector from, Player[] group): VectorFlatDirectionTowards(from, (PositionOf(group[0]) + (CountOf(group) > 1 ? PositionOf(group[1]) :
+    Vector(0, 0, 0)) + (CountOf(group) > 2 ? PositionOf(group[2]) : Vector(0, 0, 0)) + (CountOf(group) > 3 ? PositionOf(group[3]) : Vector(0, 0, 0))) /
+    Max(1, Min(4, CountOf(group))));
+// The way up to 4 players are moving on average (moving together like a flock).
+Vector SteerAlignment(Player[] group): Normalize(VectorFlat(VelocityOf(group[0]) + (CountOf(group) > 1 ? VelocityOf(group[1]) : Vector(0, 0, 0)) +
+    (CountOf(group) > 2 ? VelocityOf(group[2]) : Vector(0, 0, 0)) + (CountOf(group) > 3 ? VelocityOf(group[3]) : Vector(0, 0, 0))));
+// direction bent away from a wall that a ray lookAhead meters ahead (at height above from) runs into; unchanged when the way is clear.
+Vector SteerAvoidWalls(Vector from, Vector direction, Number lookAhead = 4, Number height = 1): DistanceBetween(from + Vector(0, height, 0),
+    RayCastHitPosition(from + Vector(0, height, 0), from + Vector(0, height, 0) + Normalize(VectorFlat(direction)) * lookAhead, null, AllPlayers(Team.All),
+    false)) < lookAhead - 0.1 ? Normalize(Normalize(VectorFlat(direction)) + VectorFlat(RayCastHitNormal(from + Vector(0, height, 0), from + Vector(0,
+    height, 0) + Normalize(VectorFlat(direction)) * lookAhead, null, AllPlayers(Team.All), false)) * 1.5) : Normalize(VectorFlat(direction));
+// Two directions mixed by weight.
+Vector SteerBlend(Vector a, Number aWeight, Vector b, Number bWeight): Normalize(a * aWeight + b * bWeight);
+// Three directions mixed by weight.
+Vector SteerBlend3(Vector a, Number aWeight, Vector b, Number bWeight, Vector c, Number cWeight): Normalize(a * aWeight + b * bWeight + c * cWeight);
+
+// ---------- Flying (3D) ----------
+
+// Straight toward target in 3D.
+Vector SteerSeek3D(Vector from, Vector target): DirectionTowards(from, target);
+// Toward where target is heading, in 3D (homing missiles, drones).
+Vector SteerPursue3D(Vector from, Player target, Number speed = 20): DirectionTowards(from, EyePosition(target) + VelocityOf(target) * Min(2,
+    DistanceBetween(from, EyePosition(target)) / speed));
+// A velocity turned toward direction at maxSpeed, changing by at most maxTurn meters per second each second (things that
+// can't turn on the spot: missiles, drones, cars). seconds is the time since the last call.
+Vector SteerVelocity(Vector velocity, Vector direction, Number maxSpeed, Number maxTurn, Number seconds = 0.016): VectorClampLength(velocity +
+    VectorClampLength(Normalize(direction) * maxSpeed - velocity, maxTurn * seconds), maxSpeed);

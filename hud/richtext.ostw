@@ -1,0 +1,69 @@
+import "../core/core.ostw";
+
+// ============================================================================
+//  Rich text: colored words and game textures (icons) inside any HUD text, message or in-world text.
+//  Overwatch's text supports tags like <fgFF0000FF> (color) and <tx...> (texture), but custom strings
+//  can't contain the "<" character. This uses the "TX" trick (by Zezombye): a dummy bot's forced name hands back a "<".
+//
+//  Setup, once at the start of the game (needs one free dummy bot slot for a moment):
+//      globalvar define bracket;
+//      rule: "Rich text" { RichTextSetup(bracket); }
+//  Then:  SmallMessage(EventPlayer(), <"<0> wins!", RichTextColored(bracket, "FFD700FF", "Gold")>);
+//  Colors are hex RRGGBBAA, e.g. "FF0000FF" red, "00FF00FF" green, "FFFFFF80" half-see-through white.
+// ============================================================================
+
+// Fills bracket with the "<" character. Spawns a dummy bot for an instant and removes it again.
+void RichTextSetup(ref Any bracket)
+{
+    CreateDummyBot(CoreAnyValue(AllHeroes()), NumberOfSlots(Team.Team1) ? Team.Team1 : (NumberOfSlots(Team.Team2) ? Team.Team2 : CoreAnyValue(true)), CoreAnyValue(false), null, null);
+    StartForcingDummyBotName(LastCreatedEntity(), "­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­〼");
+    bracket = StringSplit(CoreAnyValue(FirstOf(LastCreatedEntity())), CoreAnyValue([]));
+    StartForcingDummyBotName(LastCreatedEntity(), "­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­ࡀ");
+    bracket = StringSlice(StringReplace("­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­〼", bracket, CoreAnyValue(FirstOf(LastCreatedEntity()))), 63, CoreAnyValue(true));
+    DestroyDummyBot(TeamOf(LastCreatedEntity()), SlotOf(LastCreatedEntity()));
+}
+
+// ---------- Tags ----------
+
+// Starts coloring everything after it. hexRGBA like "FF0000FF".
+String RichTextColorTag(Any bracket, String hexRGBA): <"<0>fg<1>>", bracket, hexRGBA>;
+// Text in a color, then back to white.
+String RichTextColored(Any bracket, String hexRGBA, String text): <"<0>fg<1>><2><0>fgFFFFFFFF>", bracket, hexRGBA, text>;
+// A game texture by its id, e.g. RichTextTexture(bracket, "0C0000000002A9FA"). Ids from the examples:
+// C00000000004783, 0C0000000002A9FA, 0C0000000002A9F5, 0C0000000002E11D, 0C00000000017112, 0C0000000000906E.
+String RichTextTexture(Any bracket, String textureId): <"<0>tx<1>>", bracket, textureId>;
+
+// ---------- Ready-made colors ----------
+
+// Red text.
+String RichTextRed(Any bracket, String text): RichTextColored(bracket, "FF4040FF", text);
+// Green text.
+String RichTextGreen(Any bracket, String text): RichTextColored(bracket, "40FF40FF", text);
+// Blue text.
+String RichTextBlue(Any bracket, String text): RichTextColored(bracket, "4090FFFF", text);
+// Yellow text.
+String RichTextYellow(Any bracket, String text): RichTextColored(bracket, "FFE040FF", text);
+// Orange text.
+String RichTextOrange(Any bracket, String text): RichTextColored(bracket, "FF9020FF", text);
+// Purple text.
+String RichTextPurple(Any bracket, String text): RichTextColored(bracket, "B060FFFF", text);
+// Gray text.
+String RichTextGray(Any bracket, String text): RichTextColored(bracket, "A0A0A0FF", text);
+
+// ---------- Presets ----------
+
+// text in its loot rarity's color (0 Common white, 1 Uncommon green, 2 Rare blue, 3 Epic purple, 4 Legendary orange).
+String RichTextRarity(Any bracket, Number rarity, String text): RichTextColored(bracket, ["FFFFFFFF", "40FF40FF", "4090FFFF", "B060FFFF",
+    "FF9020FF"][Min(4, Max(0, rarity))], text);
+// The player's name in their team's color (blue Team 1, red Team 2, white free-for-all).
+String RichTextTeamName(Any bracket, Player player): RichTextColored(bracket, TeamOf(player) == Team.Team1 ? "4EA6FFFF" : (TeamOf(player) == Team.Team2 ?
+    "FF5050FF" : "FFFFFFFF"), <"<0>", player>);
+// The player's health number, green / yellow / red by how hurt they are.
+String RichTextHealthNumber(Any bracket, Player player): RichTextColored(bracket, NormalizedHealth(player) > 0.6 ? "40FF40FF" : (NormalizedHealth(player) > 0.3 ?
+    "FFE040FF" : "FF4040FF"), <"<0>", RoundToInteger(Health(player), Rounding.Up)>);
+// "[F] open the door" with the key in yellow.
+String RichTextKeyHint(Any bracket, Button button, String action): <"<0> <1>", RichTextColored(bracket, "FFE040FF", <"[<0>]", InputBindingString(button)>), action>;
+// A red damage number: "-50".
+String RichTextDamageNumber(Any bracket, Number amount): RichTextColored(bracket, "FF4040FF", <"-<0>", RoundToInteger(amount, Rounding.Nearest)>);
+// A green healing number: "+50".
+String RichTextHealNumber(Any bracket, Number amount): RichTextColored(bracket, "40FF40FF", <"+<0>", RoundToInteger(amount, Rounding.Nearest)>);

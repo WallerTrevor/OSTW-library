@@ -1,0 +1,104 @@
+import "../vectors/vectors.ostw";
+
+// ============================================================================
+//  Players: humans vs bots, teams, enemies, closest players, player state.
+//  Macros only. Works in team modes and free-for-all (in FFA everyone else is an enemy).
+//  Careful: macros that take a player and use FilteredArray/SortedArray (e.g. PlayerClosestVisibleEnemy) shouldn't be passed
+//  ArrayElement() from another array function: Overwatch can't nest them.
+// ============================================================================
+
+// ---------- Humans and bots ----------
+
+// Not a dummy bot.
+Boolean PlayerIsHuman(Player player = EventPlayer()): !IsDummyBot(player);
+// Real players on a team (no dummy bots).
+Player[] PlayerHumansOn(Team team = Team.All): FilteredArray(AllPlayers(team), !IsDummyBot(ArrayElement()));
+// Dummy bots on a team.
+Player[] PlayerBotsOn(Team team = Team.All): FilteredArray(AllPlayers(team), IsDummyBot(ArrayElement()));
+// Living human players on team.
+Player[] PlayerLivingHumansOn(Team team = Team.All): FilteredArray(AllLivingPlayers(team), !IsDummyBot(ArrayElement()));
+// How many human players are on team.
+Number PlayerHumanCount(Team team = Team.All): CountOf(PlayerHumansOn(team));
+// How many dummy bots are on team.
+Number PlayerBotCount(Team team = Team.All): CountOf(PlayerBotsOn(team));
+// Players who have actually spawned in (not still picking a hero).
+Player[] PlayerSpawnedOn(Team team = Team.All): FilteredArray(AllPlayers(team), HasSpawned(ArrayElement()));
+// Alive players near a spot (PlayersWithinRadius also counts dead players).
+Player[] PlayerLivingNear(Vector position, Number radius, Team team = Team.All): FilteredArray(PlayersWithinRadius(position, radius, team, RadiusLOS.Off),
+    IsAlive(ArrayElement()));
+
+// ---------- Teams ----------
+
+// True if a and b fight each other (different teams, or anyone else in free-for-all).
+Boolean PlayerAreEnemies(Player a, Player b): a != b && (TeamOf(a) == Team.All || TeamOf(a) != TeamOf(b));
+// True if a and b are on the same team (never in free-for-all).
+Boolean PlayerAreTeammates(Player a, Player b): a != b && TeamOf(a) != Team.All && TeamOf(a) == TeamOf(b);
+// Living enemies of a player (works in free-for-all too).
+Player[] PlayerEnemiesOf(Player player = EventPlayer()): FilteredArray(AllLivingPlayers(Team.All), ArrayElement() != player &&
+    (TeamOf(player) == Team.All || TeamOf(ArrayElement()) != TeamOf(player)));
+// Living teammates of a player, not counting them (empty in free-for-all).
+Player[] PlayerTeammatesOf(Player player = EventPlayer()): FilteredArray(AllLivingPlayers(TeamOf(player)), ArrayElement() != player && TeamOf(player) != Team.All);
+// 1 for Team 1, 2 for Team 2, 0 for free-for-all.
+Number PlayerTeamNumber(Team team): team == Team.Team1 ? 1 : (team == Team.Team2 ? 2 : 0);
+// Team.Team1 for 1, Team.Team2 for 2.
+Team PlayerTeamFromNumber(Number number): number == 1 ? Team.Team1 : (number == 2 ? Team.Team2 : Team.All);
+// The team with fewer players right now (Team 1 on a tie). For auto-balancing.
+Team PlayerSmallerTeam(): NumberOfPlayers(Team.Team1) <= NumberOfPlayers(Team.Team2) ? Team.Team1 : Team.Team2;
+
+// ---------- Closest and farthest ----------
+
+// The player in the list closest to position.
+Player PlayerClosestIn(Player[] players, Vector position): FirstOf(SortedArray(players, DistanceBetween(ArrayElement(), position)));
+// The player in the list farthest from position.
+Player PlayerFarthestIn(Player[] players, Vector position): LastOf(SortedArray(players, DistanceBetween(ArrayElement(), position)));
+// The closest living enemy (works in free-for-all too).
+Player PlayerClosestEnemy(Player player = EventPlayer()): FirstOf(SortedArray(PlayerEnemiesOf(player), DistanceBetween(ArrayElement(), player)));
+// The closest enemy within range that the player can actually see.
+Player PlayerClosestVisibleEnemy(Player player = EventPlayer(), Number range = 1000): FirstOf(SortedArray(FilteredArray(PlayerEnemiesOf(player),
+    DistanceBetween(ArrayElement(), player) <= range && IsInLineOfSight(EyePosition(player), EyePosition(ArrayElement()), BarrierLOS.NoBarriersBlock)),
+    DistanceBetween(ArrayElement(), player)));
+// The most hurt teammate within range (healers, repair packs). Null if nobody is hurt.
+Player PlayerMostHurtTeammate(Player player = EventPlayer(), Number range = 30): FirstOf(SortedArray(FilteredArray(PlayerTeammatesOf(player),
+    NormalizedHealth(ArrayElement()) < 1 && DistanceBetween(ArrayElement(), player) <= range), NormalizedHealth(ArrayElement())));
+// The player with the highest score.
+Player PlayerTopScorer(Player[] players = AllPlayers(Team.All)): LastOf(SortedArray(players, ScoreOf(ArrayElement())));
+// A random living player on team.
+Player PlayerRandomLiving(Team team = Team.All): RandomValueInArray(AllLivingPlayers(team));
+
+// ---------- State ----------
+
+// Moving faster than a slow walk.
+Boolean PlayerIsMoving(Player player = EventPlayer(), Number threshold = 0.5): SpeedOf(player) > threshold;
+// Barely moving.
+Boolean PlayerIsStandingStill(Player player = EventPlayer(), Number threshold = 0.5): SpeedOf(player) <= threshold && IsOnGround(player);
+// Off the ground (jumping, falling, flying).
+Boolean PlayerIsAirborne(Player player = EventPlayer()): !IsOnGround(player);
+// Health as 0-100.
+Number PlayerHealthPercent(Player player = EventPlayer()): NormalizedHealth(player) * 100;
+// Health is at or below fraction of max.
+Boolean PlayerIsLowHealth(Player player = EventPlayer(), Number fraction = 0.35): NormalizedHealth(player) < fraction;
+// At full health.
+Boolean PlayerIsFullHealth(Player player = EventPlayer()): NormalizedHealth(player) >= 1;
+// True while the host is spectating instead of playing.
+Boolean PlayerIsHostSpectating(): !ArrayContains(AllPlayers(Team.All), HostPlayer());
+// How high the player is above the floor under them.
+Number PlayerHeightAboveGround(Player player = EventPlayer()): YOf(PositionOf(player)) - YOf(RayCastHitPosition(PositionOf(player) + Vector(0, 0.1, 0),
+    PositionOf(player) + Vector(0, -200, 0), null, AllPlayers(Team.All), false));
+// Where the player will be in seconds if they keep moving the same way.
+Vector PlayerPredictedPosition(Player player, Number seconds): PositionOf(player) + VelocityOf(player) * seconds;
+// A spot near center spread out by slot, so players spawning together don't stack (slot 0 stays in the middle).
+Vector PlayerSlotSpreadSpot(Vector center, Player player = EventPlayer(), Number spacing = 1.5): center + DirectionFromAngles(SlotOf(player) * 60, 0) *
+    (SlotOf(player) > 0 ? spacing : 0);
+
+// ---------- Spawning ----------
+
+// The spot farthest from the nearest living enemy (respawns, pickups).
+Vector PlayerSafestSpot(Vector[] spots, Team enemyTeam): LastOf(SortedArray(spots, DistanceBetween(ArrayElement(), ClosestPlayerTo(ArrayElement(), enemyTeam))));
+// The spot closest to the player's living teammates (spawn near your team).
+Vector PlayerSpotNearTeam(Vector[] spots, Player player = EventPlayer()): FirstOf(SortedArray(spots, DistanceBetween(ArrayElement(),
+    ClosestPlayerTo(ArrayElement(), TeamOf(player)))));
+
+// The closest living player in the player's view within degrees and range (hot potato passing, tagging).
+Player PlayerInFrontWithin(Player player = EventPlayer(), Number degrees = 30, Number range = 15): FirstOf(SortedArray(FilteredArray(AllLivingPlayers(Team.All),
+    ArrayElement() != player && DistanceBetween(ArrayElement(), player) <= range && IsInViewAngle(player, EyePosition(ArrayElement()), degrees)),
+    DistanceBetween(ArrayElement(), player)));

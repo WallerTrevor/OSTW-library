@@ -1,0 +1,84 @@
+import "../hud/text.ostw";
+import "../effects/effects.ostw";
+
+// ============================================================================
+//  Race: checkpoints, laps, lap times, places and ghost replays (surf maps, racing, parkour).
+//  Per racer keep, in player variables: checkpoints reached, when the lap started, and the best lap time.
+//  Checkpoints are a list of spots in order; reaching the last one starts the next lap.
+// ============================================================================
+
+// The checkpoint the racer is heading for.
+Vector RaceNextCheckpoint(Vector[] checkpoints, Number reached): checkpoints[reached % CountOf(checkpoints)];
+// The player is touching a checkpoint.
+Boolean RaceIsAtCheckpoint(Player player, Vector checkpoint, Number radius = 3): DistanceBetween(PositionOf(player), checkpoint) <= radius;
+// The lap the racer is on (1, 2, ...).
+Number RaceLap(Number reached, Number checkpointsPerLap): RoundToInteger(reached / checkpointsPerLap, Rounding.Down) + 1;
+// Finished every lap.
+Boolean RaceIsFinished(Number reached, Number checkpointsPerLap, Number laps): reached >= checkpointsPerLap * laps;
+// How far through the whole race, 0 to 1.
+Number RaceProgress(Number reached, Number checkpointsPerLap, Number laps): Min(1, reached / (checkpointsPerLap * laps));
+// A ranking score: more checkpoints is better, then closer to the next one.
+Number RaceScore(Player player, Number reached, Vector nextCheckpoint): reached * 10000 - DistanceBetween(PositionOf(player), nextCheckpoint);
+// The racer's place (1 = first). score uses ArrayElement(): RacePlace(EventPlayer(), racers, ArrayElement().raceScore).
+Number RacePlace(Player player, Player[] racers, Number score): IndexOfArrayValue(SortedArray(racers, -score), player) + 1;
+// Seconds into the current lap.
+Number RaceLapTime(Number lapStart): TotalTimeElapsed() - lapStart;
+// "Lap 2/3".
+String RaceLapText(Number lap, Number laps): <"Lap <0>/<1>", Min(lap, laps), laps>;
+// "2nd / 8".
+String RacePlaceText(Number place, Number racers): <"<0> / <1>", TextOrdinal(place), racers>;
+// "+1.25" slower or "-0.40" faster than best.
+String RaceSplitText(Number time, Number best): <"<0><1>", time > best ? "+" : "-", TextDecimal(AbsoluteValue(time - best), 2)>;
+// A replay position: the spot recorded stepSeconds apart in path, lapStart seconds ago (ghost racers).
+Vector RaceGhostPosition(Vector[] path, Number lapStart, Number stepSeconds = 0.2): path[Min(CountOf(path) - 1,
+    RoundToInteger((TotalTimeElapsed() - lapStart) / stepSeconds, Rounding.Down))];
+
+// Counts a checkpoint: dings, and on finishing a lap shows the time and keeps the best one.
+void RaceReachCheckpoint(ref Number reached, ref Number lapStart, ref Number bestLap, in Player player, in Number checkpointsPerLap)
+{
+    reached += 1;
+    FxDingSound(player);
+    if (reached % checkpointsPerLap == 0)
+    {
+        SmallMessage(player, <"Lap time <0>", TextStopwatch(TotalTimeElapsed() - lapStart)>);
+        if (bestLap <= 0 || TotalTimeElapsed() - lapStart < bestLap)
+        {
+            bestLap = TotalTimeElapsed() - lapStart;
+            BigMessage(player, "New best lap!");
+        }
+        lapStart = TotalTimeElapsed();
+    }
+}
+
+// Records the racer's position into path (call every stepSeconds during a lap to make a ghost).
+void RaceRecordStep(ref Vector[] path, in Player player)
+{
+    path = Append(path, PositionOf(player));
+}
+
+// Marks a checkpoint: a ring, a light beam and an arrow (pass RaceNextCheckpoint(...) and it moves on as they progress).
+void RaceShowCheckpoint(in Any viewer, in Vector checkpoint, in Number radius = 3, in Color color = Color.Yellow)
+{
+    CreateEffect(viewer, Effect.Ring, color, checkpoint, radius, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(viewer, Effect.LightShaft, color, checkpoint, radius / 3, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateIcon(viewer, checkpoint + Vector(0, 3, 0), Icon.ArrowDown, IconRev.VisibleToPositionAndColor, color, true);
+}
+
+// Shows a ghost orb replaying path (a best lap) from lapStart.
+void RaceShowGhost(in Any viewer, in Vector[] path, in Number lapStart, in Number stepSeconds = 0.2, in Color color = Color.SkyBlue)
+{
+    CreateEffect(viewer, Effect.Orb, color, RaceGhostPosition(path, lapStart, stepSeconds) + Vector(0, 1, 0), 0.4, EffectRev.VisibleToPositionRadiusAndColor);
+}
+
+// Holds racers still for a 3-2-1-GO start. Waits about 3 seconds.
+void RaceStartCountdown(in Any racers)
+{
+    SetStatus(racers, null, Status.Rooted, 3);
+    BigMessage(racers, "3");
+    Wait(1, WaitBehavior.IgnoreCondition);
+    BigMessage(racers, "2");
+    Wait(1, WaitBehavior.IgnoreCondition);
+    BigMessage(racers, "1");
+    Wait(1, WaitBehavior.IgnoreCondition);
+    BigMessage(racers, "GO!");
+}

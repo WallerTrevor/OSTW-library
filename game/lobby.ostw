@@ -1,0 +1,35 @@
+// ============================================================================
+//  Lobby: humans vs bots, enough players to start, ready-up checks.
+//  Ready-up: give players a player variable (playervar define ready;) and check
+//  LobbyAllWhere(LobbyHumans(), ArrayElement().ready).
+// ============================================================================
+
+// Every human (not dummy bot) in the lobby.
+Player[] LobbyHumans(): FilteredArray(AllPlayers(Team.All), !IsDummyBot(ArrayElement()));
+// How many humans are in the lobby.
+Number LobbyHumanCount(): CountOf(LobbyHumans());
+// At least minimum humans are here.
+Boolean LobbyHasEnough(Number minimum = 2): LobbyHumanCount() >= minimum;
+// How many players meet condition (use ArrayElement() in it: LobbyCountWhere(LobbyHumans(), ArrayElement().ready)).
+Number LobbyCountWhere(Player[] players, Boolean condition): CountOf(FilteredArray(players, condition));
+// Every player meets condition.
+Boolean LobbyAllWhere(Player[] players, Boolean condition): IsTrueForAll(players, condition);
+// "Ready: 3/5".
+String LobbyReadyText(Number ready, Number total): <"Ready: <0>/<1>", ready, total>;
+// "Waiting for players (1/2)".
+String LobbyWaitingText(Number minimum = 2): <"Waiting for players (<0>/<1>)", LobbyHumanCount(), minimum>;
+// The player is the lobby host.
+Boolean LobbyIsHost(Player player = EventPlayer()): player == HostPlayer();
+
+// Greets a joining player: the mode's name big, a tip small.
+void LobbyWelcome(in Player player, in String modeName, in String tip)
+{
+    BigMessage(player, modeName);
+    SmallMessage(player, tip);
+}
+
+// Removes every dummy bot.
+void LobbyRemoveAllBots()
+{
+    DestroyAllDummyBots();
+}

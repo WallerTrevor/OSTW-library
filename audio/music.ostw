@@ -1,0 +1,91 @@
+import "../math/math.ostw";
+
+// ============================================================================
+//  Music: notes and timing for playing songs with hero sounds,
+//  and beat/hit timing for rhythm games.
+//  Notes are semitones away from A4 (A4 = 0, one semitone = one piano key).
+//  Hero voice-line pitch only goes from 0.5 to 1.5, which is A3 (-12) up to E5 (+7);
+//  shift a song with a transpose so it fits that range.
+// ============================================================================
+
+// ---------- Pitch ----------
+
+// The pitch multiplier for a note: 2 ^ (semitones / 12).
+Number MusicSemitonePitch(Number semitones): 2 ^ (semitones / 12);
+// The same, kept inside Overwatch's allowed 0.5 to 1.5.
+Number MusicSafePitch(Number semitones): Min(1.5, Max(0.5, MusicSemitonePitch(semitones)));
+// Lower pitches play slower: how long a sound of baseSeconds lasts at this note.
+Number MusicPitchedLength(Number baseSeconds, Number semitones): baseSeconds / MusicSafePitch(semitones);
+
+// Plays the player's voice lines (and hero sounds like Bastion's ultimate beep) at a note.
+void MusicSetVoicePitch(in Player player, in Number semitones)
+{
+    StartModifyingHeroVoiceLines(player, MusicSafePitch(semitones), false);
+}
+
+// ---------- Timing ----------
+
+// Seconds per beat at a tempo.
+Number MusicBeatSeconds(Number beatsPerMinute): 60 / beatsPerMinute;
+// Seconds for a note that's beats long at a tempo.
+Number MusicNoteSeconds(Number beats, Number beatsPerMinute): beats * 60 / beatsPerMinute;
+
+// ---------- Rhythm games ----------
+
+// When beat number beat happens, for a song that started at startTime (a TotalTimeElapsed() timestamp).
+Number MusicBeatTime(Number startTime, Number beat, Number beatsPerMinute): startTime + beat * 60 / beatsPerMinute;
+// Which beat the song is on right now (fractional: 3.5 = halfway between beats 3 and 4).
+Number MusicCurrentBeat(Number startTime, Number beatsPerMinute): (TotalTimeElapsed() - startTime) * beatsPerMinute / 60;
+// True within window seconds of any beat (pulse effects, "press on the beat" mechanics).
+Boolean MusicIsOnBeat(Number startTime, Number beatsPerMinute, Number window = 0.1): AbsoluteValue(MusicCurrentBeat(startTime, beatsPerMinute) -
+    MathRound(MusicCurrentBeat(startTime, beatsPerMinute))) * 60 / beatsPerMinute <= window;
+// How early (negative) or late (positive) a press is, in seconds, for a note due at noteTime.
+Number MusicTimingOffset(Number noteTime): TotalTimeElapsed() - noteTime;
+// "Perfect", "Great", "Good" or "Miss" for a timing offset (seconds either way).
+String MusicTimingGrade(Number offset, Number perfect = 0.05, Number great = 0.1, Number good = 0.15): AbsoluteValue(offset) <= perfect ? "Perfect" :
+    (AbsoluteValue(offset) <= great ? "Great" : (AbsoluteValue(offset) <= good ? "Good" : "Miss"));
+// Where a note is as it travels toward hitSpot from fromDirection, arriving at noteTime (note highways, falling notes).
+Vector MusicNoteApproachPosition(Vector hitSpot, Vector fromDirection, Number noteTime, Number metersPerSecond = 6): hitSpot +
+    fromDirection * ((noteTime - TotalTimeElapsed()) * metersPerSecond);
+
+// Note lengths in beats (a beat is a quarter note).
+Number MusicWhole: 4;
+Number MusicHalf: 2;
+Number MusicDottedQuarter: 1.5;
+Number MusicQuarter: 1;
+Number MusicDottedEighth: 0.75;
+Number MusicEighth: 0.5;
+Number MusicSixteenth: 0.25;
+
+// ---------- Notes inside the playable range (semitones from A4) ----------
+
+Number MusicNoteA3: -12;
+Number MusicNoteASharp3: -11;
+Number MusicNoteB3: -10;
+Number MusicNoteC4: -9;
+Number MusicNoteCSharp4: -8;
+Number MusicNoteD4: -7;
+Number MusicNoteDSharp4: -6;
+Number MusicNoteE4: -5;
+Number MusicNoteF4: -4;
+Number MusicNoteFSharp4: -3;
+Number MusicNoteG4: -2;
+Number MusicNoteGSharp4: -1;
+Number MusicNoteA4: 0;
+Number MusicNoteASharp4: 1;
+Number MusicNoteB4: 2;
+Number MusicNoteC5: 3;
+Number MusicNoteCSharp5: 4;
+Number MusicNoteD5: 5;
+Number MusicNoteDSharp5: 6;
+Number MusicNoteE5: 7;
+
+// ---------- Scales and chords ----------
+
+// The note degree steps up a major (or minor) scale from rootNote, in semitones (degree 7 is the octave).
+Number MusicScaleNote(Number rootNote, Number degree, Boolean minor = false): rootNote + (minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11])[degree % 7] +
+    12 * MathFloor(degree / 7);
+// A random note from rootNote's major (or minor) scale, within one octave (procedural melodies that always sound right).
+Number MusicRandomScaleNote(Number rootNote, Boolean minor = false): rootNote + (minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11])[RandomInteger(0, 6)];
+// The three notes of a major (or minor) chord on rootNote (play them on three bots at once).
+Number[] MusicChord(Number rootNote, Boolean minor = false): [rootNote, rootNote + (minor ? 3 : 4), rootNote + 7];

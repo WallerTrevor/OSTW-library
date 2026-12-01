@@ -1,0 +1,80 @@
+import "../geometry/zones.ostw";
+
+// ============================================================================
+//  Barriers: invisible walls for arenas and no-go zones, and drawn walls to show where they are.
+//  The workshop can't add real collision, so these push or snap players back every time they run;
+//  put them in a rule that loops (or an Ongoing - Each Player rule with a condition) for a solid wall.
+// ============================================================================
+
+// ---------- Checks ----------
+
+// Outside a flat circle.
+Boolean BarrierIsOutsideCircle(Vector position, Vector center, Number radius): VectorFlatDistance(position, center) > radius;
+// Outside a box.
+Boolean BarrierIsOutsideBox(Vector position, Vector corner1, Vector corner2): !ZoneIsInsideBox(position, corner1, corner2);
+// How far past the edge of the circle the position is (0 while inside).
+Number BarrierDistanceOutsideCircle(Vector position, Vector center, Number radius): Max(0, VectorFlatDistance(position, center) - radius);
+
+// ---------- Soft walls (a push back, feels like bouncing off) ----------
+
+// Pushes the player back in when they're outside a circular arena.
+void BarrierPushInsideCircle(in Player player, in Vector center, in Number radius, in Number strength = 8)
+{
+    if (VectorFlatDistance(PositionOf(player), center) > radius)
+    {
+        ApplyImpulse(player, VectorFlatDirectionTowards(PositionOf(player), center), strength, Relative.ToWorld, ContraryMotion.Cancel);
+    }
+}
+
+// Pushes the player out when they're inside a circular no-go zone (spawn protection, boss rooms).
+void BarrierPushOutOfCircle(in Player player, in Vector center, in Number radius, in Number strength = 8)
+{
+    if (VectorFlatDistance(PositionOf(player), center) < radius)
+    {
+        ApplyImpulse(player, VectorFlatDirectionTowards(center, PositionOf(player)), strength, Relative.ToWorld, ContraryMotion.Cancel);
+    }
+}
+
+// ---------- Hard walls (snaps them back to the edge) ----------
+
+// Teleports the player back to the edge when they leave a circle.
+void BarrierSnapInsideCircle(in Player player, in Vector center, in Number radius)
+{
+    if (VectorFlatDistance(PositionOf(player), center) > radius)
+    {
+        Teleport(player, ZoneClampInsideCircle(PositionOf(player), center, radius));
+    }
+}
+
+// Teleports the player back inside a box when they leave it (corners in any order).
+void BarrierSnapInsideBox(in Player player, in Vector corner1, in Vector corner2)
+{
+    if (!ZoneIsInsideBox(PositionOf(player), corner1, corner2))
+    {
+        Teleport(player, ZoneClampInsideBox(PositionOf(player), corner1, corner2));
+    }
+}
+
+// ---------- Drawn walls (effects, so players can see the edges) ----------
+
+// A wall line between two spots: beams at the floor and at head height.
+void BarrierDrawWallLine(in Vector from, in Vector to, in Color color = Color.Red, in Any visibleTo = AllPlayers(Team.All))
+{
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, from, to, color, EffectRev.VisibleTo);
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, from + Vector(0, 2, 0), to + Vector(0, 2, 0), color, EffectRev.VisibleTo);
+}
+
+// The edge of a circular arena: a ring on the ground.
+void BarrierDrawWallRing(in Vector center, in Number radius, in Color color = Color.Red, in Any visibleTo = AllPlayers(Team.All))
+{
+    CreateEffect(visibleTo, Effect.Ring, color, center, radius, EffectRev.VisibleTo);
+}
+
+// The outline of a box on the floor, at the height of corner1 (4 beams).
+void BarrierDrawWallBox(in Vector corner1, in Vector corner2, in Color color = Color.Red, in Any visibleTo = AllPlayers(Team.All))
+{
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, corner1, Vector(XOf(corner2), YOf(corner1), ZOf(corner1)), color, EffectRev.VisibleTo);
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, Vector(XOf(corner2), YOf(corner1), ZOf(corner1)), Vector(XOf(corner2), YOf(corner1), ZOf(corner2)), color, EffectRev.VisibleTo);
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, Vector(XOf(corner2), YOf(corner1), ZOf(corner2)), Vector(XOf(corner1), YOf(corner1), ZOf(corner2)), color, EffectRev.VisibleTo);
+    CreateBeamEffect(visibleTo, BeamType.GoodBeam, Vector(XOf(corner1), YOf(corner1), ZOf(corner2)), corner1, color, EffectRev.VisibleTo);
+}

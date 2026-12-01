@@ -1,0 +1,115 @@
+// ============================================================================
+//  Math: clamping, mapping, rounding, wrapping and easing.
+//  Macros only: no variables, and nothing is added to your mode unless you use it.
+// ============================================================================
+
+// ---------- Ranges ----------
+
+// value kept between low and high.
+Number MathClamp(Number value, Number low, Number high): Min(high, Max(low, value));
+// value kept between 0 and 1.
+Number MathClamp01(Number value): Min(1, Max(0, value));
+// Blend from -> to. t = 0 gives from, t = 1 gives to.
+Number MathLerp(Number from, Number to, Number t): from + (to - from) * t;
+// Where value sits between from and to: 0 at from, 1 at to.
+Number MathInverseLerp(Number from, Number to, Number value): (value - from) / (to - from);
+// Re-scales value from one range to another, e.g. MathRemap(health, 0, 100, 0.5, 1.5).
+Number MathRemap(Number value, Number fromLow, Number fromHigh, Number toLow, Number toHigh): toLow + (value - fromLow) / (fromHigh - fromLow) * (toHigh - toLow);
+// Remap, but never outside the target range.
+Number MathRemapClamped(Number value, Number fromLow, Number fromHigh, Number toLow, Number toHigh): MathClamp(MathRemap(value, fromLow, fromHigh, toLow, toHigh), Min(toLow, toHigh), Max(toLow, toHigh));
+// True if value is between low and high (both included).
+Boolean MathIsBetween(Number value, Number low, Number high): value >= low && value <= high;
+// True if a and b are within tolerance of each other.
+Boolean MathApproximately(Number a, Number b, Number tolerance = 0.01): AbsoluteValue(a - b) <= tolerance;
+// current moved toward target by at most maxStep (never overshoots).
+Number MathMoveTowards(Number current, Number target, Number maxStep): current + MathClamp(target - current, -maxStep, maxStep);
+
+// ---------- Rounding ----------
+
+// Rounds down to a whole number.
+Number MathFloor(Number value): RoundToInteger(value, Rounding.Down);
+// Rounds up to a whole number.
+Number MathCeiling(Number value): RoundToInteger(value, Rounding.Up);
+// Rounds to the nearest whole number.
+Number MathRound(Number value): RoundToInteger(value, Rounding.Nearest);
+// 10 to the power of n, for n = 0 to 7 (a lookup: faster than ^, and OSTW 3.4's optimizer crashes on "^ 1").
+Number MathPowerOfTen(Number n): [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000][n];
+// Rounds to that many decimals: MathRoundDecimals(3.14159, 2) = 3.14.
+Number MathRoundDecimals(Number value, Number decimals): RoundToInteger(value * MathPowerOfTen(decimals), Rounding.Nearest) / MathPowerOfTen(decimals);
+// Rounded to the nearest multiple of step: MathRoundTo(17, 5) = 15.
+Number MathRoundTo(Number value, Number step): RoundToInteger(value / step, Rounding.Nearest) * step;
+
+// ---------- Wrapping (looping indexes, angles) ----------
+
+// Modulo that never goes negative: MathPositiveModulo(-1, 4) = 3.
+Number MathPositiveModulo(Number value, Number divisor): (value % divisor + divisor) % divisor;
+// value looped into [low, high): MathWrap(370, 0, 360) = 10.
+Number MathWrap(Number value, Number low, Number high): low + MathPositiveModulo(value - low, high - low);
+// The next / previous index in a list of count items, looping around.
+Number MathNextIndex(Number index, Number count): MathPositiveModulo(index + 1, count);
+// The index before index, wrapping from 0 back to count - 1.
+Number MathPreviousIndex(Number index, Number count): MathPositiveModulo(index - 1, count);
+// Goes 0 -> length -> 0 -> length... as value keeps going up (power meters, patrols).
+Number MathPingPong(Number value, Number length): length - AbsoluteValue(MathPositiveModulo(value, length * 2) - length);
+
+// ---------- Basics ----------
+
+// -1, 0 or 1.
+Number MathSign(Number value): value > 0 ? 1 : (value < 0 ? -1 : 0);
+// value * value.
+Number MathSquare(Number value): value * value;
+// value * value * value.
+Number MathCube(Number value): value * value * value;
+// The long side of a right triangle with sides a and b.
+Number MathHypotenuse(Number a, Number b): SquareRoot(a * a + b * b);
+// Halfway between a and b.
+Number MathAverage(Number a, Number b): (a + b) / 2;
+// The smallest of three numbers.
+Number MathMin3(Number a, Number b, Number c): Min(a, Min(b, c));
+// The largest of three numbers.
+Number MathMax3(Number a, Number b, Number c): Max(a, Max(b, c));
+// part as a percentage of whole.
+Number MathPercent(Number part, Number whole): part / whole * 100;
+// True for 0, 2, 4...
+Boolean MathIsEven(Number value): value % 2 == 0;
+// True for 1, 3, 5...
+Boolean MathIsOdd(Number value): value % 2 != 0;
+// Converts degrees to radians.
+Number MathDegreesToRadians(Number degrees): degrees * 0.0174532925;
+// Converts radians to degrees.
+Number MathRadiansToDegrees(Number radians): radians * 57.2957795;
+// How many whole times divisor fits into value: MathQuotient(17, 5) = 3.
+Number MathQuotient(Number value, Number divisor): RoundToInteger(value / divisor, Rounding.Down);
+// percent percent of value: MathPercentOf(200, 15) = 30.
+Number MathPercentOf(Number value, Number percent): value * percent / 100;
+
+// ---------- Constants, powers and logarithms ----------
+
+// Pi (3.14159...), for circle math in radians.
+Number MathPi: 3.14159265358979;
+// Euler's number e (2.71828...), the base of natural logarithms.
+Number MathE: 2.71828182845905;
+
+// e to the power of x. Don't pass a constant 1: OSTW 3.4's optimizer crashes on "^ 1".
+Number MathExp(Number x): MathE ^ x;
+// The natural logarithm (ln) of value, good to about 3 decimals. Overwatch has no log, so this uses (value ^ 0.0001 - 1) * 10000.
+Number MathLn(Number value): (value ^ 0.0001 - 1) * 10000;
+// A rougher natural logarithm, good to about 2 decimals (the same trick with ^ 0.001).
+Number MathLnRough(Number value): (value ^ 0.001 - 1) * 1000;
+// A more exact natural logarithm: MathLn plus one Newton step (about 3 times the elements).
+Number MathLnPrecise(Number value): MathLn(value) - 1 + value * MathE ^ (0 - MathLn(value));
+// The logarithm of value in any base: MathLog(1000) = 3, MathLog(8, 2) = 3.
+Number MathLog(Number value, Number logBase = 10): (value ^ 0.0001 - 1) / (logBase ^ 0.0001 - 1);
+
+// ---------- Easing (t from 0 to 1) ----------
+
+// Smooth start and end.
+Number MathSmoothStep(Number t): MathClamp01(t) * MathClamp01(t) * (3 - 2 * MathClamp01(t));
+// Starts slow, speeds up.
+Number MathEaseIn(Number t): MathClamp01(t) * MathClamp01(t);
+// Starts fast, slows down.
+Number MathEaseOut(Number t): 1 - (1 - MathClamp01(t)) * (1 - MathClamp01(t));
+// Slow, fast, slow (sine curve).
+Number MathEaseInOut(Number t): (1 - CosineFromDegrees(MathClamp01(t) * 180)) / 2;
+// Overshoots a little past 1, then settles (pop-in UI, bouncy spawns).
+Number MathEaseOutBack(Number t): 1 + 2.70158 * MathCube(MathClamp01(t) - 1) + 1.70158 * MathSquare(MathClamp01(t) - 1);

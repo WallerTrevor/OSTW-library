@@ -1,0 +1,55 @@
+import "../core/core.ostw";
+import "../arrays/arrays.ostw";
+import "../effects/effects.ostw";
+
+// ============================================================================
+//  Minigames: picking the next minigame without repeats, quick-time button prompts, reaction tests and
+//  memory sequences (Moiraware, Epic Minigames, party modes).
+// ============================================================================
+
+// A random minigame number from 0 to count - 1 that isn't in played (null once all are played).
+Number MinigamePickNew(Number count, Number[] played): RandomValueInArray(FilteredArray(ArrayIndexList(count), !ArrayContains(played, ArrayElement())));
+// Every minigame has been played (time to clear the list).
+Boolean MinigameAllPlayed(Number count, Number[] played): CountOf(played) >= count;
+// A random button for a quick-time prompt.
+Button MinigameRandomButton(): RandomValueInArray([Button.PrimaryFire, Button.SecondaryFire, Button.Ability1, Button.Ability2, Button.Jump, Button.Crouch,
+    Button.Interact, Button.Melee]);
+// The player pressed button within window seconds of the prompt at promptTime.
+Boolean MinigamePressedInTime(Player player, Button button, Number promptTime, Number window = 1.5): IsButtonHeld(player, button) &&
+    TotalTimeElapsed() - promptTime <= window;
+// Seconds between a signal at signalTime and now (reaction tests).
+Number MinigameReactionTime(Number signalTime): TotalTimeElapsed() - signalTime;
+// A random sequence of length picks from options (Simon says, memory games; length up to 64).
+Any[] MinigameSequence(Any[] options, Number length): MappedArray(ArrayIndexList(length), RandomValueInArray(options));
+
+// Shows a minigame's title and instructions, then waits seconds before it starts. Waits.
+void MinigameAnnounce(in String title, in String instructions, in Number seconds = 3)
+{
+    BigMessage(AllPlayers(Team.All), title);
+    SmallMessage(AllPlayers(Team.All), instructions);
+    Wait(seconds, WaitBehavior.IgnoreCondition);
+}
+
+// Starts a quick-time event: picks a button, stamps the time and tells the player to press it. button and promptTime are variables of yours.
+void MinigameQuickTime(ref Any button, ref Number promptTime, in Player player)
+{
+    button = MinigameRandomButton();
+    promptTime = TotalTimeElapsed();
+    BigMessage(player, <"Press <0>!", InputBindingString(CoreAnyValue(button))>);
+}
+
+// Knocks a player out of the minigame (dead until the next one).
+void MinigameEliminate(in Player player, in String reason = "You're out!")
+{
+    BigMessage(player, reason);
+    SmallMessage(RemoveFromArray(AllPlayers(Team.All), player), <"<0> is out", player>);
+    Kill(player, null);
+}
+
+// Rewards the winner with points and a flash.
+void MinigameReward(in Player player, in Number points = 1)
+{
+    ModifyPlayerScore(player, points);
+    BigMessage(AllPlayers(Team.All), <"<0> wins!", player>);
+    FxPickupFlash(EyePosition(player), Color.Yellow);
+}

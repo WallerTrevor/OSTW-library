@@ -1,0 +1,65 @@
+import "../bots/bots.ostw";
+
+// ============================================================================
+//  Squads: bots moving together: formations behind a leader, escorting, guarding and patrol routes.
+//  Give each member a slot number (0, 1, 2...) and call the methods once; positions update on their own.
+// ============================================================================
+
+// A wedge (V) behind the leader: slot 0 right, 1 left, 2 further right...
+Vector SquadWedgeSpot(Player leader, Number slot, Number spacing = 2): PositionOf(leader) + VectorRightOf(FacingDirectionOf(leader)) *
+    ((slot % 2 == 0 ? 1 : -1) * (MathFloor(slot / 2) + 1) * spacing) - VectorFlatFacing(leader) * ((MathFloor(slot / 2) + 1) * spacing);
+// A row beside each other behind the leader.
+Vector SquadLineSpot(Player leader, Number slot, Number spacing = 2): PositionOf(leader) + VectorRightOf(FacingDirectionOf(leader)) *
+    ((slot % 2 == 0 ? 1 : -1) * (MathFloor(slot / 2) + 1) * spacing) - VectorFlatFacing(leader) * spacing;
+// Single file behind the leader.
+Vector SquadColumnSpot(Player leader, Number slot, Number spacing = 2): PositionOf(leader) - VectorFlatFacing(leader) * ((slot + 1) * spacing);
+// Spread around a point (guarding it).
+Vector SquadCircleSpot(Vector center, Number slot, Number count, Number radius = 3): center + DirectionFromAngles(slot * 360 / count, 0) * radius;
+// Point number index of a patrol route, looping.
+Vector SquadPatrolPoint(Vector[] route, Number index): route[index % CountOf(route)];
+// Point number index of a patrol route, walking back and forth instead of looping.
+Vector SquadPatrolPointBackAndForth(Vector[] route, Number index): route[CountOf(route) - 1 - AbsoluteValue(index % Max(1, 2 * (CountOf(route) - 1)) -
+    (CountOf(route) - 1))];
+// The member is at (or close to) a spot.
+Boolean SquadIsAt(Player member, Vector spot, Number radius = 1.5): VectorFlatDistance(PositionOf(member), spot) <= radius;
+// Living teammates near the leader.
+Player[] SquadMembersNear(Player leader, Number radius = 15): FilteredArray(AllLivingPlayers(TeamOf(leader)), ArrayElement() != leader &&
+    DistanceBetween(ArrayElement(), leader) <= radius);
+
+// Keeps a bot walking to a formation spot (pass SquadWedgeSpot(leader, slot) and it follows the leader), slowing as it arrives.
+void SquadFollowSpot(in Player member, in Vector spot)
+{
+    StartThrottleInDirection(member, VectorFlatDirectionTowards(PositionOf(member), spot), VectorFlatDistance(PositionOf(member), spot) > 1 ?
+        Min(1, VectorFlatDistance(PositionOf(member), spot) / 3) : 0, Relative.ToWorld, ThrottleBehavior.ReplaceExistingThrottle, ThrottleRev.DirectionAndMagnitude);
+}
+
+// Keeps a bot facing the way the leader faces.
+void SquadFaceLikeLeader(in Player member, in Player leader)
+{
+    StartFacing(member, FacingDirectionOf(leader), 360, Relative.ToWorld, FacingRev.DirectionAndTurnRate);
+}
+
+// Keeps a bot beside a player (side 1 right, -1 left), escorting them.
+void SquadEscort(in Player member, in Player vip, in Number distance = 3, in Number side = 1)
+{
+    SquadFollowSpot(member, PositionOf(vip) + VectorRightOf(FacingDirectionOf(vip)) * (distance * side));
+}
+
+// One patrol step (call it every second or so): walks to the current point, then on to the next. index is a variable of yours.
+void SquadPatrolStep(ref Number index, in Player member, in Vector[] route, in Number radius = 1.5)
+{
+    if (SquadIsAt(member, SquadPatrolPoint(route, index), radius))
+    {
+        index += 1;
+    }
+    BotWalkTo(member, SquadPatrolPoint(route, index), 1);
+}
+
+// Walks a bot back to its post when it wanders more than leash meters away.
+void SquadGuard(in Player member, in Vector post, in Number leash = 10)
+{
+    if (VectorFlatDistance(PositionOf(member), post) > leash)
+    {
+        BotWalkTo(member, post, 1);
+    }
+}

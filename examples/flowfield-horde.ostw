@@ -1,0 +1,108 @@
+import "../library.ostw";
+
+// ============================================================================
+//  Flow Field Horde: zombie bots chase the closest player on ANY map, with no pathfinding data. At the start the mode
+//  scans a 24 x 24 grid of 3 m cells around the middle of the map with ray casts, then keeps a distance field to the
+//  hunted player up to date. Zombies walk down it around walls. Look at the floor and press Interact to drop a
+//  barricade on that cell: the zombies have to find a way around it. Shows the flow field module.
+//  Made for Team Deathmatch or Elimination: players on team 1, zombies on team 2. Best on maps the map data knows.
+// ============================================================================
+
+Number Columns: 24;
+Number Rows: 24;
+Number CellSize: 3;
+Number Zombies: 8;
+
+globalvar define fieldOrigin;            // the grid's corner (cell 0)
+globalvar define cells;                  // each cell's ground spot
+globalvar define linkRight;              // can walk from a cell to the next one along +X
+globalvar define linkUp;                 // ... along +Z
+globalvar define distances;              // steps to the hunted player's cell
+globalvar define spreadCounter;
+globalvar define hunted;
+globalvar define fieldReady;
+globalvar define loopIndex;
+playervar define barricadeCell;
+
+rule: "Setup: scan the grid around the middle of the map"
+{
+    MatchDisableDefaults(true);
+    fieldOrigin = (MapIsKnown() ? MapCenter() : NearestWalkablePosition(Vector(0, 0, 0))) - Vector(Columns * CellSize / 2, 0, Rows * CellSize / 2);
+    FlowFieldScan(cells, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
+    fieldReady = true;
+    for (loopIndex = 0; loopIndex < Zombies; loopIndex++)
+    {
+        BotSpawn(Hero.Reaper, Team.Team2, cells[RandomInteger(0, Columns * Rows - 1)], Forward());
+        Wait(0.2, WaitBehavior.IgnoreCondition);
+    }
+    HudHeader(AllPlayers(Team.All), <"Hunted: <0>   (<1> steps away for the closest zombie)", hunted, FlowFieldStepsAt(distances, fieldOrigin,
+        PositionOf(FirstOf(SortedArray(AllLivingPlayers(Team.Team2), DistanceBetween(ArrayElement(), hunted)))), Columns, Rows, CellSize)>, Location.Top, 0,
+        Color.Red);
+    HudButtonHint(AllPlayers(Team.Team1), Button.Interact, "drop a barricade on the floor cell you look at", Location.Right, 0);
+}
+
+rule: "Skip the setup countdown"
+if (MatchIsSettingUp() == true)
+{
+    MatchSkipSetup();
+}
+
+rule: "Keep the field pointed at the closest living player (rebuilt every 2 seconds)"
+if (fieldReady == true)
+{
+    hunted = FirstOf(SortedArray(AllLivingPlayers(Team.Team1), DistanceBetween(ArrayElement(), fieldOrigin + Vector(Columns * CellSize / 2, 0,
+        Rows * CellSize / 2))));
+    if (hunted != null)
+    {
+        FlowFieldBuild(distances, spreadCounter, linkRight, linkUp, FlowFieldCellAt(fieldOrigin, PositionOf(hunted), Columns, Rows, CellSize), Columns, 60);
+    }
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Zombies walk down the field and claw when close"
+Event.OngoingPlayer
+Team.Team2
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+if (fieldReady == true)
+{
+    if (hunted != null && DistanceBetween(EventPlayer(), hunted) < 3)
+    {
+        BotLookAt(EventPlayer(), EyePosition(hunted));
+        BotWalkTo(EventPlayer(), PositionOf(hunted), 1);
+        PressButton(EventPlayer(), Button.Melee);
+    }
+    else
+    {
+        FlowFieldWalk(EventPlayer(), cells, distances, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
+        if (hunted != null)
+        {
+            BotLookAt(EventPlayer(), EyePosition(hunted));
+        }
+    }
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Players drop a barricade on the floor cell they look at"
+Event.OngoingPlayer
+Team.Team1
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (fieldReady == true)
+{
+    barricadeCell = FlowFieldCellAt(fieldOrigin, InputAimPoint(EventPlayer(), 30), Columns, Rows, CellSize);
+    FlowFieldBlockCell(linkRight, linkUp, barricadeCell, Columns);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, EvaluateOnce(cells[barricadeCell] + Vector(0, 0.5, 0)), CellSize / 2,
+        EffectRev.VisibleTo);
+    SmallMessage(EventPlayer(), "Barricade placed: the zombies will go around it");
+}
+
+rule: "Dead zombies rise again after 5 seconds"
+Event.OnDeath
+Team.Team2
+if (IsDummyBot(EventPlayer()) == true)
+{
+    Wait(5, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+}

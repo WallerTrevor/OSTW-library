@@ -1,0 +1,62 @@
+import "../effects/effects.ostw";
+
+// ============================================================================
+//  Tag: "it" passing, infection (survivors turn into the infected team), hide and seek, and hot potato bombs.
+// ============================================================================
+
+// The living player closest to it within reach (who it can tag).
+Player TagTargetInReach(Player it, Number reach = 2.5): FirstOf(SortedArray(FilteredArray(AllLivingPlayers(Team.All), ArrayElement() != it &&
+    DistanceBetween(ArrayElement(), it) <= reach && IsInLineOfSight(EyePosition(it), EyePosition(ArrayElement()), BarrierLOS.NoBarriersBlock)),
+    DistanceBetween(ArrayElement(), it)));
+// The player was tagged less than seconds ago (no tag-backs).
+Boolean TagIsProtected(Number taggedAt, Number seconds = 3): TotalTimeElapsed() - taggedAt < seconds;
+// Survivors left (infection: survivors are Team 1, infected are Team 2).
+Number TagSurvivorsLeft(): NumberOfLivingPlayers(Team.Team1);
+// Infection: everyone has been infected.
+Boolean TagInfectedWin(): NumberOfPlayers(Team.Team1) == 0 || TagSurvivorsLeft() == 0;
+// Seconds left on a hot potato bomb lit at litAt with fuse seconds.
+Number TagFuseLeft(Number litAt, Number fuse = 20): Max(0, litAt + fuse - TotalTimeElapsed());
+
+// Makes newIt "it": tells everyone, marks them, and records when (for no tag-backs).
+void TagPass(ref Any it, ref Number taggedAt, in Player newIt)
+{
+    it = newIt;
+    taggedAt = TotalTimeElapsed();
+    BigMessage(newIt, "You're it!");
+    SmallMessage(RemoveFromArray(AllPlayers(Team.All), newIt), <"<0> is it!", newIt>);
+    FxPickupFlash(EyePosition(newIt), Color.Red);
+}
+
+// Shows who is it: a red outline everyone sees through walls and a skull over their head.
+void TagMarkIt(in Player it, in Any viewers = AllPlayers(Team.All))
+{
+    StartForcingPlayerOutlines(it, viewers, true, Color.Red, OutlineType.Always);
+    CreateIcon(viewers, UpdateEveryFrame(EyePosition(it) + Vector(0, 0.8, 0)), Icon.Skull, IconRev.VisibleToPositionAndColor, Color.Red, true);
+}
+
+// Infection: moves a survivor onto the infected team.
+void TagInfect(in Player player)
+{
+    MovePlayerToTeam(player, Team.Team2, -1);
+    BigMessage(player, "You've been infected!");
+    SmallMessage(AllPlayers(Team.All), <"<0> was infected", player>);
+}
+
+// Hide and seek: seekers can't move or see for seconds while hiders hide. Waits.
+void TagBlindSeekers(in Any seekers, in Number seconds = 15)
+{
+    SetStatus(seekers, null, Status.Rooted, seconds);
+    StartCamera(seekers, Vector(0, 500, 0), Vector(0, 600, 0), 0);
+    BigMessage(seekers, "Hiders are hiding...");
+    Wait(seconds, WaitBehavior.IgnoreCondition);
+    StopCamera(seekers);
+    BigMessage(seekers, "Go find them!");
+}
+
+// Hot potato: the bomb carried by holder blows up (kills them, with a big explosion).
+void TagBombExplode(in Player holder)
+{
+    FxBigExplosion(PositionOf(holder), 8);
+    Kill(holder, null);
+    SmallMessage(AllPlayers(Team.All), <"<0> was holding the bomb!", holder>);
+}

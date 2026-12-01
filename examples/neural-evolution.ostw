@@ -1,0 +1,155 @@
+import "../library.ostw";
+
+// ============================================================================
+//  Neural Evolution: 6 Soldier: 76 bots, each run by its own neural network (8 senses -> 6 hidden -> 4 actions),
+//  fight everyone, humans included. A bot scores fitness for damage dealt and eliminations and loses some for damage taken.
+//  Every 40 seconds a new generation starts: the two fittest bots become parents, and every other bot gets a
+//  mutated mix of their weights. Over a few generations the bots learn when to close in, strafe, shoot and jump.
+//  Shows the neural module (senses, forward pass, acting, crossover and mutation). Made for Deathmatch on any map.
+// ============================================================================
+
+Number GenerationSeconds: 40;
+
+globalvar define generation;
+globalvar define loopIndex;
+globalvar define generationStart;
+globalvar define bots;
+globalvar define champion;              // the fittest bot of the last generation
+globalvar define runnerUp;
+globalvar define championFitness;
+globalvar define parentHiddenWeights;   // the two parents' weights, copied when a generation ends
+globalvar define parentHiddenBiases;
+globalvar define parentOutputWeights;
+globalvar define parentOutputBiases;
+globalvar define otherHiddenWeights;
+globalvar define otherHiddenBiases;
+globalvar define otherOutputWeights;
+globalvar define otherOutputBiases;
+playervar define hiddenWeights;          // each bot's own network
+playervar define hiddenBiases;
+playervar define outputWeights;
+playervar define outputBiases;
+playervar define senses;
+playervar define hidden;
+playervar define outputs;
+playervar define target;
+playervar define fitness;
+playervar define bornIn;                 // the generation this bot's weights come from
+
+rule: "Setup: spawn 6 bots and the HUD"
+{
+    MatchDisableDefaults(true);
+    for (loopIndex = 0; loopIndex < 6; loopIndex++)
+    {
+        BotSpawn(Hero.Soldier76, Team.All, SpawnRandomPoint(Team.All), Forward());
+        Wait(0.2, WaitBehavior.IgnoreCondition);
+    }
+    generation = 1;
+    generationStart = TotalTimeElapsed();
+    HudHeader(AllPlayers(Team.All), <"Generation <0>   next in <1>", generation, TextCountdown(generationStart + GenerationSeconds - TotalTimeElapsed())>,
+        Location.Top, 0, Color.Yellow);
+    HudLine(AllPlayers(Team.All), <"Last champion: <0> (fitness <1>)", champion, RoundToInteger(championFitness, Rounding.Nearest)>, Location.Top, 1);
+}
+
+rule: "Skip the setup countdown"
+if (MatchIsSettingUp() == true)
+{
+    MatchSkipSetup();
+}
+
+rule: "Each bot starts with a random brain"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (HasSpawned(EventPlayer()) == true)
+if (CountOf(hiddenWeights) == 0)
+{
+    hiddenWeights = NeuralRandomWeights(6);
+    hiddenBiases = NeuralZeros(6);
+    outputWeights = NeuralRandomWeights(4);
+    outputBiases = NeuralZeros(4);
+    bornIn = generation;
+    HudWorldTextOverHead(AllPlayers(Team.All), <"fitness <0>", RoundToInteger(fitness, Rounding.Nearest)>, EventPlayer(), 1.2, Color.SkyBlue);
+}
+
+rule: "Bots think 5 times a second: senses -> network -> actions"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+if (CountOf(hiddenWeights) > 0)
+{
+    target = FirstOf(SortedArray(RemoveFromArray(AllLivingPlayers(Team.All), EventPlayer()), DistanceBetween(EventPlayer(), ArrayElement())));
+    if (target != null)
+    {
+        senses = NeuralBotSenses(EventPlayer(), target);
+        NeuralForward(hidden, outputs, senses, hiddenWeights, hiddenBiases, outputWeights, outputBiases);
+        NeuralBotAct(EventPlayer(), target, outputs);
+    }
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Fitness: damage dealt"
+Event.OnDamageDealt
+if (IsDummyBot(EventPlayer()) == true)
+{
+    fitness += EventDamage();
+}
+
+rule: "Fitness: damage taken costs half"
+Event.OnDamageTaken
+if (IsDummyBot(EventPlayer()) == true)
+{
+    fitness -= EventDamage() * 0.5;
+}
+
+rule: "Fitness: eliminations"
+Event.OnFinalBlow
+if (IsDummyBot(EventPlayer()) == true)
+{
+    fitness += 50;
+}
+
+rule: "Dead bots come back after 2 seconds"
+Event.OnDeath
+if (IsDummyBot(EventPlayer()) == true)
+{
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+}
+
+rule: "Generation over: the two fittest bots become the parents"
+if (TotalTimeElapsed() > generationStart + GenerationSeconds)
+{
+    bots = SortedArray(FilteredArray(AllPlayers(Team.All), IsDummyBot(ArrayElement())), 0 - ArrayElement().fitness);
+    champion = bots[0];
+    runnerUp = bots[1];
+    championFitness = champion.fitness;
+    parentHiddenWeights = champion.hiddenWeights;
+    parentHiddenBiases = champion.hiddenBiases;
+    parentOutputWeights = champion.outputWeights;
+    parentOutputBiases = champion.outputBiases;
+    otherHiddenWeights = runnerUp.hiddenWeights;
+    otherHiddenBiases = runnerUp.hiddenBiases;
+    otherOutputWeights = runnerUp.outputWeights;
+    otherOutputBiases = runnerUp.outputBiases;
+    BigMessage(AllPlayers(Team.All), <"Generation <0>: <1> was fittest", generation, champion>);
+    generation += 1;
+    generationStart = TotalTimeElapsed();
+    AllPlayers(Team.All).fitness = 0;
+}
+
+rule: "New generation: every bot but the two parents becomes a mutated mix of them"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (bornIn < generation)
+{
+    bornIn = generation;
+    if (EventPlayer() == champion || EventPlayer() == runnerUp)
+    {
+        return;
+    }
+    hiddenWeights = NeuralMutate(NeuralCrossover(parentHiddenWeights, otherHiddenWeights), 0.3, 20);
+    hiddenBiases = NeuralMutate(NeuralCrossover(parentHiddenBiases, otherHiddenBiases), 0.3, 20);
+    outputWeights = NeuralMutate(NeuralCrossover(parentOutputWeights, otherOutputWeights), 0.3, 20);
+    outputBiases = NeuralMutate(NeuralCrossover(parentOutputBiases, otherOutputBiases), 0.3, 20);
+}

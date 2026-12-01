@@ -1,0 +1,150 @@
+import "../library.ostw";
+import "../pathfinding/maps/black-forest.ostw";   // pathfinding data for Black Forest only
+
+// ============================================================================
+//  Bot Arena: a free-for-all against hero bots on any map, showing the game-flow, bot, map, layout,
+//  shape and pattern modules working together. First to 10 eliminations wins.
+//  Made for Black Forest (Deathmatch): bots that can't see anyone hunt the closest enemy along the pathfinding paths.
+//  On other maps there's no path data (NavReady() stays false), so bots just walk straight at their target.
+// ============================================================================
+
+globalvar define bracket;                // "<" for rich text
+globalvar define spawnSpots;             // 8 spread-out spots on this map
+globalvar define mapCenter;              // stored once: the map lookup is big, and shapes paste their position into every beam
+globalvar define waveCounter;            // loop counter for WaveSpawn
+globalvar define telegraphOutline;       // telegraph effects
+globalvar define telegraphFill;
+globalvar define strikeSpot;             // where the next arena strike lands
+playervar define botTarget;              // who each bot is after
+playervar define floatingTextId;
+
+rule: "Setup: map data"
+{
+    MatchDisableDefaults(true);
+    RichTextSetup(bracket);
+    MapLoadSpawnSpots(spawnSpots);
+    mapCenter = MapCenter();
+}
+
+rule: "Setup: arena (after the map data is loaded)"
+if (CountOf(spawnSpots) > 0)
+{
+    LayoutScoreboard(AllPlayers(Team.All), AllPlayers(Team.All), "First to 10");
+    LayoutControls(AllPlayers(Team.All), Button.PrimaryFire, "shoot the bots", Button.Ability1, "use your abilities", Button.Interact, "nothing, just fight");
+    PatternBeacon(mapCenter, Color.Orange);
+    ShapeNumber(mapCenter + Vector(-1, 3, 0), ScoreOf(HostPlayer()), 2, Forward(), Color.Yellow);
+    WaveSpawn(waveCounter, 3, [Hero.Reinhardt, Hero.Torbjorn, Hero.Hanzo], Team.All, spawnSpots, 3, 0.3);
+}
+
+rule: "Skip the setup countdown"
+if (MatchIsSettingUp() == true)
+{
+    MatchSkipSetup();
+}
+
+rule: "Players spawn at a safe spot"
+Event.OngoingPlayer
+if (HasSpawned(EventPlayer()) == true)
+if (PlayerIsHuman(EventPlayer()) == true)
+{
+    MoveTeleportFacing(EventPlayer(), PlayerSafestSpot(spawnSpots, Team.All), mapCenter);
+    SpawnProtect(EventPlayer(), 2);
+    LobbyWelcome(EventPlayer(), "Bot Arena", "First to 10 eliminations wins");
+}
+
+rule: "Bots hunt and fight"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    // A visible target (humans first), otherwise the closest enemy anywhere on the map.
+    botTarget = BotTargetHumansFirst(EventPlayer(), 60);
+    if (!BotHasTarget(botTarget))
+    {
+        botTarget = PlayerClosestEnemy(EventPlayer());
+    }
+    if (BotHasTarget(botTarget) && !BotSees(EventPlayer(), botTarget))
+    {
+        // Out of sight: follow the paths to them (Black Forest), or walk straight there on other maps.
+        if (NavReady())
+        {
+            NavGoTo(EventPlayer(), PositionOf(botTarget));
+        }
+        else
+        {
+            BotWalkTo(EventPlayer(), PositionOf(botTarget), 3);
+        }
+    }
+    else
+    {
+        // In sight: stop pathfinding and keep the hero's preferred range while the kit fights.
+        NavStop(EventPlayer());
+        BotKite(EventPlayer(), botTarget);
+    }
+    Wait(1, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Reinhardt bots fight"
+Event.OngoingPlayer
+Player.Reinhardt
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitReinhardt(EventPlayer(), botTarget);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Torbjorn bots fight"
+Event.OngoingPlayer
+Player.Torbjorn
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitTorbjorn(EventPlayer(), botTarget);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Hanzo bots fight"
+Event.OngoingPlayer
+Player.Hanzo
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitHanzo(EventPlayer(), botTarget);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Eliminations score"
+Event.OnFinalBlow
+{
+    ScoreAdd(EventPlayer(), 1);
+    SmallMessage(EventPlayer(), <"<0> eliminated <1>", RichTextGreen(bracket, "You"), RichTextTeamName(bracket, Victim())>);
+    HudFloatingText(floatingTextId, EventPlayer(), "+1", EvaluateOnce(EyePosition(Victim()) + Vector(0, 0.5, 0)), 1.2, Color.Green);
+}
+
+rule: "Dead bots come back"
+Event.OnDeath
+if (IsDummyBot(EventPlayer()) == true)
+{
+    SpawnAfter(EventPlayer(), 3, RandomValueInArray(spawnSpots));
+}
+
+rule: "Arena strike every 15 seconds"
+if (IsGameInProgress() == true)
+{
+    Wait(15, WaitBehavior.AbortWhenFalse);
+    strikeSpot = PositionOf(RandomValueInArray(LobbyHumans()));
+    PatternTelegraph(telegraphOutline, telegraphFill, strikeSpot, 5, 1.5, Color.Red);
+    CombatBlastDamage(strikeSpot, 5, 60);
+    LoopIfConditionIsTrue();
+}
+
+rule: "First to 10 wins"
+if (ScoreSomeoneReached(10) == true)
+{
+    MatchFinishInSlowMotion(ScoreLeader());
+}
