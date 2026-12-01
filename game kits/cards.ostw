@@ -1,9 +1,9 @@
 import "../arrays/arrays.ostw";
 
 // ============================================================================
-//  Cards: decks, hands and piles as arrays of card numbers (Uno, Clash). A card number is suit * perSuit + rank:
+//  Cards: decks, hands and piles as arrays of card numbers (standard decks, or color-and-number decks). A card number is suit * perSuit + rank:
 //  with the standard 52-card deck, rank 0 is the Ace and 12 the King, suits are Spades, Hearts, Diamonds, Clubs.
-//  For Uno-style decks use perSuit as the number of values per color.
+//  For color-and-number decks use perSuit as the number of values per color.
 // ============================================================================
 
 // The suit (or color) of a card.
@@ -26,7 +26,7 @@ String CardName(Number card): <"<0> of <1>", CardRankName(CardRank(card)), CardS
 Color CardSuitColor(Number suit): suit == 1 || suit == 2 ? Color.Red : Color.White;
 // Blackjack value: Ace 11, face cards 10.
 Number CardBlackjackValue(Number card): CardRank(card) == 0 ? 11 : Min(10, CardRank(card) + 1);
-// The card can go on top: same suit/color or same rank/value (Uno, Crazy Eights).
+// The card can go on top: same suit/color or same rank/value (shedding games like Crazy Eights).
 Boolean CardMatches(Number card, Number topCard, Number perSuit = 13): CardSuit(card, perSuit) == CardSuit(topCard, perSuit) ||
     CardRank(card, perSuit) == CardRank(topCard, perSuit);
 // The cards in hand that can go on top.

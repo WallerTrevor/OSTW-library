@@ -1,4 +1,6 @@
 import "../library.ostw";
+import "../game kits/library.ostw";
+import "puzzle-arcade.lobby";
 
 // ============================================================================
 //  Puzzle Arcade: five cabinets around the middle of the map. Look at one and press Interact to play it
@@ -83,7 +85,7 @@ void BuildLobby() "Build the lobby"
     BuildLobbyShapes();
 }
 
-// The big 7-segment PLAY sign (28 beams), two letters per subroutine: ShapeWord("PLAY") in one rule is too big for Overwatch.
+// The big 7-segment PLAY sign (28 beams), two letters per subroutine so the lobby rules stay small.
 void BuildLobbySignLeft() "Build the lobby: PLAY sign, P and L"
 {
     ShapeCharacter(signSpot, "P", 1.2, Backward(), Color.Yellow);

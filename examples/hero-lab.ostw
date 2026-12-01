@@ -1,0 +1,701 @@
+import "../library.ostw";
+import "hero-lab.lobby";
+
+// ============================================================================
+//  Hero Lab: every macro and method of the players, heroes, abilities (state and powers), buffs, health and stats
+//  modules at work. Made for Skirmish on Workshop Expanse (the lobby settings pick it). Play on team 1; the bots on
+//  team 2 are there to be hit. You start in the middle of the map at (0, 0, 0), facing the Roster station.
+//  Six stations stand in a ring 30 m around the start:
+//      Roster     (0, 0, 30)        Players    (26, 0, 15)       Abilities  (26, 0, -15)
+//      Powers     (0, 0, -30)       Buffs      (-26, 0, -15)     Health     (-26, 0, 15)
+//  Walk into a station (within 9 m) and its readouts show on the left of your screen.
+//      Roster      Interact in a ring: hero roulette, play Ana, supports only, free pick
+//      Abilities   the rings reset cooldowns, fill your ultimate, take abilities or weapons away, or refill ammo;
+//                  Interact anywhere at the station is a custom dash with its own cooldown
+//      Powers, Buffs and Health   Crouch + Interact picks the next one, Interact uses it
+//                  (buffs land on the bot you look at, or on you when you look at nobody)
+// ============================================================================
+
+// ---------- Where everything is (Workshop Expanse) ----------
+
+Vector RosterSpot: Vector(0, 0, 30);
+Vector PlayersSpot: Vector(26, 0, 15);
+Vector AbilitiesSpot: Vector(26, 0, -15);
+Vector PowersSpot: Vector(0, 0, -30);
+Vector BuffsSpot: Vector(-26, 0, -15);
+Vector HealthSpot: Vector(-26, 0, 15);
+
+// The humans standing at a station (they see its readouts).
+Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
+// A ring on the floor with a label over it.
+Vector Pad(Vector spot, Number index): spot + Vector(4.5 - index * 3, 0, -4);
+
+String[] PowerNames: ["Blink", "Leap", "Grapple", "Teleport behind a bot", "Ground slam", "Heal pulse", "Damage nova", "Stun nova", "Knock-down nova",
+    "Shield bubble", "Vanish", "Speed boost", "Damage boost", "Regenerate", "Icicle", "Rocket", "Healing orb"];
+String[] BuffNames: ["Burn", "Poison", "Regeneration", "Freeze", "Stun", "Sleep", "Hack", "Knock down", "Root", "Slow", "Invulnerable", "Unkillable",
+    "Phase out", "Cleanse", "Takes 130% damage", "No healing", "Deals 150% damage", "+100 shields for 5 s", "+100 armor for 5 s", "Revealed to everyone"];
+String[] HealthNames: ["Set to 50 health", "Set to 25%", "Fill up", "+100 armor", "+100 shields", "+100 extra health", "Remove your last pool", "Remove all pools"];
+
+globalvar define loopIndex;
+globalvar define rosterAny;
+globalvar define rosterTank;
+globalvar define rosterDamage;
+globalvar define rosterSupport;
+globalvar define rosterOther;
+globalvar define playersBots;            // the three enemy bots at the Players station
+globalvar define friendBot;              // a hurt Mercy on your team
+globalvar define playersRandom;
+globalvar define spawnChoices;           // three spawn spots for PlayerSpotNearTeam
+globalvar define powerTargets;
+globalvar define buffTargets;
+globalvar define healthDummy;
+globalvar define healthAssist;
+playervar define rouletteNext;
+playervar define lastDash;
+playervar define powerIndex;
+playervar define buffIndex;
+playervar define healthIndex;
+playervar define buffsApplied;
+playervar define buffTarget;
+playervar define bubbleEffect;
+playervar define bubbleModification;
+playervar define damageTakenId;
+playervar define healingTakenId;
+playervar define shieldPool;
+playervar define armorPool;
+playervar define lastPool;
+
+// ---------- The hub ----------
+
+rule: "Hub: an icon and a sign for each station"
+{
+    MatchDisableDefaults();
+    CreateInWorldText(AllPlayers(Team.All), "HERO LAB: six stations in a ring 30 m out. Follow the icons.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateIcon(AllPlayers(Team.All), RosterSpot + Vector(0, 6, 0), Icon.Happy, IconRev.VisibleTo, Color.Yellow, true);
+    CreateIcon(AllPlayers(Team.All), PlayersSpot + Vector(0, 6, 0), Icon.Eye, IconRev.VisibleTo, Color.SkyBlue, true);
+    CreateIcon(AllPlayers(Team.All), AbilitiesSpot + Vector(0, 6, 0), Icon.Bolt, IconRev.VisibleTo, Color.Green, true);
+    CreateIcon(AllPlayers(Team.All), PowersSpot + Vector(0, 6, 0), Icon.Fire, IconRev.VisibleTo, Color.Orange, true);
+    CreateIcon(AllPlayers(Team.All), BuffsSpot + Vector(0, 6, 0), Icon.Poison, IconRev.VisibleTo, Color.Violet, true);
+    CreateIcon(AllPlayers(Team.All), HealthSpot + Vector(0, 6, 0), Icon.Heart, IconRev.VisibleTo, Color.Red, true);
+    CreateInWorldText(AllPlayers(Team.All), "ROSTER", RosterSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Yellow,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "PLAYERS", PlayersSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.SkyBlue,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "ABILITIES", AbilitiesSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Green,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "POWERS", PowersSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Orange,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "BUFFS", BuffsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Violet,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "HEALTH", HealthSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Red,
+        Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), "Hero Lab", "every player, hero, ability, power, buff and health helper",
+        "Six stations, 30 m out. Walk into one for its readouts.", Location.Top, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleTo,
+        Spectators.DefaultVisibility);
+}
+
+rule: "Players start in the middle, facing the Roster station"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+}
+
+rule: "Each human gets a custom dash HUD and a roulette preview"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+{
+    AbilityCustomHud(EventPlayer(), "Dash (at the Abilities station)", Button.Interact, EventPlayer().lastDash, 4, 20);
+    while (true)
+    {
+        EventPlayer().rouletteNext = HeroRandomNew(EventPlayer());
+        Wait(3, WaitBehavior.IgnoreCondition);
+    }
+}
+
+// ---------- Roster: what hero you're on, hero groups, random heroes, forcing and limiting heroes ----------
+
+rule: "Roster: random picks every 3 seconds"
+{
+    rosterAny = HeroRandom();
+    rosterTank = HeroRandomTank();
+    rosterDamage = HeroRandomDamage();
+    rosterSupport = HeroRandomSupport();
+    rosterOther = HeroRandomExcept(Append(AllTankHeroes(), AllSupportHeroes()));
+    Wait(3, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Roster: the rings and the readouts"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, Pad(RosterSpot, 0), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, Pad(RosterSpot, 1), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, Pad(RosterSpot, 2), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, Pad(RosterSpot, 3), 1.2, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), "Interact in a ring:   roulette   |   play Ana   |   supports only   |   free pick", RosterSpot + Vector(0, 1.5, -4), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(RosterSpot), <"ROSTER   you're <0>, a <1>", HeroPlayerWithIcon(LocalPlayer()), HeroRoleName(HeroOf(LocalPlayer()))>,
+        <"Tank <0>   damage <1>   support <2>", HeroIsTank(LocalPlayer()), HeroIsDamage(LocalPlayer()), HeroIsSupport(LocalPlayer())>,
+        <"Sniper <0>   hitscan <1>   close range <2>", HeroIsOneOf(LocalPlayer(), HeroAllSnipers()), HeroIsHitscan(LocalPlayer()), HeroIsCloseRange(LocalPlayer())>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(RosterSpot), null,
+        <"Flyer <0>   has a barrier <1>   very mobile <2>", HeroIsOneOf(LocalPlayer(), HeroAllFlyers()), HeroIsOneOf(LocalPlayer(), HeroAllWithBarriers()),
+        HeroIsOneOf(LocalPlayer(), HeroAllMobile())>,
+        <"Projectile weapon <0>   on Ana (or Echo copying her) <1>   <2>", HeroIsOneOf(LocalPlayer(), HeroAllProjectile()), HeroIs(Hero.Ana, LocalPlayer()),
+        <"(<0> hitscan heroes, <1> close range)", CountOf(HeroAllHitscan()), CountOf(HeroAllCloseRange())>>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(RosterSpot), null,
+        <"Next in the hero list <0>   previous <1>", HeroWithIcon(HeroNext(HeroOf(LocalPlayer()))), HeroWithIcon(HeroPrevious(HeroOf(LocalPlayer())))>,
+        <"Random any <0>  tank <1>  damage <2>", HeroWithIcon(rosterAny), HeroWithIcon(rosterTank), HeroWithIcon(rosterDamage)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(RosterSpot), null,
+        <"Random support <0>   not a tank or support <1> (<2> to pick from)", HeroWithIcon(rosterSupport), HeroWithIcon(rosterOther),
+        CountOf(HeroAllExcept(Append(AllTankHeroes(), AllSupportHeroes())))>,
+        <"The roulette ring would give you <0>   the host is spectating: <1>", HeroWithIcon(LocalPlayer().rouletteNext), PlayerIsHostSpectating()>,
+        Location.Left, 13, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(RosterSpot), null,
+        <"Your match: <0> ultimates earned, <1> damage in all, <2> environmental kills", StatUltimatesEarned(LocalPlayer()), MathRound(StatAllDamageDealt(LocalPlayer())),
+        StatEnvironmentalKills(LocalPlayer())>,
+        <"On this hero: accuracy <0>, criticals <1>, scoped <2>", StatHeroAccuracy(LocalPlayer()), StatHeroCriticalHitAccuracy(LocalPlayer()),
+        <"<0>, scoped criticals <1>", StatHeroScopedAccuracy(LocalPlayer()), StatHeroScopedCriticalHitAccuracy(LocalPlayer())>>,
+        Location.Left, 14, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(RosterSpot), null, null,
+        <"On this hero: healing received <0>, self healing <1>", MathRound(StatHeroHealingReceived(LocalPlayer())), MathRound(StatHeroSelfHealing(LocalPlayer()))>,
+        Location.Left, 15, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Roster: Interact in a ring"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), RosterSpot + Vector(0, 0, -4)) < 6)
+{
+    if (DistanceBetween(EventPlayer(), Pad(RosterSpot, 0)) < 1.2)
+    {
+        HeroSwapToRandom(EventPlayer());
+    }
+    else if (DistanceBetween(EventPlayer(), Pad(RosterSpot, 1)) < 1.2)
+    {
+        HeroForce(EventPlayer(), Hero.Ana);
+        SmallMessage(EventPlayer(), "You're on Ana until the free pick ring lets you go");
+    }
+    else if (DistanceBetween(EventPlayer(), Pad(RosterSpot, 2)) < 1.2)
+    {
+        HeroLimitTo(EventPlayer(), AllSupportHeroes());
+        SmallMessage(EventPlayer(), "Only supports for you now (hero select: hold H)");
+    }
+    else if (DistanceBetween(EventPlayer(), Pad(RosterSpot, 3)) < 1.2)
+    {
+        HeroRelease(EventPlayer());
+        HeroAllowAll(EventPlayer());
+        SmallMessage(EventPlayer(), "Pick any hero again");
+    }
+}
+
+// ---------- Players: teams, closest and farthest, who's hurt, who's moving ----------
+
+rule: "Players: three enemy bots, a hurt Mercy and three spawn spots"
+{
+    spawnChoices = [PlayersSpot + Vector(-5, 0, -5), PlayersSpot + Vector(5, 0, -5), PlayersSpot + Vector(0, 0, 6)];
+    CreateDummyBot(Hero.Reinhardt, Team.Team2, -1, PlayersSpot + Vector(0, 0, 4), Backward());
+    playersBots = [LastCreatedEntity()];
+    CreateDummyBot(Hero.Soldier76, Team.Team2, -1, PlayersSpot + Vector(2, 0, 4), Backward());
+    playersBots = Append(playersBots, LastCreatedEntity());
+    CreateDummyBot(Hero.Ana, Team.Team2, -1, PlayersSpot + Vector(-2, 0, 4), Backward());
+    playersBots = Append(playersBots, LastCreatedEntity());
+    CreateDummyBot(Hero.Mercy, Team.Team1, -1, PlayersSpot + Vector(4, 0, -3), Left());
+    friendBot = LastCreatedEntity();
+    Wait(1, WaitBehavior.IgnoreCondition);
+    // Spread the bots out by slot so they don't stand in each other.
+    for (loopIndex = 0; loopIndex < 3; loopIndex++)
+    {
+        Teleport(playersBots[loopIndex], PlayerSlotSpreadSpot(PlayersSpot + Vector(0, 0, 4), playersBots[loopIndex], 2.5));
+    }
+    HealthSetPercent(friendBot, 50);
+    for (loopIndex = 0; loopIndex < 3; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Ring, PlayerSpotNearTeam(spawnChoices, LocalPlayer()) == EvaluateOnce(spawnChoices[loopIndex]) ? Color.Green :
+            Color.Gray, EvaluateOnce(spawnChoices[loopIndex]), 1, EffectRev.VisibleToPositionRadiusAndColor);
+    }
+}
+
+rule: "Players: the Soldier walks back and forth"
+if (CountOf(playersBots) == 3)
+{
+    StartThrottleInDirection(playersBots[1], Left(), 1, Relative.ToWorld, ThrottleBehavior.ReplaceExistingThrottle, ThrottleRev.DirectionAndMagnitude);
+    Wait(2, WaitBehavior.IgnoreCondition);
+    StartThrottleInDirection(playersBots[1], Right(), 1, Relative.ToWorld, ThrottleBehavior.ReplaceExistingThrottle, ThrottleRev.DirectionAndMagnitude);
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Players: a random living player every 3 seconds"
+{
+    playersRandom = PlayerRandomLiving(Team.All);
+    Wait(3, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Players: where the Soldier will be in a second, and the readouts"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.SkyBlue, PlayerPredictedPosition(playersBots[1], 1), 0.8, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "blue ring: where the Soldier will be in 1 s   green ring: the spawn spot nearest your team", PlayersSpot + Vector(0, 3, 0),
+        1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(PlayersSpot), <"PLAYERS   <0> humans, <1> bots, <2> spawned", PlayerHumanCount(Team.All), PlayerBotCount(Team.All),
+        CountOf(PlayerSpawnedOn(Team.All))>,
+        <"Living within 9 m of the station <0>   humans on team 1 <1>   the smaller team is team <2>", CountOf(PlayerLivingNear(PlayersSpot, 9, Team.All)),
+        CountOf(PlayerHumansOn(Team.Team1)), PlayerTeamNumber(PlayerSmallerTeam())>,
+        <"You're on team <0> (team 2 is <1>)   enemies alive <2>", PlayerTeamNumber(TeamOf(LocalPlayer())), PlayerTeamFromNumber(2),
+        CountOf(PlayerEnemiesOf(LocalPlayer()))>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(PlayersSpot), null,
+        <"Teammates alive <0>   the Mercy is your enemy <1>, your teammate <2>", CountOf(PlayerTeammatesOf(LocalPlayer())), PlayerAreEnemies(LocalPlayer(), friendBot),
+        PlayerAreTeammates(LocalPlayer(), friendBot)>,
+        <"Closest enemy you can see <0>   most hurt teammate <1>", PlayerClosestVisibleEnemy(LocalPlayer(), 50), PlayerMostHurtTeammate(LocalPlayer(), 30)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(PlayersSpot), null,
+        <"Bot closest to the station <0>, farthest <1>", PlayerClosestIn(playersBots, PlayersSpot), PlayerFarthestIn(playersBots, PlayersSpot)>,
+        <"In front of you <0>   top scorer <1>   random living player <2>", PlayerInFrontWithin(LocalPlayer(), 30, 15), PlayerTopScorer(AllPlayers(Team.All)),
+        playersRandom>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(PlayersSpot), null,
+        <"You: moving <0>   standing still <1>   in the air <2>", PlayerIsMoving(LocalPlayer(), 0.5), PlayerIsStandingStill(LocalPlayer(), 0.5),
+        PlayerIsAirborne(LocalPlayer())>,
+        <"<0> m above the floor   health <1>%   low <2>", MathRoundDecimals(PlayerHeightAboveGround(LocalPlayer()), 1), MathRound(PlayerHealthPercent(LocalPlayer())),
+        <"<0>, full <1>", PlayerIsLowHealth(LocalPlayer(), 0.35), PlayerIsFullHealth(LocalPlayer())>>,
+        Location.Left, 13, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Abilities: cooldown readouts, rings that change what you can do, and a custom dash ----------
+
+rule: "Abilities: the rings and the readouts"
+{
+    for (loopIndex = 0; loopIndex < 4; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Green, EvaluateOnce(Pad(AbilitiesSpot, loopIndex)), 1.2, EffectRev.VisibleTo);
+    }
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Orange, AbilitiesSpot + Vector(-3, 0, 4), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Red, AbilitiesSpot + Vector(3, 0, 4), 1.2, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), "step into: reset cooldowns | fill ultimate | no abilities | no weapons", AbilitiesSpot + Vector(0, 1.5, -4), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "orange: endless ammo   red: everything locked   Interact anywhere here: dash", AbilitiesSpot + Vector(0, 1.5, 4), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(AbilitiesSpot), <"ABILITIES   <0>   <1>", AbilityStatusText(LocalPlayer(), Button.Ability1), AbilityStatusText(LocalPlayer(), Button.Ability2)>,
+        <"Ability 1 ready <0>   ability 2 in <1> s   ultimate ready <2>", AbilityIsReady(LocalPlayer(), Button.Ability1),
+        MathRoundDecimals(AbilityCooldownLeft(LocalPlayer(), Button.Ability2), 1), AbilityIsUltimateReady(LocalPlayer())>,
+        <"Using an ability <0>   attacking <1>   ability 1: <2>", AbilityIsUsingAny(LocalPlayer()), AbilityIsAttacking(LocalPlayer()),
+        <"<0> <1>", AbilityIcon(LocalPlayer(), Button.Ability1), AbilityCooldownText(LocalPlayer(), Button.Ability1)>>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(AbilitiesSpot), null,
+        <"Dash: <0>   ready <1>   <2> s left", AbilityCustomCooldownText(LocalPlayer().lastDash, 4), AbilityCustomIsReady(LocalPlayer().lastDash, 4),
+        MathRoundDecimals(AbilityCustomCooldownLeft(LocalPlayer().lastDash, 4), 1)>,
+        <"Dash charged <0>%", MathRound(AbilityCustomChargePercent(LocalPlayer().lastDash, 4))>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Abilities: the reset ring puts your abilities off cooldown"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 0)) < 1.2)
+{
+    AbilityResetCooldowns(EventPlayer());
+    SmallMessage(EventPlayer(), "Cooldowns reset");
+}
+
+rule: "Abilities: the ultimate ring fills your ultimate"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 1)) < 1.2)
+{
+    AbilityFillUltimate(EventPlayer());
+    SmallMessage(EventPlayer(), "Ultimate filled");
+}
+
+rule: "Abilities: no abilities while you stand in the third ring"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 2)) < 1.2)
+{
+    AbilityDisableAll(EventPlayer());
+    WaitUntil(DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 2)) >= 1.2, 99999);
+    AbilityEnableAll(EventPlayer());
+}
+
+rule: "Abilities: no weapons while you stand in the fourth ring"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 3)) < 1.2)
+{
+    AbilityDisableWeapons(EventPlayer());
+    WaitUntil(DistanceBetween(EventPlayer(), Pad(AbilitiesSpot, 3)) >= 1.2, 99999);
+    AbilityEnableWeapons(EventPlayer());
+}
+
+rule: "Abilities: endless ammo in the orange ring"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), AbilitiesSpot + Vector(-3, 0, 4)) < 1.2)
+{
+    AbilityRefillAmmo(EventPlayer());
+    Wait(0.25, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Abilities: everything locked in the red ring"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), AbilitiesSpot + Vector(3, 0, 4)) < 1.2)
+{
+    AbilityLockEverything(EventPlayer());
+    SmallMessage(EventPlayer(), "Locked: walk out of the ring to get everything back");
+    WaitUntil(DistanceBetween(EventPlayer(), AbilitiesSpot + Vector(3, 0, 4)) >= 1.2, 99999);
+    AbilityUnlockEverything(EventPlayer());
+}
+
+rule: "Abilities: Interact at the station is a custom dash with a 4 second cooldown"
+Event.OngoingPlayer
+if (AbilityCustomPressed(EventPlayer(), Button.Interact, EventPlayer().lastDash, 4) == true)
+if (DistanceBetween(EventPlayer(), AbilitiesSpot) < 9)
+{
+    AbilityCustomUse(EventPlayer().lastDash);
+    MoveDash(EventPlayer(), 15);
+}
+
+// ---------- Powers: 17 powers to try on two bots ----------
+
+rule: "Powers: two target bots and the readouts"
+{
+    CreateDummyBot(Hero.Roadhog, Team.Team2, -1, PowersSpot + Vector(3, 0, 6), Backward());
+    powerTargets = [LastCreatedEntity()];
+    CreateDummyBot(Hero.Zarya, Team.Team2, -1, PowersSpot + Vector(-3, 0, 6), Backward());
+    powerTargets = Append(powerTargets, LastCreatedEntity());
+    CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next power   Interact: use it", PowersSpot + Vector(0, 1.5, -3), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(PowersSpot), <"POWERS   <0> (<1> of 17)", PowerNames[LocalPlayer().powerIndex], LocalPlayer().powerIndex + 1>,
+        <"Enemies within 6 m of you, in sight: <0>", CountOf(PowerEnemiesAround(LocalPlayer(), 6))>, null,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Powers: Crouch + Interact picks the next power"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), PowersSpot) < 9)
+{
+    EventPlayer().powerIndex = MathNextIndex(EventPlayer().powerIndex, 17);
+}
+
+rule: "Powers: Interact uses a movement power (1 to 5)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), PowersSpot) < 9)
+if (EventPlayer().powerIndex < 5)
+{
+    if (EventPlayer().powerIndex == 0)
+    {
+        PowerBlink(EventPlayer(), 8);
+    }
+    else if (EventPlayer().powerIndex == 1)
+    {
+        PowerLeap(EventPlayer(), 12, 8);
+    }
+    else if (EventPlayer().powerIndex == 2)
+    {
+        PowerGrapple(EventPlayer(), 25, 22);
+    }
+    else if (EventPlayer().powerIndex == 3)
+    {
+        PowerTeleportBehind(EventPlayer(), PlayerClosestIn(powerTargets, PositionOf(EventPlayer())), 2);
+    }
+    else
+    {
+        PowerGroundSlam(EventPlayer(), 60, 6);
+    }
+}
+
+rule: "Powers: Interact uses an area power (6 to 10)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), PowersSpot) < 9)
+if (EventPlayer().powerIndex >= 5)
+if (EventPlayer().powerIndex < 10)
+{
+    if (EventPlayer().powerIndex == 5)
+    {
+        PowerHealPulse(EventPlayer(), 50, 6);
+    }
+    else if (EventPlayer().powerIndex == 6)
+    {
+        PowerDamageNova(EventPlayer(), 60, 5);
+    }
+    else if (EventPlayer().powerIndex == 7)
+    {
+        PowerStunNova(EventPlayer(), 1, 6);
+    }
+    else if (EventPlayer().powerIndex == 8)
+    {
+        PowerKnockDownNova(EventPlayer(), 1.5, 5);
+    }
+    else
+    {
+        PowerShieldBubble(EventPlayer().bubbleEffect, EventPlayer().bubbleModification, EventPlayer(), 4, 3, 50);
+    }
+}
+
+rule: "Powers: Interact uses a boost or fires something (11 to 17)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), PowersSpot) < 9)
+if (EventPlayer().powerIndex >= 10)
+{
+    if (EventPlayer().powerIndex == 10)
+    {
+        PowerVanish(EventPlayer(), 3);
+    }
+    else if (EventPlayer().powerIndex == 11)
+    {
+        PowerSpeedBoost(EventPlayer(), 150, 3);
+    }
+    else if (EventPlayer().powerIndex == 12)
+    {
+        PowerDamageBoost(EventPlayer(), 150, 4);
+    }
+    else if (EventPlayer().powerIndex == 13)
+    {
+        PowerRegenerate(EventPlayer(), 30, 4);
+    }
+    else if (EventPlayer().powerIndex == 14)
+    {
+        PowerFireProjectile(ProjectileType.MeiIcicle, EventPlayer(), 50, 60, 0, 0);
+    }
+    else if (EventPlayer().powerIndex == 15)
+    {
+        PowerFireRocket(EventPlayer(), 80, 3, 35);
+    }
+    else
+    {
+        PowerFireHealingOrb(EventPlayer(), 50, 30);
+    }
+}
+
+// ---------- Buffs: 20 buffs and statuses, on a bot or on you ----------
+
+rule: "Buffs: two target bots, their statuses and the readouts"
+{
+    CreateDummyBot(Hero.Reinhardt, Team.Team2, -1, BuffsSpot + Vector(3, 0, 6), Backward());
+    buffTargets = [LastCreatedEntity()];
+    CreateDummyBot(Hero.Lucio, Team.Team2, -1, BuffsSpot + Vector(-3, 0, 6), Backward());
+    buffTargets = Append(buffTargets, LastCreatedEntity());
+    for (loopIndex = 0; loopIndex < 2; loopIndex++)
+    {
+        CreateInWorldText(AllPlayers(Team.All), <"<0>\n<1>", BuffStatusText(buffTargets[EvaluateOnce(loopIndex)]), BuffIsDisabled(buffTargets[EvaluateOnce(loopIndex)]) ?
+            "can't act" : (BuffIsImmobile(buffTargets[EvaluateOnce(loopIndex)]) ? "can't move" : "")>, UpdateEveryFrame(EyePosition(buffTargets[EvaluateOnce(loopIndex)]) +
+            Vector(0, 1, 0)), 1.3, Clipping.DoNotClip, InworldTextRev.VisibleToPositionAndString, Color.Violet, Spectators.DefaultVisibility);
+    }
+    CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next buff   Interact: on the bot you look at, or on you", BuffsSpot + Vector(0, 1.5, -3), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(BuffsSpot), <"BUFFS   <0> (<1> of 20)", BuffNames[LocalPlayer().buffIndex], LocalPlayer().buffIndex + 1>,
+        <"You: <0>   burning <1>   protected <2>", BuffStatusText(LocalPlayer()), BuffIsBurning(LocalPlayer()), BuffIsProtected(LocalPlayer())>,
+        <"Buffs you've given: <0>. A stacking bonus of 10 + 5 a buff (5 at most): <1>", LocalPlayer().buffsApplied,
+        BuffStackValue(10, LocalPlayer().buffsApplied, 5, 5)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Buffs: Crouch + Interact picks the next buff"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), BuffsSpot) < 9)
+{
+    EventPlayer().buffIndex = MathNextIndex(EventPlayer().buffIndex, 20);
+}
+
+rule: "Buffs: Interact gives a status (1 to 9)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), BuffsSpot) < 9)
+if (EventPlayer().buffIndex < 9)
+{
+    EventPlayer().buffTarget = CoreFirstTruthy(PlayerInFrontWithin(EventPlayer(), 25, 15), EventPlayer());
+    EventPlayer().buffsApplied += 1;
+    if (EventPlayer().buffIndex == 0)
+    {
+        BuffBurn(EventPlayer().buffTarget, EventPlayer(), 20, 3);
+    }
+    else if (EventPlayer().buffIndex == 1)
+    {
+        BuffPoison(EventPlayer().buffTarget, EventPlayer(), 10, 5);
+    }
+    else if (EventPlayer().buffIndex == 2)
+    {
+        BuffRegeneration(EventPlayer().buffTarget, EventPlayer(), 20, 5);
+    }
+    else if (EventPlayer().buffIndex == 3)
+    {
+        BuffFreeze(EventPlayer().buffTarget, EventPlayer(), 2);
+    }
+    else if (EventPlayer().buffIndex == 4)
+    {
+        BuffStun(EventPlayer().buffTarget, EventPlayer(), 1);
+    }
+    else if (EventPlayer().buffIndex == 5)
+    {
+        BuffSleep(EventPlayer().buffTarget, EventPlayer(), 3);
+    }
+    else if (EventPlayer().buffIndex == 6)
+    {
+        BuffHack(EventPlayer().buffTarget, EventPlayer(), 2);
+    }
+    else if (EventPlayer().buffIndex == 7)
+    {
+        BuffKnockDown(EventPlayer().buffTarget, EventPlayer(), 1.5);
+    }
+    else
+    {
+        BuffRoot(EventPlayer().buffTarget, EventPlayer(), 2);
+    }
+}
+
+rule: "Buffs: Interact gives a buff or a debuff (10 to 20)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), BuffsSpot) < 9)
+if (EventPlayer().buffIndex >= 9)
+{
+    EventPlayer().buffTarget = CoreFirstTruthy(PlayerInFrontWithin(EventPlayer(), 25, 15), EventPlayer());
+    EventPlayer().buffsApplied += 1;
+    if (EventPlayer().buffIndex == 9)
+    {
+        BuffSlow(EventPlayer().buffTarget, 50, 3);
+    }
+    else if (EventPlayer().buffIndex == 10)
+    {
+        BuffInvulnerable(EventPlayer().buffTarget, 2);
+    }
+    else if (EventPlayer().buffIndex == 11)
+    {
+        BuffUnkillable(EventPlayer().buffTarget, 2);
+    }
+    else if (EventPlayer().buffIndex == 12)
+    {
+        BuffPhase(EventPlayer().buffTarget, 1);
+    }
+    else if (EventPlayer().buffIndex == 13)
+    {
+        BuffCleanse(EventPlayer().buffTarget);
+    }
+    else if (EventPlayer().buffIndex == 14)
+    {
+        BuffDamageTaken(EventPlayer().damageTakenId, EventPlayer().buffTarget, 130, 4);
+    }
+    else if (EventPlayer().buffIndex == 15)
+    {
+        BuffHealingTaken(EventPlayer().healingTakenId, EventPlayer().buffTarget, 0, 3);
+    }
+    else if (EventPlayer().buffIndex == 16)
+    {
+        BuffDamageDealt(EventPlayer().buffTarget, 150, 4);
+    }
+    else if (EventPlayer().buffIndex == 17)
+    {
+        BuffTemporaryShields(EventPlayer().shieldPool, EventPlayer().buffTarget, 100, 5);
+    }
+    else if (EventPlayer().buffIndex == 18)
+    {
+        BuffTemporaryArmor(EventPlayer().armorPool, EventPlayer().buffTarget, 100, 5);
+    }
+    else
+    {
+        BuffReveal(EventPlayer().buffTarget, AllPlayers(Team.All), 5, Color.Red);
+    }
+}
+
+// ---------- Health: set, fill and add to health, health pools, lifesteal and assists ----------
+
+rule: "Health: the training dummy and the readouts"
+{
+    CreateDummyBot(Hero.Roadhog, Team.Team2, -1, HealthSpot + Vector(0, 0, 6), Backward());
+    healthDummy = LastCreatedEntity();
+    HealthGiveAssist(healthAssist, PlayersAt(HealthSpot), healthDummy);
+    CreateInWorldText(AllPlayers(Team.All), HealthBreakdownText(healthDummy), UpdateEveryFrame(EyePosition(healthDummy) + Vector(0, 1, 0)), 1.3, Clipping.DoNotClip,
+        InworldTextRev.VisibleToPositionAndString, Color.Red, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next   Interact: do it to yourself   Shoot the Roadhog: 25% lifesteal", HealthSpot + Vector(0, 1.5, -3),
+        1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(HealthSpot), <"HEALTH   <0> (<1> of 8)", HealthNames[LocalPlayer().healthIndex], LocalPlayer().healthIndex + 1>,
+        <"You: <0>", HealthBreakdownText(LocalPlayer())>,
+        <"Plain <0>   armor <1>   shields <2>", MathRound(HealthPlain(LocalPlayer())), MathRound(HealthArmor(LocalPlayer())), MathRound(HealthShields(LocalPlayer()))>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(HealthSpot), null,
+        <"Missing <0>   critical (under 25%) <1>", MathRound(HealthMissing(LocalPlayer())), HealthIsCritical(LocalPlayer(), 0.25)>,
+        <"A 100 damage hit with 25% lifesteal heals <0>", HealthLifestealAmount(100, 25)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Health: Crouch + Interact picks the next one"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), HealthSpot) < 9)
+{
+    EventPlayer().healthIndex = MathNextIndex(EventPlayer().healthIndex, 8);
+}
+
+rule: "Health: Interact does it to you"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), HealthSpot) < 9)
+{
+    if (EventPlayer().healthIndex == 0)
+    {
+        HealthSet(EventPlayer(), 50);
+    }
+    else if (EventPlayer().healthIndex == 1)
+    {
+        HealthSetPercent(EventPlayer(), 25);
+    }
+    else if (EventPlayer().healthIndex == 2)
+    {
+        HealthFill(EventPlayer());
+    }
+    else if (EventPlayer().healthIndex == 3)
+    {
+        HealthAddArmor(EventPlayer().lastPool, EventPlayer(), 100);
+    }
+    else if (EventPlayer().healthIndex == 4)
+    {
+        HealthAddShields(EventPlayer().lastPool, EventPlayer(), 100);
+    }
+    else if (EventPlayer().healthIndex == 5)
+    {
+        HealthAddExtra(EventPlayer().lastPool, EventPlayer(), 100);
+    }
+    else if (EventPlayer().healthIndex == 6)
+    {
+        HealthRemovePool(EventPlayer().lastPool);
+    }
+    else
+    {
+        HealthRemoveAllPools(EventPlayer());
+    }
+}
+
+rule: "Health: hitting the Roadhog heals you for a quarter of the damage"
+Event.OnDamageDealt
+if (Victim() == healthDummy)
+{
+    HealthLifesteal(EventPlayer(), EventDamage(), 25);
+    // If the Roadhog ever dies to the environment, the kill goes to whoever hit it last.
+    HealthCreditEnvironmentKill(healthDummy, EventPlayer());
+}
+
+rule: "Bots come back 3 seconds after they go down"
+Event.OnDeath
+if (IsDummyBot(EventPlayer()) == true)
+{
+    Wait(3, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+}

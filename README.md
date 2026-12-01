@@ -1,25 +1,51 @@
 # OSTW library
 
 Reusable macros and methods for Overwatch Workshop modes written in OSTW, so common workshop logic becomes one line of new syntax.
-1489 macros and methods in 97 modules.
+1358 macros and methods in 86 modules.
 
 ## Using it
 
 ```
-import "OSTW library/library.ostw";     // everything except pathfinding
+import "OSTW library/library.ostw";     // everything except pathfinding and the game kits
 ```
 
-Working modes that use it, in `examples/` (each compiles on its own and stays under the workshop's element limit):
+Pieces for specific kinds of games (tic-tac-toe and other board puzzles, cards, dice, turns, tag, capture the flag,
+minigames, racing, a sports ball, platformer moves, music and rhythm games) are a separate library, the game kits, in
+`game kits/` with its own README:
+
+```
+import "OSTW library/game kits/library.ostw";     // the game kits, plus everything above
+```
+
+Working modes that use them are in `examples/`. Between them they call every macro and method and use every constant in
+both libraries at least once. Each compiles on its own and stays under the workshop's element limit, and each is laid out for
+Workshop Expanse: it imports a `.lobby` file next to it (mode name, description, game mode, and Workshop Expanse as the map),
+which OSTW puts into the pasted settings. The labs are walk-around showcases: you start at (0, 0, 0), and stations stand in
+a ring around you, each with live readouts on the left of your screen for whoever stands in it.
+
+Labs:
+
+- `math-lab.ostw`: core, math, random, time, arrays, state, vectors, paths, ballistics, collisions and bullets, in ten stations.
+- `procedural-lab.ostw`: quaternions, noise and seeds, filters, bits, rope, animation and compression (every accuracy).
+- `hero-lab.ostw`: players, heroes, abilities, powers, buffs, health and stats, with bots to try the powers and buffs on.
+- `movement-lab.ostw`: input, movement, pads, combat, turrets and every camera, plus a side-scrolling platformer lane and a ball from the game kits.
+- `ai-lab.ostw`: a network learning XOR, Q-learning, a rock-paper-scissors reader, a slot machine bandit and steering bots.
+- `show-lab.ostw`: text, colors, HUD, effects, shapes and patterns.
+- `studio.ostw`: every dev tool, and the game kits' music (a jukebox playing pitched beeps, chords, a rhythm game).
+
+Games:
 
 - `library-demo.ostw`: a skill-check minigame.
-- `arena-demo.ostw`: free-for-all against hero bots on any of the 41 mapped maps, with Black Forest pathfinding.
-- `party-board.ostw`: four party games picked by vote (dice race, card matching, reflex minigames, a blackjack line). Uses turns, dice, cards, minigames, vote, queue and layout.
-- `puzzle-arcade.ostw`: five cabinets (Connect Four and tic-tac-toe against the CPU, sliding tiles, minesweeper, a skill-stop meter) and a prize wheel. Uses grid, puzzles, shapes and ui.
+- `arena-demo.ostw`: free-for-all against hero bots on Workshop Expanse, or on Black Forest with pathfinding (bots roam and get unstuck with the Nav helpers).
+- `party-rotation.ostw`: two teams play a race, king of the hill, capture the flag, hot potato, infection and elimination rounds. Uses match, rounds, scores, teams, objectives and settings, and the game kits' race, tag and flag.
+- `bot-brawl.ostw`: co-op wave survival against hero bots that each fight with their own kit, with a bot squad on your side. Uses bots, bot AI, kits, squads, waves, difficulty settings and barriers.
+- `party-board.ostw`: four party games picked by vote (dice race, card matching, reflex minigames, a blackjack line). Uses vote, queue and layout, and the game kits' turns, dice, cards and minigames.
+- `puzzle-arcade.ostw`: five cabinets (Connect Four and tic-tac-toe against the CPU, sliding tiles, minesweeper, a skill-stop meter) and a prize wheel. Uses grid, shapes and ui, and the game kits' puzzles.
 - `dungeon-crawl.ostw`: a co-op RPG with a town, shop, upgrade altar, an Elder with an intro cutscene, monster bots, loot, a boss and a treasure chest. Uses inventory, shop, loot, levels, upgrades, achievements, money, dialogue, cutscene, interact, pickups and rich text.
 - `storm-royale.ostw`: free-for-all rounds with a shrinking storm, supply drops, lightning strips, spectating and a match report. Uses zones, spawn, spectate, streaks, feed, weather, map data, lobby and stats.
 - `neural-evolution.ostw`: 6 bots each run by their own neural network; every 40 seconds the fittest two breed the next generation. Uses neural.
-- `flowfield-horde.ostw`: zombie bots chase you on any map through a grid scanned at runtime; Interact drops barricades they path around. Uses flow fields.
-- `weapon-range.ostw`: a firing range on Workshop Expanse with all 45 custom weapons, strafing target bots and a Mercy bot to heal. Uses weapons and custom projectiles.
+- `flowfield-horde.ostw`: zombie bots chase you through a grid scanned at runtime; Interact drops barricades they path around. Uses flow fields.
+- `weapon-range.ostw`: a firing range with all 45 custom weapons, every kind of raw custom projectile, a projectile pool inspector, strafing target bots and a Mercy bot to heal. Uses weapons and custom projectiles.
 
 The path is relative to the file that imports it, or you can use an absolute path. You can also import single modules,
 like `import "OSTW library/hud/text.ostw";`. Importing everything costs nothing, because unused macros and methods add
@@ -41,7 +67,7 @@ nothing to the workshop output.
 
 ## Prefixes
 
-<details><summary>Show all 97 prefixes</summary>
+<details><summary>Show all 86 prefixes</summary>
 
 | Prefix | Module | Entries |
 |---|---|---|
@@ -76,8 +102,6 @@ nothing to the workshop output.
 | `Bullet` | `bullets/bullets.ostw` | 14 |
 | `Projectile` | `projectiles/custom.ostw` | 50 |
 | `Weapon` | `weapons/weapons.ostw` | 46 |
-| `Ball` | `ball/ball.ostw` | 12 |
-| `Platformer` | `platformer/platformer.ostw` | 9 |
 | `Match` | `game/match.ostw` | 14 |
 | `Round` | `game/rounds.ostw` | 16 |
 | `Score` | `game/scores.ostw` | 15 |
@@ -86,9 +110,6 @@ nothing to the workshop output.
 | `Spawn` | `game/spawn.ostw` | 7 |
 | `Wave` | `game/waves.ostw` | 11 |
 | `Objective` | `game/objectives.ostw` | 9 |
-| `Turn` | `games/turns.ostw` | 11 |
-| `Card` | `games/cards.ostw` | 16 |
-| `Dice` | `games/dice.ostw` | 7 |
 | `Inventory` | `items/inventory.ostw` | 18 |
 | `Shop` | `items/shop.ostw` | 11 |
 | `Loot` | `items/loot.ostw` | 7 |
@@ -97,13 +118,8 @@ nothing to the workshop output.
 | `Achievement` | `progress/achievements.ostw` | 4 |
 | `Stat` | `progress/stats.ostw` | 25 |
 | `Money` | `progress/money.ostw` | 8 |
-| `Race` | `race/race.ostw` | 17 |
-| `Tag` | `modes/tag.ostw` | 10 |
-| `Minigame` | `modes/minigames.ostw` | 10 |
-| `Flag` | `modes/flag.ostw` | 10 |
 | `Vote` | `modes/vote.ostw` | 7 |
 | `Queue` | `modes/queue.ostw` | 8 |
-| `Puzzle` | `puzzles/puzzles.ostw` | 14 |
 | `Setting` | `settings/settings.ostw` | 20 |
 | `Bot` | `bots/bots.ostw` | 43 |
 | `Bot` | `bots/ai.ostw` | 33 |
@@ -123,7 +139,6 @@ nothing to the workshop output.
 | `Fx` | `effects/effects.ostw` | 19 |
 | `Shape` | `effects/shapes.ostw` | 19 |
 | `Pattern` | `effects/patterns.ostw` | 10 |
-| `Music` | `audio/music.ostw` | 42 |
 | `Barrier` | `assets/barriers.ostw` | 10 |
 | `Dev` | `dev tools/devtools.ostw` | 22 |
 | `Neural` | `ai/neural.ostw` | 27 |
@@ -489,7 +504,7 @@ t / progress go from 0 (start) to 1 (end). Pair them with TimeProgress01(startTi
 |  | `PathCirclePoint(Vector center, Number radius, Number degrees)` → Vector | The spot on a flat circle at a compass angle. |
 |  | `PathOrbitPoint(Vector center, Number radius, Number secondsPerLap, Number offsetDegrees = 0)` → Vector | A spot going around a circle once every secondsPerLap (orbiting pickups, patrolling bots). |
 |  | `PathSpreadAround(Vector center, Number index, Number count, Number radius)` → Vector | Spot number index of count, evenly spread around a circle (spawns, pickups, bot rings). |
-|  | `PathGridSpot(Vector center, Number index, Number columns, Number spacing)` → Vector | Spot number index in a grid with columns per row, spacing apart, centered on center (Galaga formations, seats). |
+|  | `PathGridSpot(Vector center, Number index, Number columns, Number spacing)` → Vector | Spot number index in a grid with columns per row, spacing apart, centered on center (enemy formations, seats). |
 |  | `PathSwayOffset(Vector axis, Number amount, Number secondsPerCycle = 6)` → Vector | A side-to-side sway along axis, amount meters each way (formations, floating platforms). |
 | ⚠ | `PathRailSegment(Number[] distances, Number distance)` → Number | Which segment of the rail distance is on (0 = between the first and second point). |
 | ⚠ | `PathRailPoint(Vector[] points, Number[] distances, Number distance)` → Vector | The spot distance meters along the rail. |
@@ -497,14 +512,14 @@ t / progress go from 0 (start) to 1 (end). Pair them with TimeProgress01(startTi
 |  | `PathRailLength(Number[] distances)` → Number | The rail's total length. |
 |  | `PathRailProgress(Number[] distances, Number distance)` → Number | How far along the rail, 0 to 1. |
 |  | `PathBuildRailDistances(ref Number[] distances, ref Number counter, in Vector[] points)` → method | Fills distances for a rail. Pass your own variables: the array to fill and a spare number to count with. PathBuildRailDistances(myRailDistances, myLoopCounter, myRailPoints); |
-|  | `PathLoopingLinePoint(Vector from, Vector to, Number secondsPerTrip, Number offset = 0)` → Vector | A spot moving from one end to the other, then starting over (conveyor belts, Frogger-style traffic lanes). offset (0 to 1) spaces out several objects on the same lane. |
+|  | `PathLoopingLinePoint(Vector from, Vector to, Number secondsPerTrip, Number offset = 0)` → Vector | A spot moving from one end to the other, then starting over (conveyor belts, traffic lanes to dodge). offset (0 to 1) spaces out several objects on the same lane. |
 |  | `PathBackAndForthPoint(Vector from, Vector to, Number secondsPerTrip, Number offset = 0)` → Vector | A spot sliding back and forth between two ends (moving platforms, patrols). |
 |  | `PathSmoothBackAndForthPoint(Vector from, Vector to, Number secondsPerTrip, Number offset = 0)` → Vector | The same, easing in and out at each end (smoother platforms and elevators). |
 
 </details>
 
 <details>
-<summary><code>grid/grid.ostw</code> (11): Grids: boards for puzzle and board games (Tetris, Connect 4, chess, minesweeper, tic-tac-toe).</summary>
+<summary><code>grid/grid.ostw</code> (11): Grids: boards for puzzle and board games (falling blocks, Connect 4, chess, minesweeper, tic-tac-toe).</summary>
 
 Cells are numbered row by row from 0: index = row * columns + column. Rows count up from row 0.  
 Store a board as one array with columns * rows values. Macros only.
@@ -518,10 +533,10 @@ Store a board as one array with columns * rows values. Macros only.
 |  | `GridCellValue(Any[] board, Number column, Number row, Number columns)` → Any | The value in a cell of a board array. |
 |  | `GridBoardRow(Any[] board, Number row, Number columns)` → Any[] | A row of a board as its own array. |
 | ⚠ | `GridIsLineOf(Any[] board, Number columns, Number rows, Number column, Number row, Number stepColumn, Number stepRow, Number length, Any value)` → Boolean | length cells in a row all hold value, starting at (column, row) and stepping (stepColumn, stepRow): (1, 0) right, (0, 1) up, (1, 1) and (1, -1) diagonals. length up to 10. |
-| ⚠ | `GridIsRowFull(Any[] board, Number row, Number columns)` → Boolean | Every cell of a row holds a value (Tetris line clears). |
+| ⚠ | `GridIsRowFull(Any[] board, Number row, Number columns)` → Boolean | Every cell of a row holds a value (line clears in falling-block games). |
 |  | `GridCellPosition(Vector origin, Number column, Number row, Number cellSize, Vector rightAxis, Vector upAxis = Up())` → Vector | The world spot of a cell. origin is cell (0, 0); rightAxis/upAxis are the board's directions (standing board like Connect 4: a flat rightAxis and Up(); a floor board: two flat directions). |
 |  | `GridCellAt(Vector origin, Vector position, Number cellSize, Vector rightAxis, Vector upAxis = Up())` → Vector | The nearest cell to a world spot on the board, as Vector(column, row, 0) (what the player is aiming at, where a piece landed). |
-|  | `GridRotateOffset(Vector offset, Number quarterTurns)` → Vector | A piece's block offset Vector(x, y, 0) turned counterclockwise by 90-degree steps (Tetris-style rotation). |
+|  | `GridRotateOffset(Vector offset, Number quarterTurns)` → Vector | A piece's block offset Vector(x, y, 0) turned counterclockwise by 90-degree steps (falling-block rotation). |
 
 </details>
 
@@ -1138,45 +1153,6 @@ projectiles/custom.ostw.
 
 </details>
 
-<details>
-<summary><code>ball/ball.ostw</code> (12): Ball: a ball you simulate (soccer, basketball, volleyball, tennis): position and velocity in variables of yours, stepped every stepSeconds with bounces off walls and floors, kicked or hit by players.</summary>
-
-| | Name | Description |
-|---|---|---|
-|  | `BallNextVelocity(Vector velocity, Number stepSeconds = 0.05, Number gravity = 15, Number airDrag = 0.2)` → Vector | Its velocity after one step: gravity pulls it down and air slows it a little. |
-|  | `BallIsTouchedBy(Player player, Vector ballPosition, Number ballRadius = 0.5)` → Boolean | A player is touching the ball (their body is within reach of its surface). |
-| ⚠ | `BallToucher(Vector ballPosition, Number ballRadius = 0.5)` → Player | The closest living player touching the ball, or null. |
-|  | `BallKickVelocity(Player kicker, Number power = 15, Number lift = 0.3)` → Vector | A kick: the way the kicker faces, lifted a bit (lift 0 = along the ground). |
-|  | `BallHitVelocity(Player hitter, Vector ballVelocity, Number power = 15, Number keep = 0.2)` → Vector | A hit: exactly where the hitter aims, keeping some of the ball's own speed (volleyball, tennis). |
-|  | `BallIsOnGround(Vector position, Number radius = 0.5)` → Boolean | It's resting on the ground. |
-|  | `BallGroundSpot(Vector position)` → Vector | Where it will land if it falls straight down (its shadow). |
-|  | `BallStep(ref Vector position, ref Vector velocity, in Number stepSeconds = 0.05, in Number gravity = 15, in Number bounciness = 0.7)` → method | Moves the ball one step, bouncing off walls and floors. bounciness 1 = no speed lost. |
-|  | `BallKick(ref Vector velocity, in Player kicker, in Vector position, in Number power = 15, in Number lift = 0.3)` → method | Kicks the ball the way the kicker faces, with a thump. |
-|  | `BallHit(ref Vector velocity, in Player hitter, in Vector position, in Number power = 15)` → method | Hits the ball where the hitter aims. |
-|  | `BallReset(ref Vector position, ref Vector velocity, in Vector spot)` → method | Puts the ball back on a spot, stopped. |
-|  | `BallShow(in Vector position, in Number radius = 0.5, in Color color = Color.White)` → method | Draws the ball (following your position variable) and a shadow ring under it to judge where it is. |
-
-</details>
-
-<details>
-<summary><code>platformer/platformer.ostw</code> (9): Platformer: movement tech for parkour and side-scrolling modes: double jumps, wall jumps, air dashes, coyote time and keeping players on a 2D plane.</summary>
-
-"used" flags are variables of yours; clear them when the player lands.
-
-| | Name | Description |
-|---|---|---|
-|  | `PlatformerIsFalling(Player player = EventPlayer())` → Boolean | The player is falling (in the air and going down). |
-|  | `PlatformerCoyoteTime(Number leftGroundAt, Number window = 0.15)` → Boolean | The player left the ground less than window seconds ago (leftGroundAt is a variable you set when they leave it), so a late jump still counts. |
-|  | `PlatformerCanJump(Player player, Number leftGroundAt, Number window = 0.15)` → Boolean | The player may jump: on the ground, or just left it. |
-|  | `PlatformerPlaneDrift(Player player, Vector planePoint, Vector planeNormal)` → Number | How far the player has drifted off a 2D plane. |
-|  | `PlatformerDoubleJump(ref Boolean used, in Player player, in Number speed = 10)` → method | A second jump in the air, once until they land. |
-|  | `PlatformerWallJump(in Player player, in Number speed = 11)` → method | Kicks off a wall: up and back from the way the player faces. |
-|  | `PlatformerAirDash(ref Boolean used, in Player player, in Number speed = 14)` → method | A dash in the air the way the movement keys point, once until they land. |
-|  | `PlatformerSnapToPlane(in Player player, in Vector planePoint, in Vector planeNormal)` → method | Pulls the player back onto a 2D plane if they've drifted (call it in a loop for side-scrollers). |
-|  | `PlatformerSetPhysics(in Player player, in Number jumpPercent = 100, in Number gravityPercent = 100)` → method | Sets jump height and gravity as percents (floaty or snappy platforming). |
-
-</details>
-
 ### Game flow
 
 <details>
@@ -1350,70 +1326,6 @@ Keep each objective's progress (0 to 100) in a variable of yours.
 </details>
 
 <details>
-<summary><code>games/turns.ostw</code> (11): Turns: whose turn it is, turn timers and turn order (turn-based combat, artillery duels, card and board games).</summary>
-
-Keep the turn number and when the turn started (TotalTimeElapsed()) in variables of your own.
-
-| | Name | Description |
-|---|---|---|
-|  | `TurnCurrent(Player[] players, Number turn)` → Player | The player whose turn it is. |
-|  | `TurnIsMine(Player player, Player[] players, Number turn)` → Boolean | It's this player's turn. |
-|  | `TurnTimeLeft(Number turnStart, Number turnLength)` → Number | Seconds left in the current turn. |
-|  | `TurnTimedOut(Number turnStart, Number turnLength)` → Boolean | The turn's time ran out. |
-|  | `TurnText(Player player)` → String | "Name's turn". |
-|  | `TurnTimerText(Number turnStart, Number turnLength)` → String | "0:12" left in the turn. |
-| ⚠ | `TurnOrderBy(Player[] players, Number orderValue)` → Player[] | Players ordered by a value (lowest first); use ArrayElement() in it: TurnOrderBy(players, -ArrayElement().speed). |
-|  | `TurnAdvance(ref Number turn, ref Number turnStart, in Number playerCount)` → method | Moves to the next player's turn and restarts the turn timer. |
-|  | `TurnAnnounce(in Player[] players, in Number turn)` → method | Tells the current player it's their turn, and everyone else whose turn it is. |
-|  | `TurnFreezeOthers(in Player[] players, in Number turn)` → method | Freezes everyone except the player whose turn it is. |
-|  | `TurnUnfreezeAll(in Player[] players)` → method | Unfreezes everyone. |
-
-</details>
-
-<details>
-<summary><code>games/cards.ostw</code> (16): Cards: decks, hands and piles as arrays of card numbers (Uno, Clash).</summary>
-
-A card number is suit * perSuit + rank:  
-with the standard 52-card deck, rank 0 is the Ace and 12 the King, suits are Spades, Hearts, Diamonds, Clubs.  
-For Uno-style decks use perSuit as the number of values per color.
-
-| | Name | Description |
-|---|---|---|
-|  | `CardSuit(Number card, Number perSuit = 13)` → Number | The suit (or color) of a card. |
-|  | `CardRank(Number card, Number perSuit = 13)` → Number | The rank (or value) of a card. |
-|  | `CardMake(Number suit, Number rank, Number perSuit = 13)` → Number | The card number for a suit and rank. |
-|  | `CardNewDeck(Number size = 52)` → Number[] | A fresh deck 0 to size - 1 in order (size up to 64). |
-|  | `CardShuffledDeck(Number size = 52)` → Any | A fresh shuffled deck. |
-|  | `CardRankName(Number rank)` → String | "A", "2" ... "10", "J", "Q", "K". |
-|  | `CardSuitName(Number suit)` → String | "Spades", "Hearts", "Diamonds" or "Clubs". |
-|  | `CardName(Number card)` → String | "Q of Hearts". |
-|  | `CardSuitColor(Number suit)` → Color | Red for Hearts and Diamonds, white for the others. |
-|  | `CardBlackjackValue(Number card)` → Number | Blackjack value: Ace 11, face cards 10. |
-|  | `CardMatches(Number card, Number topCard, Number perSuit = 13)` → Boolean | The card can go on top: same suit/color or same rank/value (Uno, Crazy Eights). |
-| ⚠ | `CardPlayable(Number[] hand, Number topCard, Number perSuit = 13)` → Number[] | The cards in hand that can go on top. |
-| ⚠ | `CardSortedHand(Number[] hand)` → Number[] | The hand sorted by suit, then rank. |
-|  | `CardDraw(ref Number[] hand, ref Number[] deck, in Number count = 1)` → method | Moves count cards from the top of deck into hand. |
-|  | `CardPlay(ref Number[] hand, ref Number[] pile, in Number card)` → method | Moves card from hand onto pile. |
-|  | `CardReshuffle(ref Number[] deck, ref Number[] pile)` → method | Shuffles the pile (all but its top card) back into the deck. |
-
-</details>
-
-<details>
-<summary><code>games/dice.ostw</code> (7): Dice: rolls, coin flips and an animated roll for board-game modes (Roll the Dice, Mario Party).</summary>
-
-| | Name | Description |
-|---|---|---|
-|  | `DiceRoll(Number sides = 6)` → Number | A roll from 1 to sides. |
-|  | `DiceRollTwo(Number sides = 6)` → Number | Two dice added together. |
-|  | `DiceRollWithAdvantage(Number sides = 20)` → Number | The better of two rolls. |
-|  | `DiceRollWithDisadvantage(Number sides = 20)` → Number | The worse of two rolls. |
-|  | `DiceCoinFlip()` → Boolean | Heads (true) or tails. |
-|  | `DiceCoinText(Boolean heads)` → String | "Heads" or "Tails" for a flip result. |
-|  | `DiceRollAnimated(ref Number result, in Any viewer, in Number sides = 6)` → method | Flashes random numbers big on screen like a rolling die, then lands on a roll stored in result. Waits about 1.5 seconds. |
-
-</details>
-
-<details>
 <summary><code>items/inventory.ostw</code> (18): Inventory: items kept in an array variable of yours (item ids: numbers, heroes, strings...), stacks (two arrays: ids and counts), and items lying in the world to pick up.</summary>
 
 | | Name | Description |
@@ -1570,91 +1482,6 @@ than the last (100, 150, 200... by default), so the level can be worked out from
 </details>
 
 <details>
-<summary><code>race/race.ostw</code> (17): Race: checkpoints, laps, lap times, places and ghost replays (surf maps, racing, parkour).</summary>
-
-Per racer keep, in player variables: checkpoints reached, when the lap started, and the best lap time.  
-Checkpoints are a list of spots in order; reaching the last one starts the next lap.
-
-| | Name | Description |
-|---|---|---|
-|  | `RaceNextCheckpoint(Vector[] checkpoints, Number reached)` → Vector | The checkpoint the racer is heading for. |
-|  | `RaceIsAtCheckpoint(Player player, Vector checkpoint, Number radius = 3)` → Boolean | The player is touching a checkpoint. |
-|  | `RaceLap(Number reached, Number checkpointsPerLap)` → Number | The lap the racer is on (1, 2, ...). |
-|  | `RaceIsFinished(Number reached, Number checkpointsPerLap, Number laps)` → Boolean | Finished every lap. |
-|  | `RaceProgress(Number reached, Number checkpointsPerLap, Number laps)` → Number | How far through the whole race, 0 to 1. |
-|  | `RaceScore(Player player, Number reached, Vector nextCheckpoint)` → Number | A ranking score: more checkpoints is better, then closer to the next one. |
-| ⚠ | `RacePlace(Player player, Player[] racers, Number score)` → Number | The racer's place (1 = first). score uses ArrayElement(): RacePlace(EventPlayer(), racers, ArrayElement().raceScore). |
-|  | `RaceLapTime(Number lapStart)` → Number | Seconds into the current lap. |
-|  | `RaceLapText(Number lap, Number laps)` → String | "Lap 2/3". |
-|  | `RacePlaceText(Number place, Number racers)` → String | "2nd / 8". |
-|  | `RaceSplitText(Number time, Number best)` → String | "+1.25" slower or "-0.40" faster than best. |
-|  | `RaceGhostPosition(Vector[] path, Number lapStart, Number stepSeconds = 0.2)` → Vector | A replay position: the spot recorded stepSeconds apart in path, lapStart seconds ago (ghost racers). |
-|  | `RaceReachCheckpoint(ref Number reached, ref Number lapStart, ref Number bestLap, in Player player, in Number checkpointsPerLap)` → method | Counts a checkpoint: dings, and on finishing a lap shows the time and keeps the best one. |
-|  | `RaceRecordStep(ref Vector[] path, in Player player)` → method | Records the racer's position into path (call every stepSeconds during a lap to make a ghost). |
-|  | `RaceShowCheckpoint(in Any viewer, in Vector checkpoint, in Number radius = 3, in Color color = Color.Yellow)` → method | Marks a checkpoint: a ring, a light beam and an arrow (pass RaceNextCheckpoint(...) and it moves on as they progress). |
-|  | `RaceShowGhost(in Any viewer, in Vector[] path, in Number lapStart, in Number stepSeconds = 0.2, in Color color = Color.SkyBlue)` → method | Shows a ghost orb replaying path (a best lap) from lapStart. |
-|  | `RaceStartCountdown(in Any racers)` → method | Holds racers still for a 3-2-1-GO start. Waits about 3 seconds. |
-
-</details>
-
-<details>
-<summary><code>modes/tag.ostw</code> (10): Tag: "it" passing, infection (survivors turn into the infected team), hide and seek, and hot potato bombs.</summary>
-
-| | Name | Description |
-|---|---|---|
-| ⚠ | `TagTargetInReach(Player it, Number reach = 2.5)` → Player | The living player closest to it within reach (who it can tag). |
-|  | `TagIsProtected(Number taggedAt, Number seconds = 3)` → Boolean | The player was tagged less than seconds ago (no tag-backs). |
-|  | `TagSurvivorsLeft()` → Number | Survivors left (infection: survivors are Team 1, infected are Team 2). |
-|  | `TagInfectedWin()` → Boolean | Infection: everyone has been infected. |
-|  | `TagFuseLeft(Number litAt, Number fuse = 20)` → Number | Seconds left on a hot potato bomb lit at litAt with fuse seconds. |
-|  | `TagPass(ref Any it, ref Number taggedAt, in Player newIt)` → method | Makes newIt "it": tells everyone, marks them, and records when (for no tag-backs). |
-|  | `TagMarkIt(in Player it, in Any viewers = AllPlayers(Team.All))` → method | Shows who is it: a red outline everyone sees through walls and a skull over their head. |
-|  | `TagInfect(in Player player)` → method | Infection: moves a survivor onto the infected team. |
-|  | `TagBlindSeekers(in Any seekers, in Number seconds = 15)` → method | Hide and seek: seekers can't move or see for seconds while hiders hide. Waits. |
-|  | `TagBombExplode(in Player holder)` → method | Hot potato: the bomb carried by holder blows up (kills them, with a big explosion). |
-
-</details>
-
-<details>
-<summary><code>modes/minigames.ostw</code> (10): Minigames: picking the next minigame without repeats, quick-time button prompts, reaction tests and memory sequences (Moiraware, Epic Minigames, party modes).</summary>
-
-| | Name | Description |
-|---|---|---|
-| ⚠ | `MinigamePickNew(Number count, Number[] played)` → Number | A random minigame number from 0 to count - 1 that isn't in played (null once all are played). |
-|  | `MinigameAllPlayed(Number count, Number[] played)` → Boolean | Every minigame has been played (time to clear the list). |
-|  | `MinigameRandomButton()` → Button | A random button for a quick-time prompt. |
-|  | `MinigamePressedInTime(Player player, Button button, Number promptTime, Number window = 1.5)` → Boolean | The player pressed button within window seconds of the prompt at promptTime. |
-|  | `MinigameReactionTime(Number signalTime)` → Number | Seconds between a signal at signalTime and now (reaction tests). |
-| ⚠ | `MinigameSequence(Any[] options, Number length)` → Any[] | A random sequence of length picks from options (Simon says, memory games; length up to 64). |
-|  | `MinigameAnnounce(in String title, in String instructions, in Number seconds = 3)` → method | Shows a minigame's title and instructions, then waits seconds before it starts. Waits. |
-|  | `MinigameQuickTime(ref Any button, ref Number promptTime, in Player player)` → method | Starts a quick-time event: picks a button, stamps the time and tells the player to press it. button and promptTime are variables of yours. |
-|  | `MinigameEliminate(in Player player, in String reason = "You're out!")` → method | Knocks a player out of the minigame (dead until the next one). |
-|  | `MinigameReward(in Player player, in Number points = 1)` → method | Rewards the winner with points and a flash. |
-
-</details>
-
-<details>
-<summary><code>modes/flag.ostw</code> (10): Flag: capture the flag.</summary>
-
-Each flag keeps its carrier (a player, or null) and where it lies when dropped in  
-variables of yours, plus its home spot.
-
-| | Name | Description |
-|---|---|---|
-|  | `FlagIsCarried(Any carrier)` → Boolean | Someone is carrying the flag. |
-|  | `FlagSpot(Any carrier, Vector dropped)` → Vector | Where the flag is: above its carrier's head, or where it lies. |
-|  | `FlagIsHome(Any carrier, Vector dropped, Vector home)` → Boolean | The flag is lying at home. |
-| ⚠ | `FlagGrabber(Vector dropped, Team team, Number radius = 2)` → Player | The closest living player of team close enough to grab the dropped flag, or null. |
-|  | `FlagIsCaptured(Any carrier, Vector base, Number radius = 3)` → Boolean | The carrier made it to their base. |
-|  | `FlagPickUp(ref Any carrier, in Player player)` → method | Picks the flag up. |
-|  | `FlagDrop(ref Any carrier, ref Vector dropped)` → method | Drops the flag where the carrier is (when they die). |
-|  | `FlagReturn(ref Any carrier, ref Vector dropped, in Vector home)` → method | Sends the flag home. |
-|  | `FlagCapture(ref Any carrier, ref Vector dropped, in Vector home, in Team team)` → method | Scores a capture for team and sends the flag home. |
-|  | `FlagShow(in Any carrier, in Vector dropped, in Color color = Color.Blue)` → method | Shows the flag wherever it is: an icon, a light beam and a ring (pass your carrier and dropped variables). |
-
-</details>
-
-<details>
 <summary><code>modes/vote.ostw</code> (7): Vote: map, mode or kick votes.</summary>
 
 Each player keeps their vote (an option number, or -1) in a player variable;  
@@ -1687,30 +1514,6 @@ The queue is an array variable of yours; the front is the next to play.
 |  | `QueuePopNext(ref Any[] queue, ref Any next)` → method | Takes the front player out of the line into next. |
 |  | `QueueSendToBack(ref Any[] queue, in Player player)` → method | Sends a player (a duel's loser) to the back of the line. |
 |  | `QueueRemoveLeavers(ref Any[] queue)` → method | Drops players who left the game from the line. |
-
-</details>
-
-<details>
-<summary><code>puzzles/puzzles.ostw</code> (14): Puzzles: board logic on top of grid/grid.ostw for Connect 4, tic-tac-toe, match-3, minesweeper and sliding puzzles.</summary>
-
-A board is one array, columns wide, numbered row by row from row 0; empty cells hold 0 unless you say otherwise.
-
-| | Name | Description |
-|---|---|---|
-| ⚠ | `PuzzleNewBoard(Number cells, Any fill = 0)` → Any[] | A board of cells cells all holding fill (up to 64 cells). |
-| ⚠ | `PuzzleWithCell(Any[] board, Number index, Any value)` → Any[] | The board with one cell changed (no variables needed). |
-| ⚠ | `PuzzleWithSwap(Any[] board, Number first, Number second)` → Any[] | The board with two cells swapped. |
-| ⚠ | `PuzzleIsSolved(Any[] board, Any[] solved)` → Boolean | Every cell matches solved, cell by cell. |
-|  | `PuzzleBoardIsFull(Any[] board, Any empty = 0)` → Boolean | No empty cells left. |
-| ⚠ | `PuzzleDropRow(Any[] board, Number columns, Number rows, Number column, Any empty = 0)` → Number | The row a piece dropped into column lands on (Connect 4: pieces stack up from row 0). |
-| ⚠ | `PuzzleColumnIsFull(Any[] board, Number columns, Number rows, Number column, Any empty = 0)` → Boolean | The column has no room left. |
-| ⚠ | `PuzzleConnectFourAt(Any[] board, Number columns, Number rows, Number column, Number row, Any value)` → Boolean | Four in a row through (column, row) in any direction (call it where a piece just landed). |
-| ⚠ | `PuzzleMatchThreeAt(Any[] board, Number columns, Number rows, Number column, Number row, Any value)` → Boolean | Three in a row through (column, row) across or up and down (match-3). |
-|  | `PuzzleTicTacToeWinner(Any[] board, Any empty = 0)` → Any | The winner of a 3x3 tic-tac-toe board (the value with three in a line), or empty. |
-|  | `PuzzleNeighborCount(Any[] board, Number columns, Number rows, Number column, Number row, Any value)` → Number | How many of the 8 cells around (column, row) hold value (minesweeper numbers). |
-|  | `PuzzleCanSlide(Number tileIndex, Number emptyIndex, Number columns)` → Boolean | The tile at tileIndex is right next to the empty one (sliding puzzles). |
-|  | `PuzzleDrop(ref Any[] board, in Number columns, in Number rows, in Number column, in Any value, in Any empty = 0)` → method | Drops a piece into column (if it has room). board is your variable. |
-|  | `PuzzleSwap(ref Any[] board, in Number first, in Number second)` → method | Swaps two cells of your board variable. |
 
 </details>
 
@@ -2202,7 +2005,7 @@ Lines that stay on screen wait, so run them in a rule that can wait.
 
 </details>
 
-### Effects and sound
+### Effects
 
 <details>
 <summary><code>effects/effects.ostw</code> (19): Effects: one-shot explosions, rings and sounds, plus lasting rings, beams, auras and outlines.</summary>
@@ -2261,8 +2064,8 @@ MapCenter()) or the rule can blow past Overwatch's element limit. To remove one 
 |  | `ShapeDigit(in Vector position, in Number digit, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | One upright 7-segment digit, live: change digit and the right segments show (7 beams). position is its bottom-left corner, facing the way its face points (toward the people reading it). |
 |  | `ShapeNumber(in Vector position, in Number number, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | A live number from 0 to 999 as 7-segment digits (scoreboards, timers in the world). No leading zeros (21 beams). |
 |  | `ShapeCharacterIndex(String character)` → Number | The 7-segment shape number for a character: digits and the letters A b C d E F H L O P S U r n t y (either case) and "-". Anything else is a blank (27). |
-|  | `ShapeCharacter(in Vector position, in String character, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | One upright 7-segment character (digit or letter), live (7 beams). position is its bottom-left corner. |
-|  | `ShapeWord(in Vector position, in String text, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | Up to 4 upright 7-segment characters, like "GOAL" spelled "60AL" or "PLAY", "HELP", "LOSE" (28 beams). Big: about 30 KB of workshop text, close to the most Overwatch allows in one rule. Give it a rule of its own, or split the word into ShapeCharacter calls across rules (each letter: ShapeUprightPoint(position, facing, height * 0.75 * n, 0)). |
+|  | `ShapeCharacter(in Vector position, in String character, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | One upright 7-segment character (digit or letter), live (7 beams). position is its bottom-left corner. Each beam shows when the character is in the list of characters that light that segment (either case). |
+|  | `ShapeWord(in Vector position, in String text, in Number height = 1, in Vector facing = Forward(), in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))` → method | Up to 4 upright 7-segment characters, like "GOAL" spelled "60AL" or "PLAY", "HELP", "LOSE" (28 beams). Big: about 20 KB of workshop text (each of its 28 beams checks its character). Give it a rule of its own, or split the word into ShapeCharacter calls across rules (each letter: ShapeUprightPoint(position, facing, height * 0.75 * n, 0)). |
 
 </details>
 
@@ -2283,35 +2086,6 @@ All animate on their own from TotalTimeElapsed(): no loops or variables, except 
 |  | `PatternRadarSweep(in Vector center, in Number radius = 6, in Number secondsPerLap = 3, in Color color = Color.Green, in Any visibleTo = AllPlayers(Team.All))` → method | A beam sweeping around center like a radar. |
 |  | `PatternSpiral(in Vector baseCenter, in Number radius = 1, in Number height = 3, in Number secondsPerTurn = 1.5, in Color color = Color.Violet, in Any visibleTo = AllPlayers(Team.All))` → method | Three orbs spiralling up and down a column (portals, spawners). 3 effects. |
 |  | `PatternTelegraph(ref Any outlineId, ref Any fillId, in Vector center, in Number radius, in Number seconds = 1.5, in Color color = Color.Red, in Any visibleTo = AllPlayers(Team.All))` → method | An attack telegraph: an outline of where it will hit and a ring that fills it over seconds, then both disappear. Hit the players inside right after it returns. outlineId and fillId are variables of yours. Waits. |
-
-</details>
-
-<details>
-<summary><code>audio/music.ostw</code> (42): Music: notes and timing for playing songs with hero sounds, and beat/hit timing for rhythm games.</summary>
-
-Notes are semitones away from A4 (A4 = 0, one semitone = one piano key).  
-Hero voice-line pitch only goes from 0.5 to 1.5, which is A3 (-12) up to E5 (+7);  
-shift a song with a transpose so it fits that range.
-
-| | Name | Description |
-|---|---|---|
-|  | `MusicSemitonePitch(Number semitones)` → Number | The pitch multiplier for a note: 2 ^ (semitones / 12). |
-|  | `MusicSafePitch(Number semitones)` → Number | The same, kept inside Overwatch's allowed 0.5 to 1.5. |
-|  | `MusicPitchedLength(Number baseSeconds, Number semitones)` → Number | Lower pitches play slower: how long a sound of baseSeconds lasts at this note. |
-|  | `MusicSetVoicePitch(in Player player, in Number semitones)` → method | Plays the player's voice lines (and hero sounds like Bastion's ultimate beep) at a note. |
-|  | `MusicBeatSeconds(Number beatsPerMinute)` → Number | Seconds per beat at a tempo. |
-|  | `MusicNoteSeconds(Number beats, Number beatsPerMinute)` → Number | Seconds for a note that's beats long at a tempo. |
-|  | `MusicBeatTime(Number startTime, Number beat, Number beatsPerMinute)` → Number | When beat number beat happens, for a song that started at startTime (a TotalTimeElapsed() timestamp). |
-|  | `MusicCurrentBeat(Number startTime, Number beatsPerMinute)` → Number | Which beat the song is on right now (fractional: 3.5 = halfway between beats 3 and 4). |
-|  | `MusicIsOnBeat(Number startTime, Number beatsPerMinute, Number window = 0.1)` → Boolean | True within window seconds of any beat (pulse effects, "press on the beat" mechanics). |
-|  | `MusicTimingOffset(Number noteTime)` → Number | How early (negative) or late (positive) a press is, in seconds, for a note due at noteTime. |
-|  | `MusicTimingGrade(Number offset, Number perfect = 0.05, Number great = 0.1, Number good = 0.15)` → String | "Perfect", "Great", "Good" or "Miss" for a timing offset (seconds either way). |
-|  | `MusicNoteApproachPosition(Vector hitSpot, Vector fromDirection, Number noteTime, Number metersPerSecond = 6)` → Vector | Where a note is as it travels toward hitSpot from fromDirection, arriving at noteTime (note highways, falling notes). |
-|  | `MusicScaleNote(Number rootNote, Number degree, Boolean minor = false)` → Number | The note degree steps up a major (or minor) scale from rootNote, in semitones (degree 7 is the octave). |
-|  | `MusicRandomScaleNote(Number rootNote, Boolean minor = false)` → Number | A random note from rootNote's major (or minor) scale, within one octave (procedural melodies that always sound right). |
-|  | `MusicChord(Number rootNote, Boolean minor = false)` → Number[] | The three notes of a major (or minor) chord on rootNote (play them on three bots at once). |
-
-Constants: `MusicWhole` = 4, `MusicHalf` = 2, `MusicDottedQuarter` = 1.5, `MusicQuarter` = 1, `MusicDottedEighth` = 0.75, `MusicEighth` = 0.5, `MusicSixteenth` = 0.25, `MusicNoteA3` = -12, `MusicNoteASharp3` = -11, `MusicNoteB3` = -10, `MusicNoteC4` = -9, `MusicNoteCSharp4` = -8, `MusicNoteD4` = -7, `MusicNoteDSharp4` = -6, `MusicNoteE4` = -5, `MusicNoteF4` = -4, `MusicNoteFSharp4` = -3, `MusicNoteG4` = -2, `MusicNoteGSharp4` = -1, `MusicNoteA4` = 0, `MusicNoteASharp4` = 1, `MusicNoteB4` = 2, `MusicNoteC5` = 3, `MusicNoteCSharp5` = 4, `MusicNoteD5` = 5, `MusicNoteDSharp5` = 6, `MusicNoteE5` = 7
 
 </details>
 

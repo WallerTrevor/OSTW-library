@@ -1,0 +1,21 @@
+{
+  "Mode Name": "Library Demo",
+  "Description": "A small demo of the OSTW library: a skill-check minigame with rich text, a bot and floating text.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 2
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": [
+        "Workshop Expanse",
+        "Workshop Expanse (Night)"
+      ]
+    }
+  }
+}

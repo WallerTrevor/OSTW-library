@@ -1,4 +1,6 @@
 import "../library.ostw";
+import "../game kits/library.ostw";
+import "party-board.lobby";
 
 // ============================================================================
 //  Party Board: two teams play party games picked by vote. Each win is a point for you and your team;
@@ -7,7 +9,7 @@ import "../library.ostw";
 //      2. Card Match      take turns playing a card that matches the top card's suit or rank; empty your hand to win
 //      3. Reflex Rally    three quick minigames: a quick-time button, a reaction test and a button memory game
 //      4. Blackjack Line  one player at a time plays the dealer while everyone else waits in line
-//  Made for a team mode (Skirmish or Team Deathmatch) on Workshop Expanse: the board is built in the middle of the map.
+//  Made for Team Deathmatch on Workshop Expanse (the lobby settings pick it): the board is built in the middle of the map.
 // ============================================================================
 
 Number TileCount: 16;

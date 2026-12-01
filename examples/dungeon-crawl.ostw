@@ -1,4 +1,5 @@
 import "../library.ostw";
+import "dungeon-crawl.lobby";
 
 // ============================================================================
 //  Dungeon Crawl: a co-op RPG. Heroes (team 1) start in a safe town with a shop, an upgrade altar and the

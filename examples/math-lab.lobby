@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Math Lab",
+  "Description": "Every math, time, vector, random, array, state, path, ballistics, collision and bullet macro of the OSTW library at work. Ten stations in a ring 30 m around the start.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 4
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

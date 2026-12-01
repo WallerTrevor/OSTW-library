@@ -1,8 +1,10 @@
 import "../library.ostw";
+import "library-demo.lobby";
 
 // ============================================================================
 //  A small demo of the library: a skill-check minigame with rich text, bots and floating text.
-//  Paste it into a Workshop on any map. Press Interact when the needle is in the green zone.
+//  Made for Skirmish on Workshop Expanse (the lobby settings pick it), where you start in the middle of the floor; it
+//  runs on any other map too. Press Interact when the needle is in the green zone. The bot spawns near the host.
 // ============================================================================
 
 globalvar define bracket;              // "<" for rich text (RichTextSetup fills it)
@@ -20,6 +22,15 @@ rule: "Setup"
     base1024Table = Base1024Table();
     Base1024DecodeTenthVectors(spawnSpots, decodeCounter, base1024Table, ["޼੃ ˾͆޻ͦ ˾͆޼੃ ˽੓޻ͦ ˽੓"]);
     base1024Table = 0;
+}
+
+rule: "On Workshop Expanse, players start in the middle of the floor"
+Event.OngoingPlayer
+if (HasSpawned(EventPlayer()) == true)
+if (PlayerIsHuman(EventPlayer()) == true)
+if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+{
+    Teleport(EventPlayer(), PlayerSlotSpreadSpot(Vector(0, 0, 0), EventPlayer(), 1.5));
 }
 
 rule: "Player joins"

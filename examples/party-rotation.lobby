@@ -1,0 +1,22 @@
+{
+  "Mode Name": "Party Rotation",
+  "Description": "Two teams play six kinds of rounds in a row on Workshop Expanse: a race, king of the hill, capture the flag, hot potato, infection and elimination.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Team Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

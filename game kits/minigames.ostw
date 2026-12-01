@@ -4,7 +4,7 @@ import "../effects/effects.ostw";
 
 // ============================================================================
 //  Minigames: picking the next minigame without repeats, quick-time button prompts, reaction tests and
-//  memory sequences (Moiraware, Epic Minigames, party modes).
+//  memory sequences (minigame collections and party modes).
 // ============================================================================
 
 // A random minigame number from 0 to count - 1 that isn't in played (null once all are played).

@@ -1,0 +1,22 @@
+{
+  "Mode Name": "Weapon Range",
+  "Description": "Try all 45 custom weapons and every kind of custom projectile on target bots, on Workshop Expanse.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Team Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

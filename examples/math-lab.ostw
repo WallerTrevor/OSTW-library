@@ -1,0 +1,938 @@
+import "../library.ostw";
+import "math-lab.lobby";
+
+// ============================================================================
+//  Math Lab: every macro and method of the core, math, random, time, arrays, state, vectors, paths, ballistics,
+//  collisions and bullets modules at work. Made for Skirmish on Workshop Expanse (the lobby settings pick it).
+//  You start in the middle of the map at (0, 0, 0), facing the Math station. Ten stations stand in a ring 30 m
+//  around the start, each with an icon you can see from anywhere and a sign on top:
+//      Math        (0, 0, 30)          Time        (17.6, 0, 24.3)     Vectors     (28.5, 0, 9.3)
+//      Random      (28.5, 0, -9.3)     Arrays      (17.6, 0, -24.3)    Paths       (0, 0, -30)
+//      State       (-17.6, 0, -24.3)   Ballistics  (-28.5, 0, -9.3)    Collisions  (-28.5, 0, 9.3)
+//      Bullets     (-17.6, 0, 24.3)
+//  Walk into a station (within 9 m) and its live readouts show on the left of your screen. Everything sits on the
+//  floor (height 0) or above it. Interact rings the bell (Time), changes the list (Arrays), presses the crossing
+//  buttons (State), kicks the ball (Collisions) and fires a bullet (Bullets).
+// ============================================================================
+
+// ---------- Where everything is (Workshop Expanse) ----------
+
+Vector MathSpot: Vector(0, 0, 30);
+Vector TimeSpot: Vector(17.6, 0, 24.3);
+Vector VectorsSpot: Vector(28.5, 0, 9.3);
+Vector RandomSpot: Vector(28.5, 0, -9.3);
+Vector ArraysSpot: Vector(17.6, 0, -24.3);
+Vector PathsSpot: Vector(0, 0, -30);
+Vector StateSpot: Vector(-17.6, 0, -24.3);
+Vector BallisticsSpot: Vector(-28.5, 0, -9.3);
+Vector CollisionsSpot: Vector(-28.5, 0, 9.3);
+Vector BulletsSpot: Vector(-17.6, 0, 24.3);
+
+// The humans standing at a station (they see its readouts).
+Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
+// The closest living human to a spot.
+Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(PlayerLivingHumansOn(Team.All), DistanceBetween(ArrayElement(), spot)));
+
+globalvar define loopIndex;
+globalvar define timerStart;
+globalvar define tickStart;
+globalvar define lastTicks;
+globalvar define vectorsBot;
+globalvar define vectorsFocus;
+globalvar define followerSpot;
+globalvar define randomPedestals;
+globalvar define litPedestal;
+globalvar define randomSpin;
+globalvar define sparkleKind;
+globalvar define sparkleColor;
+globalvar define sparkleSpot;
+globalvar define numbers;                // the list the Arrays station works on
+globalvar define arrayOp;                // what Interact does to it next
+globalvar define randomPicks;
+globalvar define arraySum;
+globalvar define arrayMean;
+globalvar define arrayCounter;
+globalvar define light;                  // the crossing light: 0 green, 1 yellow, 2 red
+globalvar define lightStart;
+globalvar define lastWalker;
+globalvar define railPoints;
+globalvar define railDistances;
+globalvar define railCounter;
+globalvar define ballisticsFocus;
+globalvar define shellStart;
+globalvar define shellVelocity;
+globalvar define shellFired;
+globalvar define shellFlight;
+globalvar define shellRange;
+globalvar define shellAim;
+globalvar define shellLanding;
+globalvar define ballPos;
+globalvar define ballVel;
+globalvar define ballPrev;
+globalvar define kicker;
+globalvar define bulletsBot;
+globalvar define bulletsFocus;
+globalvar define grenadePos;
+globalvar define grenadeVel;
+globalvar define grenadeTime;
+globalvar define grenadeOrb;
+globalvar define homingPos;
+globalvar define homingVel;
+globalvar define trackerPos;
+globalvar define trackerVel;
+globalvar define nearOrb;
+playervar define lastBell;
+playervar define warmth;
+playervar define shotPos;
+playervar define shotVel;
+playervar define shotTime;
+playervar define shotActive;
+playervar define hitPlayer;
+
+// ---------- The hub ----------
+
+rule: "Hub: an icon and a sign for each station"
+{
+    MatchDisableDefaults();
+    CreateInWorldText(AllPlayers(Team.All), "MATH LAB: ten stations in a ring 30 m out. Follow the icons.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateIcon(AllPlayers(Team.All), MathSpot + Vector(0, 6, 0), Icon.Plus, IconRev.VisibleTo, Color.Yellow, true);
+    CreateIcon(AllPlayers(Team.All), TimeSpot + Vector(0, 6, 0), Icon.Moon, IconRev.VisibleTo, Color.SkyBlue, true);
+    CreateIcon(AllPlayers(Team.All), VectorsSpot + Vector(0, 6, 0), Icon.ArrowUp, IconRev.VisibleTo, Color.Green, true);
+    CreateIcon(AllPlayers(Team.All), RandomSpot + Vector(0, 6, 0), Icon.QuestionMark, IconRev.VisibleTo, Color.Violet, true);
+    CreateIcon(AllPlayers(Team.All), ArraysSpot + Vector(0, 6, 0), Icon.Checkmark, IconRev.VisibleTo, Color.White, true);
+    CreateIcon(AllPlayers(Team.All), PathsSpot + Vector(0, 6, 0), Icon.Spiral, IconRev.VisibleTo, Color.Aqua, true);
+    CreateIcon(AllPlayers(Team.All), StateSpot + Vector(0, 6, 0), Icon.Stop, IconRev.VisibleTo, Color.Orange, true);
+    CreateIcon(AllPlayers(Team.All), BallisticsSpot + Vector(0, 6, 0), Icon.Bolt, IconRev.VisibleTo, Color.Red, true);
+    CreateIcon(AllPlayers(Team.All), CollisionsSpot + Vector(0, 6, 0), Icon.Circle, IconRev.VisibleTo, Color.LimeGreen, true);
+    CreateIcon(AllPlayers(Team.All), BulletsSpot + Vector(0, 6, 0), Icon.Fire, IconRev.VisibleTo, Color.Rose, true);
+    CreateInWorldText(AllPlayers(Team.All), "MATH", MathSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Yellow, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "TIME", TimeSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.SkyBlue, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "VECTORS", VectorsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Green,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "RANDOM", RandomSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Violet,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "ARRAYS", ArraysSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "PATHS", PathsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Aqua, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "STATE AND CORE", StateSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Orange,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "BALLISTICS", BallisticsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Red,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "COLLISIONS", CollisionsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.LimeGreen,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "BULLETS", BulletsSpot + Vector(0, 4.5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Rose,
+        Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), "Math Lab", "every math, vector, path and physics macro of the OSTW library",
+        "Ten stations, 30 m out. Walk into one for its readouts.", Location.Top, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleTo,
+        Spectators.DefaultVisibility);
+}
+
+rule: "Players start in the middle, facing the Math station"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+}
+
+rule: "Track the closest player for the stations that follow someone"
+{
+    vectorsFocus = ClosestHumanTo(VectorsSpot);
+    ballisticsFocus = ClosestHumanTo(BallisticsSpot);
+    bulletsFocus = DistanceBetween(ClosestHumanTo(BulletsSpot), BulletsSpot) < 12 ? ClosestHumanTo(BulletsSpot) : null;
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// ---------- Math: easing races, and your distance d run through every math macro ----------
+
+Number EaseT: MathPingPong(TotalTimeElapsed() / 2, 1);
+Number MathD: DistanceBetween(PositionOf(LocalPlayer()), MathSpot);
+Number MathX: XOf(PositionOf(LocalPlayer()) - MathSpot);
+Number MathZ: ZOf(PositionOf(LocalPlayer()) - MathSpot);
+
+rule: "Math: five orbs race with different easing curves"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(MathSpot + Vector(MathLerp(4, -4, MathSmoothStep(EaseT)), 1, -4)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(MathSpot + Vector(MathLerp(4, -4, MathEaseIn(EaseT)), 1, -2)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(MathSpot + Vector(MathLerp(4, -4, MathEaseOut(EaseT)), 1, 0)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(MathSpot + Vector(MathLerp(4, -4, MathEaseInOut(EaseT)), 1, 2)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(MathSpot + Vector(MathLerp(4, -4, MathEaseOutBack(EaseT)), 1, 4)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "red: smooth step   orange: ease in   yellow: ease out   green: ease in-out   blue: ease out back",
+        MathSpot + Vector(0, 2.2, 0), 1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+}
+
+rule: "Math: readouts of your distance d, through every math macro"
+{
+    CreateHudText(PlayersAt(MathSpot), <"MATH   d = your distance to the station: <0> m", MathRoundDecimals(MathD, 2)>,
+        <"Clamp(d, 0, 5) <0>   Clamp01(d / 9) <1>   Lerp(0, 100, d / 9) <2>", MathRoundDecimals(MathClamp(MathD, 0, 5), 2),
+        MathRoundDecimals(MathClamp01(MathD / 9), 2), MathRound(MathLerp(0, 100, MathClamp01(MathD / 9)))>,
+        <"InverseLerp(0, 9, d) <0>   Remap(d, 0, 9, 0, 100) <1>   RemapClamped <2>", MathRoundDecimals(MathInverseLerp(0, 9, MathD), 2),
+        MathRound(MathRemap(MathD, 0, 9, 0, 100)), MathRound(MathRemapClamped(MathD, 0, 9, 0, 100))>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"IsBetween(d, 2, 5) <0>   Approximately(d, 4) <1>   MoveTowards(d, 0, 1) <2>", MathIsBetween(MathD, 2, 5), MathApproximately(MathD, 4, 0.5),
+        MathRoundDecimals(MathMoveTowards(MathD, 0, 1), 2)>,
+        <"Floor <0>   Ceiling <1>   Round <2>", MathFloor(MathD), MathCeiling(MathD), MathRound(MathD)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"PowerOfTen(2) <0>   RoundTo(d, 0.5) <1>   PositiveModulo(-d, 3) <2>", MathPowerOfTen(2), MathRoundTo(MathD, 0.5),
+        MathRoundDecimals(MathPositiveModulo(0 - MathD, 3), 2)>,
+        <"Wrap(d, 0, 4) <0>   NextIndex of 5 <1>   PreviousIndex of 5 <2>", MathRoundDecimals(MathWrap(MathD, 0, 4), 2), MathNextIndex(MathFloor(MathD) % 5, 5),
+        MathPreviousIndex(MathFloor(MathD) % 5, 5)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"PingPong(d, 3) <0>   Sign(x) <1>   Square(d) <2>", MathRoundDecimals(MathPingPong(MathD, 3), 2), MathSign(MathX), MathRound(MathSquare(MathD))>,
+        <"Cube(d) <0>   Hypotenuse(x, z) <1>   Average(x, z) <2>", MathRound(MathCube(MathD)), MathRoundDecimals(MathHypotenuse(MathX, MathZ), 2),
+        MathRoundDecimals(MathAverage(MathX, MathZ), 2)>,
+        Location.Left, 13, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"Min3(x, z, d) <0>   Max3(x, z, d) <1>   Percent(d, 9) <2>%", MathRoundDecimals(MathMin3(MathX, MathZ, MathD), 2),
+        MathRoundDecimals(MathMax3(MathX, MathZ, MathD), 2), MathRound(MathPercent(MathD, 9))>,
+        <"Floor(d) is even <0>, odd <1>   Quotient(d, 2) <2>", MathIsEven(MathFloor(MathD)), MathIsOdd(MathFloor(MathD)), MathQuotient(MathD, 2)>,
+        Location.Left, 14, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"Your yaw <0> degrees = <1> radians = <2> degrees", MathRound(HorizontalFacingAngleOf(LocalPlayer())),
+        MathRoundDecimals(MathDegreesToRadians(HorizontalFacingAngleOf(LocalPlayer())), 2),
+        MathRound(MathRadiansToDegrees(MathDegreesToRadians(HorizontalFacingAngleOf(LocalPlayer()))))>,
+        <"PercentOf(d, 50) <0>   Pi <1>   e <2>", MathRoundDecimals(MathPercentOf(MathD, 50), 2), MathRoundDecimals(MathPi, 4), MathRoundDecimals(MathE, 4)>,
+        Location.Left, 15, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(MathSpot), null,
+        <"Exp(d / 4) <0>   Ln(d) <1>   LnRough(d) <2>", MathRoundDecimals(MathExp(MathD / 4), 2), MathRoundDecimals(MathLn(MathD), 3),
+        MathRoundDecimals(MathLnRough(MathD), 3)>,
+        <"LnPrecise(d) <0>   Log(d) <1>   Log(d, 2) <2>", MathRoundDecimals(MathLnPrecise(MathD), 3), MathRoundDecimals(MathLog(MathD), 3),
+        MathRoundDecimals(MathLog(MathD, 2), 3)>,
+        Location.Left, 16, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Time: oscillating orbs, a bell with a cooldown, a warm-up ring, a 20 second timer and ticks ----------
+
+Vector BellSpot: TimeSpot + Vector(0, 0, -3);
+Vector WarmSpot: TimeSpot + Vector(4, 0, -3);
+
+rule: "Time: orbs, the bell, the warm-up ring, the timer and the readouts"
+{
+    timerStart = TimeNow();
+    tickStart = TimeNow();
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(TimeSpot + Vector(-3, TimeOscillate(1, 3, 2), 2)), 0.4,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(TimeSpot + Vector(-1, 2 + TimeWave(2), 2)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.LimeGreen, UpdateEveryFrame(TimeSpot + Vector(1, 1 + 2 * TimeWave01(2, 90), 2)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, [Color.Red, Color.Yellow, Color.Green, Color.Blue][TimeStepCycle(4, 0.5)], TimeSpot + Vector(3, 1.5, 2), 0.6,
+        EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, BellSpot + Vector(0, 0.05, 0), 1.5, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Orange, WarmSpot + Vector(0, 0.05, 0), 1.5, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), "Bell: stand in the ring and press Interact (5 s cooldown)", BellSpot + Vector(0, 1.2, 0), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.Yellow, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "Warm-up ring: stand in it, or hold Crouch in it for a full second", WarmSpot + Vector(0, 1.6, 0), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Orange, Spectators.DefaultVisibility);
+    CreateInWorldText(TimeBlink(0.5) ? AllPlayers(Team.All) : null, "TICK TOCK", TimeSpot + Vector(0, 3.5, 2), 2, Clipping.DoNotClip, InworldTextRev.VisibleTo,
+        Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(TimeSpot), <"TIME   now <0> s", MathRound(TimeNow())>,
+        <"20 s timer: <0> s in, <1> s to go, done: <2>", MathRoundDecimals(TimeSecondsSince(timerStart), 1), MathRoundDecimals(TimeSecondsUntil(timerStart + 20), 1),
+        TimeHasPassed(timerStart + 20)>,
+        <"A tick every 5 s: <0> so far, the next in <1> s", TimeTicks(tickStart, 5), MathRoundDecimals(TimeUntilNextTick(tickStart, 5), 1)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    HudProgressBar(PlayersAt(TimeSpot), TimeProgress01(timerStart, 20) * 100, "timer done", Location.Left, 11, Color.SkyBlue);
+    HudProgressBar(PlayersAt(TimeSpot), TimeRemaining01(timerStart, 20) * 100, "timer left", Location.Left, 12, Color.Orange);
+    HudProgressBar(PlayersAt(TimeSpot), TimeCooldownCharge(LocalPlayer().lastBell, 5) * 100, TimeIsCooldownReady(LocalPlayer().lastBell, 5) ? "bell ready" :
+        <"bell in <0> s", MathRoundDecimals(TimeCooldownLeft(LocalPlayer().lastBell, 5), 1)>, Location.Left, 13, Color.Yellow);
+    HudProgressBar(PlayersAt(TimeSpot), LocalPlayer().warmth, "warmth: rises in the orange ring, falls outside it", Location.Left, 14, Color.Orange);
+}
+
+rule: "Time: the 20 second timer starts over once it has passed"
+if (TimeHasPassed(timerStart + 20) == true)
+{
+    timerStart = TimeNow();
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.SkyBlue, TimeSpot + Vector(0, 0.1, 0), 6);
+}
+
+rule: "Time: each 5 second tick flashes the color orb"
+if (TimeTicks(tickStart, 5) != lastTicks)
+{
+    lastTicks = TimeTicks(tickStart, 5);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.White, TimeSpot + Vector(3, 1.5, 2), 1);
+}
+
+rule: "Time: a sparkle at a random moment every 1 to 3 seconds"
+{
+    TimeWaitRandom(1, 3);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, Color.Yellow, TimeSpot + Vector(RandomReal(-3, 3), 2.5, RandomReal(-3, 3)), 1);
+    Loop();
+}
+
+rule: "Time: Interact in the ring rings the bell when its cooldown is ready"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), BellSpot) < 1.5)
+{
+    if (!TimeIsCooldownReady(EventPlayer().lastBell, 5))
+    {
+        SmallMessage(EventPlayer(), <"The bell is cooling down: <0> s", MathRoundDecimals(TimeCooldownLeft(EventPlayer().lastBell, 5), 1)>);
+        Abort();
+    }
+    EventPlayer().lastBell = TimeNow();
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Yellow, BellSpot + Vector(0, 1, 0), 4);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, BellSpot + Vector(0, 1, 0), 100);
+}
+
+rule: "Time: warmth climbs to 100 in 3 s in the orange ring and drains in 6 s outside it (chased by hand)"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+{
+    if (DistanceBetween(EventPlayer(), WarmSpot) < 1.5)
+    {
+        TimeChaseUpStep(EventPlayer().warmth, 0, 100, 3, 0.1);
+    }
+    else
+    {
+        TimeChaseDownStep(EventPlayer().warmth, 0, 100, 6, 0.1);
+    }
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Time: hold Crouch in the orange ring for a full second (letting go ends the rule)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), WarmSpot) < 1.5)
+{
+    TimeWaitWhileTrue(1);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Orange, EventPlayer(), 2);
+    SmallMessage(EventPlayer(), "You held Crouch for a full second");
+}
+
+// ---------- Vectors: a spinning dummy's directions, a reflected laser, and your position's shadows ----------
+
+Vector LaserFrom: VectorsSpot + Vector(-5, 3, 0);
+Vector LaserDirection: VectorRotateAroundUp(Normalize(Vector(0, -1, 1)), TotalTimeElapsed() * 40);
+Vector LaserHit: LaserFrom + LaserDirection * (3 / AbsoluteValue(YOf(LaserDirection)));
+
+rule: "Vectors: the spinning dummy, its direction beams, the laser and the follower orb"
+{
+    followerSpot = VectorsSpot + Vector(0, 1.5, 0);
+    CreateDummyBot(Hero.Zenyatta, Team.Team2, -1, VectorsSpot, Forward());
+    vectorsBot = LastCreatedEntity();
+    Wait(1, WaitBehavior.IgnoreCondition);
+    SetStatus(vectorsBot, null, Status.PhasedOut, 9999);
+    StartFacing(vectorsBot, VectorFromYaw(TotalTimeElapsed() * 30), 360, Relative.ToWorld, FacingRev.DirectionAndTurnRate);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, EyePosition(vectorsBot), VectorPointInFront(vectorsBot, 3), Color.Green,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.BadBeam, EyePosition(vectorsBot), VectorPointBehind(vectorsBot, 2), Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, PositionOf(vectorsBot) + Vector(0, 1, 0), PositionOf(vectorsBot) + Vector(0, 1, 0) +
+        VectorRightOf(FacingDirectionOf(vectorsBot)) * 2, Color.SkyBlue, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, PositionOf(vectorsBot) + Vector(0, 1, 0), PositionOf(vectorsBot) + Vector(0, 1, 0) +
+        VectorLeftOf(FacingDirectionOf(vectorsBot)) * 2, Color.Yellow, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, PositionOf(vectorsBot) + Vector(0, 0.5, 0), PositionOf(vectorsBot) + Vector(0, 0.5, 0) +
+        VectorTurnedFlat(FacingDirectionOf(vectorsBot), 45) * 2.5, Color.Purple, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, LaserFrom, LaserHit, Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, LaserHit, LaserHit + VectorReflect(LaserDirection, Up()) * 4, Color.Orange,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, VectorsSpot + Vector(0, 0.1, 0), VectorsSpot + Vector(0, 0.1, 0) +
+        VectorProjectOnto(PositionOf(vectorsFocus) - VectorsSpot, Left()), Color.White, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, VectorsSpot + Vector(0, 0.1, 0), VectorsSpot + Vector(0, 0.1, 0) +
+        VectorProjectOnPlane(PositionOf(vectorsFocus) - VectorsSpot, Up()), Color.Aqua, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Violet, UpdateEveryFrame(followerSpot), 0.4, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, VectorSnapToGrid(PositionOf(vectorsFocus), 1) + Vector(0, 0.05, 0), 0.5,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "beams: in front (green), behind (red), right (blue), left (yellow), turned 45 (purple). White and aqua: your shadows",
+        VectorsSpot + Vector(0, 3.2, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+}
+
+rule: "Vectors: the follower orb chases you, on a 6 m leash from the station"
+{
+    followerSpot = VectorMoveTowards(followerSpot, VectorsSpot + VectorClampLength(PositionOf(vectorsFocus) + Vector(0, 1.5, 0) - VectorsSpot, 6), 0.25);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Vectors: readouts"
+{
+    CreateHudText(PlayersAt(VectorsSpot), <"VECTORS   you face yaw <0>, pitch <1>", MathRound(VectorYaw(FacingDirectionOf(LocalPlayer()))),
+        MathRound(VectorPitch(FacingDirectionOf(LocalPlayer())))>,
+        <"Flat facing <0>   yaw 90 points <1>", VectorFlatFacing(LocalPlayer()), VectorFromYaw(90)>,
+        <"To the dummy: flat <0> m, height <1> m, flat direction <2>", MathRoundDecimals(VectorFlatDistance(PositionOf(LocalPlayer()), PositionOf(vectorsBot)), 1),
+        MathRoundDecimals(VectorHeightDifference(PositionOf(LocalPlayer()), EyePosition(vectorsBot)), 1),
+        VectorFlatDirectionTowards(PositionOf(LocalPlayer()), PositionOf(vectorsBot))>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(VectorsSpot), null,
+        <"The dummy has you in front: <0>   behind: <1>   angle between your facings <2>", VectorIsInFront(vectorsBot, PositionOf(LocalPlayer())),
+        VectorIsBehind(vectorsBot, PositionOf(LocalPlayer())), MathRound(VectorAngleBetween(FacingDirectionOf(LocalPlayer()), FacingDirectionOf(vectorsBot)))>,
+        <"Halfway to the dummy <0>   a quarter of the way <1>", VectorMidpoint(PositionOf(LocalPlayer()), PositionOf(vectorsBot)),
+        VectorLerp(PositionOf(LocalPlayer()), PositionOf(vectorsBot), 0.25)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(VectorsSpot), null,
+        <"Your spot with x 0 <0>   y 5 <1>   z 0 <2>", VectorWithX(PositionOf(LocalPlayer()), 0), VectorWithY(PositionOf(LocalPlayer()), 5),
+        VectorWithZ(PositionOf(LocalPlayer()), 0)>,
+        <"Offset from the station: flat <0>   2 m long <1>", VectorFlat(PositionOf(LocalPlayer()) - VectorsSpot),
+        VectorWithLength(PositionOf(LocalPlayer()) - VectorsSpot, 2)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Random: sparkles, pedestals, weighted colors and a random teleport ----------
+
+rule: "Random: pedestals, the zone ring, the spinning orb and the teleport pad"
+{
+    randomPedestals = [RandomSpot + Vector(-4, 0, 3), RandomSpot + Vector(-2, 0, 4.5), RandomSpot + Vector(0, 0, 5), RandomSpot + Vector(2, 0, 4.5),
+        RandomSpot + Vector(4, 0, 3)];
+    randomSpin = 1;
+    for (loopIndex = 0; loopIndex < 5; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Sphere, litPedestal == EvaluateOnce(loopIndex) ? Color.Yellow : Color.Gray,
+            EvaluateOnce(randomPedestals[loopIndex]) + Vector(0, 0.6, 0), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    }
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, RandomSpot + Vector(0, 0.05, 0), 6, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Purple, RandomSpot + Vector(0, 0.05, -5), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Aqua, UpdateEveryFrame(RandomSpot + Vector(CosineFromDegrees(TotalTimeElapsed() * 90 * randomSpin) * 2, 2,
+        SineFromDegrees(TotalTimeElapsed() * 90 * randomSpin) * 2)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "random teleport", RandomSpot + Vector(0, 1, -5), 1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Purple,
+        Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(RandomSpot), <"RANDOM   lit pedestal <0> (never the same twice), orb spin <1>", litPedestal + 1, randomSpin>,
+        "Sparkles land in a circle, on a circle, in a ring, a sphere or a box (weighted 4, 3, 3, 2, 2)",
+        "Sparkle colors are weighted: white 50, green 25, blue 15, violet 7, orange 3. 1 in 10 also pops.",
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Random: sparkles in a circle, on a circle, in a ring, a sphere or a box, with weighted colors"
+{
+    sparkleKind = RandomWeightedIndex([4, 3, 3, 2, 2]);
+    sparkleColor = RandomWeightedValue([Color.White, Color.Green, Color.SkyBlue, Color.Violet, Color.Orange], [50, 25, 15, 7, 3]);
+    if (sparkleKind == 0)
+    {
+        sparkleSpot = RandomPointInCircle(RandomSpot, 4) + Vector(0, 0.3, 0);
+    }
+    else if (sparkleKind == 1)
+    {
+        sparkleSpot = RandomPointOnCircle(RandomSpot, 6) + Vector(0, 0.3, 0);
+    }
+    else if (sparkleKind == 2)
+    {
+        sparkleSpot = RandomPointInRing(RandomSpot, 3, 5) + Vector(0, 0.3, 0);
+    }
+    else if (sparkleKind == 3)
+    {
+        sparkleSpot = RandomPointInSphere(RandomSpot + Vector(0, 3, 0), 1.5);
+    }
+    else
+    {
+        sparkleSpot = RandomPointInBox(RandomSpot + Vector(-2, 0.5, -2), RandomSpot + Vector(2, 4, 2));
+    }
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, sparkleColor, sparkleSpot, RandomAround(1, 0.4));
+    if (RandomChance(10))
+    {
+        PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, sparkleColor, sparkleSpot, 1.5);
+    }
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, Color.White, RandomSpot + Vector(0, 1.5, 0) + RandomFlatDirection() * 2.5, 0.5);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, Color.Aqua, RandomSpot + Vector(0, 3, 0) + RandomDirection() * 1.5, 0.5);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, Color.Yellow, RandomSpot + Vector(0, 1, 0) + RandomDirectionNear(Up(), 20) * 4, 0.5);
+    Wait(0.4, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Random: every 2 seconds another pedestal lights up and the orb may turn around"
+{
+    litPedestal = RandomIntegerExcept(0, 4, litPedestal);
+    randomSpin = RandomSign();
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Random: the purple pad sends you to a random walkable spot nearby"
+Event.OngoingPlayer
+if (DistanceBetween(EventPlayer(), RandomSpot + Vector(0, 0, -5)) < 1.2)
+{
+    Teleport(EventPlayer(), RandomWalkableSpotNear(RandomSpot, 5));
+}
+
+// ---------- Arrays: a list of numbers you change with Interact, run through every array macro ----------
+
+String[] ArrayOperations: ["rotated by 1", "reversed", "a random number put in front", "the first value dropped", "the last value replaced with 9",
+    "duplicates removed", "3 random numbers added"];
+// One value of a list and a space, or nothing past its end.
+String RowValue(Any[] values, Number index): CountOf(values) > index ? <"<0> ", values[index]> : "";
+// Up to 8 values of a list on one line: "4 7 1 7 9 2".
+String Row(Any[] values): <"<0><1><2>", <"<0><1><2>", RowValue(values, 0), RowValue(values, 1), RowValue(values, 2)>,
+    <"<0><1><2>", RowValue(values, 3), RowValue(values, 4), RowValue(values, 5)>, <"<0><1>", RowValue(values, 6), RowValue(values, 7)>>;
+
+rule: "Arrays: the list, the ring and the readouts"
+{
+    numbers = [4, 7, 1, 7, 9, 2];
+    randomPicks = ArrayRandomValues(numbers, 2);
+    ArraySum(arraySum, arrayCounter, numbers);
+    ArrayAverage(arrayMean, arrayCounter, numbers);
+    CreateInWorldText(AllPlayers(Team.All), Row(numbers), ArraysSpot + Vector(0, 2.5, 4), 3, Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.Yellow,
+        Spectators.DefaultVisibility);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, ArraysSpot + Vector(0, 0.05, 0), 1.5, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), <"Interact in the ring: the list <0>", ArrayOperations[arrayOp]>, ArraysSpot + Vector(0, 1.2, 0), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleToAndString, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(ArraysSpot), <"ARRAYS   the list: <0>", Row(numbers)>,
+        <"Empty <0>   last index <1>   value at -1 (wraps around) <2>", ArrayIsEmpty(numbers), ArrayLastIndex(numbers), ArrayWrappedValue(numbers, -1)>,
+        <"First 3: <0>  last 2: <1>  2 random ones: <2>", Row(ArrayFirstValues(numbers, 3)), Row(ArrayLastValues(numbers, 2)), Row(randomPicks)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(ArraysSpot), null,
+        <"After 7 comes <0>, before it <1>   largest <2>", ArrayNext(numbers, 7), ArrayPrevious(numbers, 7), ArrayMax(numbers)>,
+        <"Smallest <0>   7 appears <1> times   each value once: <2>", ArrayMin(numbers), ArrayCountOfValue(numbers, 7), Row(ArrayUniqueValues(numbers))>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// The rows of computed lists are long workshop text, so the rest of the readouts get a rule of their own.
+rule: "Arrays: the rest of the readouts"
+{
+    CreateHudText(PlayersAt(ArraysSpot), null,
+        <"Also in 1 2 3: <0>  not in 1 2 3: <1>  has 1 and 2: <2>", Row(ArraySharedValues(numbers, [1, 2, 3])), Row(ArrayValuesNotIn(numbers, [1, 2, 3])),
+        ArrayContainsAll(numbers, [1, 2])>,
+        <"Sum <0>   average <1>   back to front: <2>", arraySum, MathRoundDecimals(arrayMean, 2), Row(ArrayReversed(numbers))>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(ArraysSpot), null,
+        <"Rotated by 2: <0>  without index 0: <1>", Row(ArrayRotated(numbers, 2)), Row(ArrayWithoutIndex(numbers, 0))>,
+        <"5 put in at index 1: <0>  index 0 replaced with 0: <1>", Row(ArrayInserted(numbers, 1, 5)), Row(ArrayReplaced(numbers, 0, 0))>,
+        Location.Left, 13, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(ArraysSpot), null, null,
+        <"The first value over 5 is at index <0>   values over 5: <1>", ArrayFindIndex(numbers, ArrayElement() > 5), ArrayCountWhere(numbers, ArrayElement() > 5)>,
+        Location.Left, 14, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Arrays: Interact in the ring changes the list"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), ArraysSpot) < 1.5)
+{
+    if (arrayOp == 0)
+    {
+        numbers = ArrayRotated(numbers, 1);
+    }
+    else if (arrayOp == 1)
+    {
+        numbers = ArrayReversed(numbers);
+    }
+    else if (arrayOp == 2)
+    {
+        numbers = ArrayInserted(numbers, 0, RandomInteger(1, 9));
+    }
+    else if (arrayOp == 3)
+    {
+        numbers = ArrayWithoutIndex(numbers, 0);
+    }
+    else if (arrayOp == 4)
+    {
+        numbers = ArrayReplaced(numbers, ArrayLastIndex(numbers), 9);
+    }
+    else if (arrayOp == 5)
+    {
+        numbers = ArrayUniqueValues(numbers);
+    }
+    else
+    {
+        numbers = Append(numbers, [RandomInteger(1, 9), RandomInteger(1, 9), RandomInteger(1, 9)]);
+    }
+    // Keep it to 8 values, and start over when it runs out.
+    numbers = ArrayFirstValues(numbers, 8);
+    if (ArrayIsEmpty(numbers))
+    {
+        numbers = [4, 7, 1, 7, 9, 2];
+    }
+    SmallMessage(EventPlayer(), <"The list, <0>", ArrayOperations[arrayOp]>);
+    arrayOp = MathNextIndex(arrayOp, 7);
+    randomPicks = ArrayRandomValues(numbers, 2);
+    ArraySum(arraySum, arrayCounter, numbers);
+    ArrayAverage(arrayMean, arrayCounter, numbers);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, ArraysSpot, 60);
+}
+
+// ---------- State and core: a crossing light that changes on its own, with two buttons ----------
+
+String[] LightNames: ["Green", "Yellow", "Red"];
+Number[] LightSeconds: [6, 2, 5];
+Vector WalkButton: StateSpot + Vector(-3, 0, 0);
+Vector EmergencyButton: StateSpot + Vector(3, 0, 0);
+
+rule: "State: the light, its buttons and the readouts"
+{
+    StateSet(light, lightStart, 0);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, [Color.Green, Color.Yellow, Color.Red][light], StateSpot + Vector(0, 3, 4), 0.8,
+        EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, WalkButton + Vector(0, 0.05, 0), 1.2, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Red, EmergencyButton + Vector(0, 0.05, 0), 1.2, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), "Walk button: Interact turns the light red (Crouch + Interact skips ahead)", WalkButton + Vector(0, 1.2, 0), 1.1,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "Emergency: Interact for yellow, then red 3 s later", EmergencyButton + Vector(0, 1.2, 0), 1.1, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.Red, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(StateSpot), <"STATE   the light is <0> (for <1> s)", StateName(light, LightNames), MathRoundDecimals(StateTime(lightStart), 1)>,
+        <"Lasted 3 s: <0>   <1>% through   <2> s left", StateHasLasted(lightStart, 3), MathRound(StateProgress(lightStart, LightSeconds[light]) * 100),
+        MathRoundDecimals(StateTimeLeft(lightStart, LightSeconds[light]), 1)>,
+        <"Cars must stop (yellow or red): <0>   next up: <1>", StateIsOneOf(light, [1, 2]), StateName(StateNext(light, 3), LightNames)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(StateSpot), null, <"CORE   last button pressed by <0>", CoreFirstTruthy(lastWalker, "nobody yet")>,
+        <"Your position is a vector: <0>   the light is a vector: <1>   your name split at spaces starts <2>", CoreIsVector(PositionOf(LocalPlayer())),
+        CoreIsVector(light), FirstOf(StringSplit(CoreAnyValue(LocalPlayer()), " "))>,
+        Location.Left, 11, Color.White, Color.Orange, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    StateDebugHud(PlayersAt(StateSpot), light, lightStart, LightNames);
+}
+
+rule: "State: the light changes on its own (green 6 s, yellow 2 s, red 5 s)"
+{
+    StateSetAfter(light, lightStart, LightSeconds[light], StateNext(light, 3));
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "State: a flash each time the light changes"
+if (StateJustEntered(lightStart, 0.25) == true)
+{
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, [Color.Green, Color.Yellow, Color.Red][light], StateSpot + Vector(0, 3, 4), 3);
+}
+
+rule: "State: the walk button turns the light red, or skips ahead with Crouch held"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), WalkButton) < 1.2)
+{
+    lastWalker = EventPlayer();
+    if (IsButtonHeld(EventPlayer(), Button.Crouch))
+    {
+        StateAdvance(light, lightStart, 3);
+    }
+    else
+    {
+        StateSetIfDifferent(light, lightStart, 2);
+    }
+}
+
+rule: "State: the emergency button: yellow now, red 3 seconds later"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), EmergencyButton) < 1.2)
+{
+    lastWalker = EventPlayer();
+    StateSet(light, lightStart, 1);
+    StateWaitThenSet(light, lightStart, 3, 2);
+}
+
+// ---------- Paths: orbs on every kind of path ----------
+
+Number PathT: (TotalTimeElapsed() / 4) % 1;
+Number RailD: (TotalTimeElapsed() * 2) % PathRailLength(railDistances);
+
+rule: "Paths: curves, arcs, bezier curves, a circle and an orbit, a spread, a grid, a sway, a rail and lines"
+{
+    railPoints = [PathsSpot + Vector(6, 0.5, -8), PathsSpot + Vector(2, 2.5, -9), PathsSpot + Vector(-2, 0.5, -8), PathsSpot + Vector(-6, 2, -9)];
+    PathBuildRailDistances(railDistances, railCounter, railPoints);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(PathCurvedPoint(PathsSpot + Vector(5, 1, 7), PathsSpot + Vector(-5, 1, 7), PathT, 1, 2,
+        0)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(PathArcPoint(PathsSpot + Vector(5, 0.5, 5), PathsSpot + Vector(-5, 0.5, 5), 3,
+        PathT)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(PathBezierPoint(PathsSpot + Vector(5, 1, 3), PathsSpot + Vector(0, 4, 1),
+        PathsSpot + Vector(-5, 1, 3), PathT)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(PathCubicBezierPoint(PathsSpot + Vector(5, 1, 1), PathsSpot + Vector(2, 4, 3),
+        PathsSpot + Vector(-2, 0, -1), PathsSpot + Vector(-5, 1, 1), PathT)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(PathCirclePoint(PathsSpot + Vector(4, 1.5, -3), 1.5, TotalTimeElapsed() * 120)),
+        0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Blue, UpdateEveryFrame(PathOrbitPoint(PathsSpot + Vector(4, 1.5, -3), 2.5, 3)), 0.25,
+        EffectRev.VisibleToPositionAndRadius);
+    for (loopIndex = 0; loopIndex < 3; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Violet, EvaluateOnce(PathSpreadAround(PathsSpot + Vector(0, 1.2, -3), loopIndex, 3, 1.2)), 0.25,
+            EffectRev.VisibleTo);
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Rose, EvaluateOnce(PathGridSpot(PathsSpot + Vector(-4, 1.2, -3), loopIndex, 3, 0.8)), 0.25,
+            EffectRev.VisibleTo);
+        CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, EvaluateOnce(railPoints[loopIndex]), EvaluateOnce(railPoints[loopIndex + 1]), Color.Gray,
+            EffectRev.VisibleTo);
+    }
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.White, UpdateEveryFrame(PathsSpot + Vector(-7, 2, 0) + PathSwayOffset(Forward(), 1.5, 3)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(PathRailPoint(railPoints, railDistances, RailD)), 0.35,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, PathRailPoint(railPoints, railDistances, RailD), PathRailPoint(railPoints, railDistances, RailD) +
+        PathRailDirection(railPoints, railDistances, RailD) * 1.5, Color.Yellow, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(PathLoopingLinePoint(PathsSpot + Vector(5, 0.5, 9), PathsSpot + Vector(-5, 0.5, 9), 3)),
+        0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(PathBackAndForthPoint(PathsSpot + Vector(5, 1, 9.5), PathsSpot + Vector(-5, 1, 9.5),
+        3)), 0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(PathSmoothBackAndForthPoint(PathsSpot + Vector(5, 1.5, 10),
+        PathsSpot + Vector(-5, 1.5, 10), 3)), 0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "curve / arc / bezier / cubic bezier", PathsSpot + Vector(7, 1.5, 4), 1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo,
+        Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "circle and orbit   spread / grid / sway", PathsSpot + Vector(0, 3, -3), 1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo,
+        Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "rail", PathsSpot + Vector(0, 3.5, -8.5), 1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "looping line / back and forth / smooth back and forth", PathsSpot + Vector(0, 2.5, 9.5), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(PathsSpot), <"PATHS   the rail is <0> m long", MathRoundDecimals(PathRailLength(railDistances), 1)>,
+        <"The yellow orb is on segment <0>, <1>% along the rail", PathRailSegment(railDistances, RailD), MathRound(PathRailProgress(railDistances, RailD) * 100)>, null,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Ballistics: a mortar that lobs shells at you, and a turret that shows where to lead ----------
+
+Vector Mortar: BallisticsSpot + Vector(0, 0.5, -6);
+Vector Turret: BallisticsSpot + Vector(-6, 3, 0);
+Number ShellT: Min(TimeSecondsSince(shellFired), shellFlight);
+
+rule: "Ballistics: the mortar, the turret, the two shells and their markers"
+{
+    shellStart = Mortar;
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, Mortar, 0.6, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, Turret, 0.5, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(BallisticThrowPositionAt(shellStart, shellVelocity, 9.8, ShellT)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(BallisticPositionWithWind(shellStart, shellVelocity, 9.8, Vector(1.5, 0, 0),
+        ShellT)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Red, shellLanding, 1.5, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, shellStart + VectorFlat(shellVelocity) * (shellFlight / 2) +
+        Vector(0, BallisticApexHeight(YOf(shellVelocity), 9.8), 0), 0.6, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Turret, BallisticLeadTarget(ballisticsFocus, Turret, 40), Color.White,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(BallisticLeadTargetWithDrop(ballisticsFocus, Turret, 40, 9.8)), 0.2,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "mortar: orange shell plain, blue shell with wind, yellow ring at the top of the arc", Mortar + Vector(0, 1.5, 0), 1.1,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "turret: the beam leads you, the red orb adds drop", Turret + Vector(0, 1.2, 0), 1.1, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(BallisticsSpot), <"BALLISTICS   last shell: <0> m away at 45 degrees needs <1> m/s", MathRound(shellRange),
+        MathRoundDecimals(BallisticSpeedForRange(shellRange, 9.8, 45), 1)>,
+        <"At 15 m/s, 15 m away needs <0> degrees (low) or <1> degrees (high)", MathRoundDecimals(BallisticLowAngleForRange(15, 15, 9.8), 1),
+        MathRoundDecimals(BallisticHighAngleForRange(15, 15, 9.8), 1)>,
+        <"A 40 m/s turret shot reaches you in <0> s and drops <1> m", MathRoundDecimals(BallisticTravelTime(DistanceBetween(Turret, LocalPlayer()), 40), 2),
+        MathRoundDecimals(BallisticDropCompensation(DistanceBetween(Turret, LocalPlayer()), 40, 9.8), 2)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Ballistics: every 5 seconds the mortar lobs a shell at the closest player near it, or somewhere random"
+{
+    if (ballisticsFocus != null && DistanceBetween(ballisticsFocus, BallisticsSpot) < 15)
+    {
+        shellRange = MathClamp(VectorFlatDistance(Mortar, PositionOf(ballisticsFocus)), 4, 18);
+        shellAim = VectorFlatDirectionTowards(Mortar, PositionOf(ballisticsFocus));
+    }
+    else
+    {
+        shellRange = RandomReal(5, 12);
+        shellAim = RandomFlatDirection();
+    }
+    shellStart = Mortar;
+    shellVelocity = (shellAim * CosineFromDegrees(45) + Up() * SineFromDegrees(45)) * BallisticSpeedForRange(shellRange, 9.8, 45);
+    shellFlight = BallisticFlightTime(BallisticSpeedForRange(shellRange, 9.8, 45), 45, 9.8);
+    shellLanding = Mortar + shellAim * shellRange - Vector(0, 0.45, 0);
+    shellFired = TimeNow();
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Gray, Mortar, 1.5);
+    Wait(shellFlight, WaitBehavior.IgnoreCondition);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Orange, shellLanding, 3);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.ExplosionSound, Color.White, shellLanding, 100);
+    Damage(FilteredArray(AllLivingPlayers(Team.All), DistanceBetween(ArrayElement(), shellLanding) < 3 && !IsDummyBot(ArrayElement())), null, 20);
+    Wait(Max(0.5, 5 - shellFlight), WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// ---------- Collisions: a ball that bounces off the floor and the arena's walls, a goal line and a hoop ----------
+
+Vector Hoop: CollisionsSpot + Vector(0, 3, 4);
+Vector GoalA: CollisionsSpot + Vector(4.5, 0, -4);
+Vector GoalB: CollisionsSpot + Vector(-4.5, 0, -4);
+Vector BallBottom: ballPos - Vector(0, 0.3, 0);
+
+rule: "Collisions: the arena, the goal line, the hoop and the ball"
+{
+    ballPos = CollisionsSpot + Vector(0, 3, 0);
+    ballVel = Vector(3, 0, 2);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, UpdateEveryFrame(ballPos), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, CollisionsSpot + Vector(5, 0.1, 5), CollisionsSpot + Vector(-5, 0.1, 5), Color.White, EffectRev.VisibleTo);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, CollisionsSpot + Vector(-5, 0.1, 5), CollisionsSpot + Vector(-5, 0.1, -5), Color.White, EffectRev.VisibleTo);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, CollisionsSpot + Vector(-5, 0.1, -5), CollisionsSpot + Vector(5, 0.1, -5), Color.White, EffectRev.VisibleTo);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, CollisionsSpot + Vector(5, 0.1, -5), CollisionsSpot + Vector(5, 0.1, 5), Color.White, EffectRev.VisibleTo);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.BadBeam, GoalA + Vector(0, 0.15, 0), GoalB + Vector(0, 0.15, 0), Color.Red, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Yellow, Hoop, 0.9, EffectRev.VisibleTo);
+    CreateInWorldText(AllPlayers(Team.All), "kick the ball with Interact. Red line: goal line. Yellow ring: hoop", CollisionsSpot + Vector(0, 1.5, -5.5), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(CollisionsSpot), <"COLLISIONS   ball speed <0> m/s, on the <1> side of the goal line", MathRoundDecimals(MagnitudeOf(ballVel), 1),
+        CollisionLineSide(GoalA, GoalB, ballPos) > 0 ? "hoop" : "far">, null, null,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Collisions: the ball's physics, 20 steps a second"
+{
+    ballPrev = ballPos;
+    ballVel = ballVel - Up() * 0.75;
+    if (CollisionWillHitSurface(BallBottom, ballVel, 0.05))
+    {
+        ballVel = CollisionBounceWithFriction(ballVel, CollisionSurfaceNormalAhead(BallBottom, ballVel, 0.05), 0.7, 0.05);
+    }
+    ballPos = ballPos + ballVel * 0.05;
+    if (YOf(ballPos) < 0.3)
+    {
+        ballPos = VectorWithY(ballPos, 0.3);
+    }
+    if (XOf(ballPos) > XOf(CollisionsSpot) + 5)
+    {
+        ballVel = CollisionBounceVelocity(ballVel, Right(), 0.9);
+        ballPos = VectorWithX(ballPos, XOf(CollisionsSpot) + 5);
+    }
+    else if (XOf(ballPos) < XOf(CollisionsSpot) - 5)
+    {
+        ballVel = CollisionBounceVelocity(ballVel, Left(), 0.9);
+        ballPos = VectorWithX(ballPos, XOf(CollisionsSpot) - 5);
+    }
+    if (ZOf(ballPos) > ZOf(CollisionsSpot) + 5)
+    {
+        ballVel = CollisionBounceVelocity(ballVel, Backward(), 0.9);
+        ballPos = VectorWithZ(ballPos, ZOf(CollisionsSpot) + 5);
+    }
+    else if (ZOf(ballPos) < ZOf(CollisionsSpot) - 5)
+    {
+        ballVel = CollisionBounceVelocity(ballVel, Forward(), 0.9);
+        ballPos = VectorWithZ(ballPos, ZOf(CollisionsSpot) - 5);
+    }
+    kicker = ClosestPlayerTo(ballPos, Team.All);
+    if (CollisionBallsTouch(ballPos, PositionOf(kicker) + Vector(0, 0.9, 0), 0.3, 0.6) && CollisionAreApproaching(ballPos, ballVel, PositionOf(kicker) +
+        Vector(0, 0.9, 0), VelocityOf(kicker)))
+    {
+        ballVel = CollisionVelocity(ballPos, ballVel, PositionOf(kicker) + Vector(0, 0.9, 0), VelocityOf(kicker), 1.3);
+        ballPos = CollisionPushApartPosition(ballPos, PositionOf(kicker) + Vector(0, 0.9, 0), 0.3, 0.6);
+    }
+    if (CollisionCrossedLine(ballPrev, ballPos, GoalA, GoalB))
+    {
+        SmallMessage(AllPlayers(Team.All), "The ball crossed the goal line");
+        PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Red, ballPos, 3);
+    }
+    if (CollisionThroughHoop(ballPrev, ballPos, Hoop, 0.9))
+    {
+        BigMessage(AllPlayers(Team.All), "Swish! Through the hoop");
+        PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Yellow, Hoop, 2);
+    }
+    if (CollisionCrossedHeightDown(ballPrev, ballPos, 0.6) && YOf(ballVel) < -3)
+    {
+        PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Gray, VectorWithY(ballPos, 0.05), 1);
+    }
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Collisions: Interact kicks the ball the way you look, when you're close"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(PositionOf(EventPlayer()) + Vector(0, 0.9, 0), ballPos) < 2.5)
+{
+    ballVel = CollisionDeflectVelocity(ballVel + FacingDirectionOf(EventPlayer()) * 12, FacingDirectionOf(EventPlayer()) + Up() * 0.4, 1);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, ballPos, 80);
+}
+
+// ---------- Bullets: your own bullets, a grenade launcher and two homing orbs ----------
+
+Vector Launcher: BulletsSpot + Vector(5, 1, 0);
+Vector HomingHome: BulletsSpot + Vector(0, 2.5, -4);
+Vector HomingTarget: bulletsFocus != null ? EyePosition(bulletsFocus) : BulletsSpot + Vector(0, 2.5, 0);
+
+rule: "Bullets: the target dummy, the launcher and the orbs"
+{
+    grenadePos = Launcher;
+    homingPos = HomingHome;
+    homingVel = Vector(0, 0, 4);
+    trackerPos = HomingHome + Vector(2, 0, 0);
+    trackerVel = Vector(0, 0, 4);
+    CreateDummyBot(Hero.Torbjorn, Team.Team2, -1, BulletsSpot + Vector(0, 0, 6), Backward());
+    bulletsBot = LastCreatedEntity();
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, Launcher, 0.5, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(homingPos), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Violet, UpdateEveryFrame(trackerPos), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "Interact here fires a custom bullet. Try hitting Torbjorn.", BulletsSpot + Vector(0, 1.5, -2), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(BulletsSpot), <"BULLETS   your bullet is <0>; the grenade is <1> s old", LocalPlayer().shotActive ? "flying" : "ready",
+        MathRoundDecimals(TimeSecondsSince(grenadeTime), 1)>, "The red orb homes in on you; the violet one steers with HomingVelocity and NextVelocity", null,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Bullets: a glowing orb for each player's bullet"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+{
+    CreateEffect(EventPlayer().shotActive ? AllPlayers(Team.All) : null, Effect.Orb, Color.Yellow, UpdateEveryFrame(EventPlayer().shotPos), 0.2,
+        EffectRev.VisibleToPositionAndRadius);
+}
+
+rule: "Bullets: Interact at the station fires a bullet the way you look"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), BulletsSpot) < 9)
+if (EventPlayer().shotActive == false)
+{
+    BulletFire(EventPlayer().shotPos, EventPlayer().shotVel, EventPlayer().shotTime, EventPlayer(), 30);
+    EventPlayer().shotActive = true;
+    while (!BulletIsExpired(EventPlayer().shotTime, 3))
+    {
+        if (BulletHitsWall(EventPlayer().shotPos, EventPlayer().shotVel, 0.05))
+        {
+            PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Yellow, BulletWallHitPoint(EventPlayer().shotPos, EventPlayer().shotVel, 0.05), 1);
+            break;
+        }
+        EventPlayer().hitPlayer = BulletPlayerHit(EventPlayer().shotPos, EventPlayer().shotVel, EventPlayer(), 0.05);
+        if (EventPlayer().hitPlayer != null)
+        {
+            Damage(EventPlayer().hitPlayer, EventPlayer(), 40);
+            PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Red, EventPlayer().shotPos, 1);
+            SmallMessage(EventPlayer(), <"Hit <0>!", EventPlayer().hitPlayer>);
+            break;
+        }
+        BulletStep(EventPlayer().shotPos, EventPlayer().shotVel, 0.05, 2, 0.1);
+        Wait(0.05, WaitBehavior.IgnoreCondition);
+    }
+    EventPlayer().shotActive = false;
+}
+
+rule: "Bullets: the launcher lobs a bouncing grenade every few seconds"
+{
+    grenadePos = Launcher;
+    grenadeVel = RandomDirectionNear(Normalize(Vector(-1, 1, 0)), 30) * 11;
+    grenadeTime = TimeNow();
+    BulletShow(grenadeOrb, UpdateEveryFrame(grenadePos), Color.Orange, 0.25);
+    while (!BulletIsExpired(grenadeTime, 3))
+    {
+        BulletStepBouncing(grenadePos, grenadeVel, 0.05, 15, 0.6);
+        Wait(0.05, WaitBehavior.IgnoreCondition);
+    }
+    BulletExplode(grenadeOrb, grenadePos, null, 15, 3);
+    Wait(1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Bullets: two homing orbs chase the closest player at the station"
+{
+    BulletStepHoming(homingPos, homingVel, HomingTarget, 0.05, 0.08);
+    trackerVel = BulletNextVelocity(BulletHomingVelocity(trackerVel, trackerPos, HomingTarget, 0.05), 0.05, 0, 0);
+    trackerPos = BulletNextPosition(trackerPos, trackerVel, 0.05, 0);
+    nearOrb = BulletPlayerNear(homingPos, bulletsBot, 1);
+    if (nearOrb != null)
+    {
+        PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Red, homingPos, 1.5);
+        ApplyImpulse(nearOrb, Up(), 6, Relative.ToWorld, ContraryMotion.Cancel);
+        homingPos = HomingHome;
+    }
+    if (DistanceBetween(homingPos, BulletsSpot) > 14)
+    {
+        homingPos = HomingHome;
+    }
+    if (DistanceBetween(trackerPos, BulletsSpot) > 14 || BulletPlayerNear(trackerPos, bulletsBot, 1) != null)
+    {
+        trackerPos = HomingHome + Vector(2, 0, 0);
+    }
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Bullets: Torbjorn comes back 2 seconds after he goes down"
+Event.OnDeath
+if (EventPlayer() == bulletsBot)
+{
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+    Teleport(EventPlayer(), BulletsSpot + Vector(0, 0, 6));
+}

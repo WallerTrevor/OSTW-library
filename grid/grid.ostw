@@ -1,7 +1,7 @@
 import "../math/math.ostw";
 
 // ============================================================================
-//  Grids: boards for puzzle and board games (Tetris, Connect 4, chess, minesweeper, tic-tac-toe).
+//  Grids: boards for puzzle and board games (falling blocks, Connect 4, chess, minesweeper, tic-tac-toe).
 //  Cells are numbered row by row from 0: index = row * columns + column. Rows count up from row 0.
 //  Store a board as one array with columns * rows values. Macros only.
 // ============================================================================
@@ -26,7 +26,7 @@ Any[] GridBoardRow(Any[] board, Number row, Number columns): ArraySlice(board, r
 Boolean GridIsLineOf(Any[] board, Number columns, Number rows, Number column, Number row, Number stepColumn, Number stepRow, Number length, Any value):
     IsTrueForAll(ArraySlice([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 0, length), GridIsInside(column + stepColumn * ArrayElement(), row + stepRow * ArrayElement(),
     columns, rows) && board[GridIndex(column + stepColumn * ArrayElement(), row + stepRow * ArrayElement(), columns)] == value);
-// Every cell of a row holds a value (Tetris line clears).
+// Every cell of a row holds a value (line clears in falling-block games).
 Boolean GridIsRowFull(Any[] board, Number row, Number columns): IsTrueForAll(GridBoardRow(board, row, columns), ArrayElement());
 
 // ---------- In the world ----------
@@ -41,7 +41,7 @@ Vector GridCellAt(Vector origin, Vector position, Number cellSize, Vector rightA
 
 // ---------- Pieces ----------
 
-// A piece's block offset Vector(x, y, 0) turned counterclockwise by 90-degree steps (Tetris-style rotation).
+// A piece's block offset Vector(x, y, 0) turned counterclockwise by 90-degree steps (falling-block rotation).
 Vector GridRotateOffset(Vector offset, Number quarterTurns): MathPositiveModulo(quarterTurns, 4) == 0 ? offset :
     (MathPositiveModulo(quarterTurns, 4) == 1 ? Vector(-YOf(offset), XOf(offset), 0) :
     (MathPositiveModulo(quarterTurns, 4) == 2 ? Vector(-XOf(offset), -YOf(offset), 0) : Vector(YOf(offset), -XOf(offset), 0)));

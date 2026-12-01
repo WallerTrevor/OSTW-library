@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Studio",
+  "Description": "Every music and dev tools helper of the OSTW library at work: a jukebox, chords, a rhythm game and a dev desk, on Workshop Expanse.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 4
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

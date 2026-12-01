@@ -33,7 +33,7 @@ Vector PathOrbitPoint(Vector center, Number radius, Number secondsPerLap, Number
     TotalTimeElapsed() * 360 / secondsPerLap + offsetDegrees);
 // Spot number index of count, evenly spread around a circle (spawns, pickups, bot rings).
 Vector PathSpreadAround(Vector center, Number index, Number count, Number radius): PathCirclePoint(center, radius, index * 360 / count);
-// Spot number index in a grid with columns per row, spacing apart, centered on center (Galaga formations, seats).
+// Spot number index in a grid with columns per row, spacing apart, centered on center (enemy formations, seats).
 Vector PathGridSpot(Vector center, Number index, Number columns, Number spacing): center + Vector((index % columns - (columns - 1) / 2) * spacing, 0,
     MathFloor(index / columns) * spacing);
 // A side-to-side sway along axis, amount meters each way (formations, floating platforms).
@@ -70,7 +70,7 @@ void PathBuildRailDistances(ref Number[] distances, ref Number counter, in Vecto
 
 // ---------- Moving back and forth ----------
 
-// A spot moving from one end to the other, then starting over (conveyor belts, Frogger-style traffic lanes).
+// A spot moving from one end to the other, then starting over (conveyor belts, traffic lanes to dodge).
 // offset (0 to 1) spaces out several objects on the same lane.
 Vector PathLoopingLinePoint(Vector from, Vector to, Number secondsPerTrip, Number offset = 0): VectorLerp(from, to,
     MathPositiveModulo(TotalTimeElapsed() / secondsPerTrip + offset, 1));

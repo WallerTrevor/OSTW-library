@@ -1,0 +1,658 @@
+import "../library.ostw";
+import "procedural-lab.lobby";
+
+// ============================================================================
+//  Procedural Lab: every macro and method of the quaternions, noise, filters, bits, rope, animation and compression
+//  modules at work. Made for Skirmish on Workshop Expanse (the lobby settings pick it). You start in the middle of
+//  the map at (0, 0, 0), facing the Quaternions station. Eight stations stand in a ring 30 m around the start:
+//      Quaternions  (0, 0, 30)          Noise        (21.2, 0, 21.2)     Seeds        (30, 0, 0)
+//      Filters      (21.2, 0, -21.2)    Bits         (0, 0, -30)         Rope         (-21.2, 0, -21.2)
+//      Animation    (-30, 0, 0)         Compression  (-21.2, 0, 21.2)
+//  Walk into a station (within 9 m) and its live readouts show on the left of your screen; most of the moving parts
+//  follow whoever stands closest. Interact picks a level code (Seeds), flips a switch (Bits) and shoves the rope (Rope).
+// ============================================================================
+
+// ---------- Where everything is (Workshop Expanse) ----------
+
+Vector QuatSpot: Vector(0, 0, 30);
+Vector NoiseSpot: Vector(21.2, 0, 21.2);
+Vector SeedsSpot: Vector(30, 0, 0);
+Vector FiltersSpot: Vector(21.2, 0, -21.2);
+Vector BitsSpot: Vector(0, 0, -30);
+Vector RopeSpot: Vector(-21.2, 0, -21.2);
+Vector AnimSpot: Vector(-30, 0, 0);
+Vector CompressionSpot: Vector(-21.2, 0, 21.2);
+
+// The humans standing at a station (they see its readouts).
+Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
+// The closest living human to a spot.
+Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(PlayerLivingHumansOn(Team.All), DistanceBetween(ArrayElement(), spot)));
+// One value of a list and a space, or nothing past its end.
+String RowValue(Any[] values, Number index): CountOf(values) > index ? <"<0> ", values[index]> : "";
+// Up to 6 values of a list on one line.
+String Row(Any[] values): <"<0><1>", <"<0><1><2>", RowValue(values, 0), RowValue(values, 1), RowValue(values, 2)>,
+    <"<0><1><2>", RowValue(values, 3), RowValue(values, 4), RowValue(values, 5)>>;
+
+globalvar define loopIndex;
+globalvar define quatFocus;
+globalvar define noiseFocus;
+globalvar define filtersFocus;
+globalvar define ropeFocus;
+globalvar define animFocus;
+// Quaternions
+globalvar define spin;
+globalvar define undo;
+globalvar define tilt;
+globalvar define axisSpin;
+globalvar define combo;
+globalvar define blendA;
+globalvar define blendB;
+globalvar define blended;
+globalvar define slerped;
+globalvar define viewRotation;
+globalvar define rollRotation;
+globalvar define rigRotation;
+globalvar define pointerRotation;
+globalvar define axesRotation;
+// Noise and seeds
+globalvar define roamer;
+globalvar define noiseFocusSpot;
+globalvar define noiseTerrainHere;
+globalvar define noiseSmoothHere;
+globalvar define noiseFractalHere;
+globalvar define levelCode;
+globalvar define levelSeed;
+globalvar define builtCode;
+globalvar define treasure;
+globalvar define diceRoll;
+globalvar define luck;
+// Filters
+globalvar define reading;
+globalvar define previousReading;
+globalvar define olderReading;
+globalvar define smoothValue;
+globalvar define timedValue;
+globalvar define kalmanValue;
+globalvar define kalmanVariance;
+globalvar define medianValue;
+globalvar define limitedValue;
+globalvar define lamp;
+globalvar define history;
+globalvar define track;
+globalvar define jitterSpot;
+globalvar define kalmanSpot;
+globalvar define kalmanSpotVariance;
+// Bits
+globalvar define switches;
+globalvar define switchFlags;
+// Rope
+globalvar define rope;
+globalvar define ropePrevious;
+globalvar define tether;
+globalvar define tetherPrevious;
+globalvar define ropeCounter;
+// Animation
+globalvar define petState;
+globalvar define jellyState;
+globalvar define jellyTarget;
+globalvar define eyeDirection;
+globalvar define curvePoints;
+globalvar define armJoint;
+globalvar define armTip;
+globalvar define walkerBody;
+globalvar define walkerForward;
+globalvar define leftFoot;
+globalvar define rightFoot;
+globalvar define riderSpot;
+globalvar define riderDirection;
+// Compression
+globalvar define base1024Table;
+globalvar define decodeCounter;
+globalvar define quarterSpots;
+globalvar define tenthSpots;
+globalvar define hundredthSpots;
+globalvar define thousandthSpots;
+globalvar define quarterNumbers;
+globalvar define tenthNumbers;
+globalvar define hundredthNumbers;
+globalvar define thousandthNumbers;
+playervar define packed;                 // jumps, crouches and switch flips at the Bits station, 4 bits each
+playervar define unpacked;               // the same three counters as an array
+
+// ---------- The hub ----------
+
+rule: "Hub: an icon and a sign for each station"
+{
+    MatchDisableDefaults();
+    CreateInWorldText(AllPlayers(Team.All), "PROCEDURAL LAB: eight stations in a ring 30 m out. Follow the icons.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateIcon(AllPlayers(Team.All), QuatSpot + Vector(0, 6, 0), Icon.Spiral, IconRev.VisibleTo, Color.Yellow, true);
+    CreateIcon(AllPlayers(Team.All), NoiseSpot + Vector(0, 6, 0), Icon.Dizzy, IconRev.VisibleTo, Color.SkyBlue, true);
+    CreateIcon(AllPlayers(Team.All), SeedsSpot + Vector(0, 6, 0), Icon.Diamond, IconRev.VisibleTo, Color.Green, true);
+    CreateIcon(AllPlayers(Team.All), FiltersSpot + Vector(0, 6, 0), Icon.Eye, IconRev.VisibleTo, Color.Violet, true);
+    CreateIcon(AllPlayers(Team.All), BitsSpot + Vector(0, 6, 0), Icon.Checkmark, IconRev.VisibleTo, Color.White, true);
+    CreateIcon(AllPlayers(Team.All), RopeSpot + Vector(0, 6, 0), Icon.ArrowDown, IconRev.VisibleTo, Color.Aqua, true);
+    CreateIcon(AllPlayers(Team.All), AnimSpot + Vector(0, 6, 0), Icon.Happy, IconRev.VisibleTo, Color.Orange, true);
+    CreateIcon(AllPlayers(Team.All), CompressionSpot + Vector(0, 6, 0), Icon.Asterisk, IconRev.VisibleTo, Color.Rose, true);
+    CreateInWorldText(AllPlayers(Team.All), "QUATERNIONS", QuatSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Yellow,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "NOISE", NoiseSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.SkyBlue, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "SEEDS", SeedsSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Green, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "FILTERS", FiltersSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Violet,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "BITS", BitsSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "ROPE", RopeSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Aqua, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "ANIMATION", AnimSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Orange,
+        Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "COMPRESSION", CompressionSpot + Vector(0, 5, 0), 3, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.Rose,
+        Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), "Procedural Lab", "every quaternion, noise, filter, bits, rope, animation and compression macro",
+        "Eight stations, 30 m out. Walk into one for its readouts.", Location.Top, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleTo,
+        Spectators.DefaultVisibility);
+}
+
+rule: "Players start in the middle, facing the Quaternions station"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+}
+
+rule: "Track the closest player at each station"
+{
+    quatFocus = ClosestHumanTo(QuatSpot);
+    noiseFocus = ClosestHumanTo(NoiseSpot);
+    filtersFocus = ClosestHumanTo(FiltersSpot);
+    ropeFocus = ClosestHumanTo(RopeSpot);
+    animFocus = ClosestHumanTo(AnimSpot);
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// ---------- Quaternions: a spinning gyroscope, blended arrows, a camera rig and copies of your view ----------
+
+Vector Gyro: QuatSpot + Vector(0, 2.5, 0);
+Vector ArrowBase: QuatSpot + Vector(4, 2, 0);
+Vector BlendBase: QuatSpot + Vector(-4, 2, 0);
+Vector Periscope: QuatSpot + Vector(0, 1.5, -4);
+Vector Rig: QuatSpot + Vector(0, 4.5, 4);
+Vector Pointer: QuatSpot + Vector(0, 0.8, 0);
+
+rule: "Quaternions: the rotations, 20 times a second"
+{
+    spin = QuatIdentity();
+    tilt = QuatFromAxisAngle(Left(), 30);
+    blendA = QuatIdentity();
+    blendB = QuatFromYawPitchRoll(150, -40, 90);
+    while (true)
+    {
+        spin = QuatNormalize(QuatTurn(spin, Normalize(Vector(0.3, 1, 0.2)), 6));
+        undo = QuatInverse(spin);
+        axisSpin = QuatFromAxisAngle(Normalize(Vector(1, 1, 0)), TotalTimeElapsed() * 90);
+        combo = QuatMultiply(axisSpin, tilt);
+        blended = QuatBlend(blendA, blendB, MathPingPong(TotalTimeElapsed() / 3, 1));
+        slerped = QuatSlerp(blendA, blendB, MathPingPong(TotalTimeElapsed() / 3, 1));
+        Wait(0.05, WaitBehavior.IgnoreCondition);
+    }
+}
+
+rule: "Quaternions: the rotations that follow the closest player, 20 times a second"
+{
+    while (true)
+    {
+        viewRotation = QuatOfPlayer(quatFocus);
+        rollRotation = QuatFromYawPitchRoll(HorizontalFacingAngleOf(quatFocus), VerticalFacingAngleOf(quatFocus), TotalTimeElapsed() * 60);
+        rigRotation = QuatLookAt(DirectionTowards(Rig, EyePosition(quatFocus)));
+        pointerRotation = QuatFromTo(Forward(), VectorFlatDirectionTowards(Pointer, PositionOf(quatFocus)));
+        axesRotation = QuatFromAxes(WorldVectorOf(Left(), quatFocus, LocalVector.Rotation), WorldVectorOf(Up(), quatFocus, LocalVector.Rotation),
+            FacingDirectionOf(quatFocus));
+        Wait(0.05, WaitBehavior.IgnoreCondition);
+    }
+}
+
+rule: "Quaternions: the gyroscope, the arrows, the rig and the readouts"
+{
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Gyro, Gyro + QuatForward(spin) * 1.5, Color.Blue, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Gyro, Gyro + QuatUp(spin) * 1.5, Color.Green, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Gyro, Gyro + QuatLeft(spin) * 1.5, Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(QuatToWorld(Gyro, spin, Vector(1, 0.5, 0))), 0.25,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Purple, UpdateEveryFrame(Gyro + QuatRotate(undo, Vector(1, 0.5, 0))), 0.25,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, ArrowBase, ArrowBase + QuatRotate(axisSpin, Forward() * 1.5), Color.Orange,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.BadBeam, ArrowBase, ArrowBase + QuatRotate(combo, Forward() * 1.5), Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, BlendBase, BlendBase + QuatForward(blended) * 1.5, Color.SkyBlue, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, BlendBase + Vector(0, 0.5, 0), BlendBase + Vector(0, 0.5, 0) + QuatForward(slerped) * 1.5, Color.Aqua,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Periscope, Periscope + QuatForward(viewRotation) * 1.5, Color.White, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Periscope, Periscope + QuatUp(rollRotation) * 1, Color.Yellow, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Rig, Rig + QuatForward(rigRotation) * 2, Color.Green, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Rig, Rig + QuatUp(rigRotation) * 0.7, Color.LimeGreen, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, Pointer, Pointer + QuatRotate(pointerRotation, Forward() * 2), Color.Orange,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Rose, UpdateEveryFrame(QuatToWorld(EyePosition(quatFocus), axesRotation, Vector(0, 0.6, 2))), 0.15,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "gyroscope (yellow: turned, purple: turned back)   left: axis-angle and combined   right: blend and slerp",
+        QuatSpot + Vector(0, 4, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "periscope: your view and its roll   high rig: looks at you   low arrow: points at you",
+        QuatSpot + Vector(0, 3.4, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(QuatSpot), <"QUATERNIONS   the gyroscope has turned <0> degrees around <1>", MathRound(QuatAngle(spin)), QuatAxis(spin)>,
+        <"You in the gyroscope's own frame: <0>", QuatToLocal(Gyro, spin, PositionOf(LocalPlayer()))>,
+        <"Blend vs slerp alike (dot): <0>   your view from axes vs from the player (dot): <1>", MathRoundDecimals(QuatDot(blended, slerped), 3),
+        MathRoundDecimals(QuatDot(viewRotation, axesRotation), 3)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(QuatSpot), null, <"The low arrow turns <0> degrees to point at you", MathRound(QuatAngle(pointerRotation))>,
+        "The rose orb hangs 2 m in front of and above your view: QuatToWorld with your own axes", Location.Left, 11, Color.White, Color.White, Color.White,
+        HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Noise: bumps, a wandering roamer, a drifting firefly, a flickering torch and a terrain marker ----------
+
+rule: "Noise: the row of bumps, the swayer, the firefly, the torch, the roamer and the terrain ring"
+{
+    roamer = NoiseSpot + Vector(0, 0.5, 0);
+    for (loopIndex = 0; loopIndex < 6; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(NoiseSpot + Vector(EvaluateOnce(loopIndex) - 2.5,
+            1 + 2 * NoiseSmooth(EvaluateOnce(loopIndex) * 0.8 + TotalTimeElapsed() * 0.7), 3)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    }
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.White, UpdateEveryFrame(NoiseSpot + Vector(0, 2, -3) + Vector(NoiseSigned(TotalTimeElapsed()), 0,
+        NoiseSigned(TotalTimeElapsed() + 50)) * 1.5), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(NoiseSpot + Vector(3, 2, 0) + NoiseDrift(7, 1.5, 0.5)), 0.2,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, NoiseSpot + Vector(-3, 1.5, 0), 0.3 + 0.4 * NoiseFlicker(3, 5), EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(roamer), 0.35, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Violet, VectorWithY(noiseFocusSpot, noiseTerrainHere), 0.8, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "blue: smooth noise over time   white: signed sway   yellow: drift   orange: flicker   green: wander",
+        NoiseSpot + Vector(0, 4, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(NoiseSpot), <"NOISE   the violet ring floats at the made-up terrain height under the closest player: <0> m",
+        MathRoundDecimals(noiseTerrainHere, 2)>,
+        <"Hash(7) <0>   Hash2 of your 1 m cell <1>   Hash3 of your spot <2>", MathRoundDecimals(NoiseHash(7), 3),
+        MathRoundDecimals(NoiseHash2(MathFloor(XOf(PositionOf(LocalPlayer()))), MathFloor(ZOf(PositionOf(LocalPlayer())))), 3),
+        MathRoundDecimals(NoiseHash3(VectorSnapToGrid(PositionOf(LocalPlayer()), 1)), 3)>,
+        <"Under the closest player: Smooth2 <0>   Fractal2 <1>   Fade(0.25) <2>", MathRoundDecimals(noiseSmoothHere, 3), MathRoundDecimals(noiseFractalHere, 3),
+        NoiseFade(0.25)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Noise: the roamer wanders (kept within 6 m of the station), and the noise under the closest player"
+{
+    roamer = VectorWithY(NoiseSpot + VectorClampLength(roamer + NoiseWanderDirection(11, 0.2) * 0.15 - NoiseSpot, 6), 0.5);
+    // The 2D noise macros are big, so they run once a tick here, on a stored position, instead of inside the HUD and the ring.
+    noiseFocusSpot = PositionOf(noiseFocus);
+    noiseSmoothHere = NoiseSmooth2(XOf(noiseFocusSpot) / 5, ZOf(noiseFocusSpot) / 5);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// The bigger noise macros get a rule each, to keep every rule a reasonable size.
+rule: "Noise: the made-up terrain height under the closest player"
+{
+    noiseTerrainHere = NoiseTerrainHeight(noiseFocusSpot, 6, 2);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Noise: three layers of noise under the closest player"
+{
+    noiseFractalHere = NoiseFractal2(XOf(noiseFocusSpot) / 10, ZOf(noiseFocusSpot) / 10);
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// ---------- Seeds: a level generator that gives the same layout for the same code ----------
+
+rule: "Seeds: the level, its treasure orbs and the readouts"
+{
+    levelCode = 1;
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Green, SeedsSpot + Vector(0, 0.05, 0), 1.5, EffectRev.VisibleTo);
+    for (loopIndex = 0; loopIndex < 4; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, treasure[EvaluateOnce(loopIndex)] + Vector(0, 0.5, 0), 0.4, EffectRev.VisibleToPositionAndRadius);
+    }
+    CreateInWorldText(AllPlayers(Team.All), <"Level <0>: dice <1>, luck <2>%", levelCode, diceRoll, MathRound(luck * 100)>, SeedsSpot + Vector(0, 2.5, 0), 2,
+        Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.Green, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "Interact in the ring: the next level code (the same code always builds the same level)", SeedsSpot + Vector(0, 1.2, 0),
+        1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(SeedsSpot), <"SEEDS   level <0>: seed now <1>", levelCode, levelSeed>,
+        <"Treasure 1 at <0>", treasure[0]>, <"The sequence's last number: <0> (a whole number 1 to 6: <1>)", MathRoundDecimals(NoiseSeedValue(levelSeed), 3),
+        NoiseSeedInteger(levelSeed, 1, 6)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Seeds: build the level from its code, whenever the code changes"
+if (levelCode != builtCode)
+{
+    builtCode = levelCode;
+    NoiseSeed(levelSeed, levelCode);
+    treasure = [];
+    for (loopIndex = 0; loopIndex < 4; loopIndex++)
+    {
+        NoiseNextSeed(levelSeed);
+        treasure = Append(treasure, NoiseSeedPointInCircle(levelSeed, SeedsSpot, 6));
+    }
+    NoiseNextSeed(levelSeed);
+    diceRoll = NoiseSeedInteger(levelSeed, 1, 6);
+    NoiseNextSeed(levelSeed);
+    luck = NoiseSeedValue(levelSeed);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Green, SeedsSpot, 6);
+}
+
+rule: "Seeds: Interact in the ring picks the next level code (1 to 9)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), SeedsSpot) < 1.5)
+{
+    levelCode = MathWrap(levelCode + 1, 1, 10);
+    SmallMessage(EventPlayer(), <"Level code <0>", levelCode>);
+}
+
+// ---------- Filters: a jittery distance reading, smoothed seven ways, and your motion tracked and predicted ----------
+
+Vector FilterTurret: FiltersSpot + Vector(0, 3, 5);
+// Height for a reading of value meters (0.3 m per meter).
+Vector Bar(Number column, Number value): FiltersSpot + Vector(4.5 - column * 1.5, 0.3 + value * 0.3, -4);
+
+rule: "Filters: readings 10 times a second"
+{
+    kalmanVariance = 1;
+    kalmanSpotVariance = 1;
+    while (true)
+    {
+        olderReading = previousReading;
+        previousReading = reading;
+        reading = DistanceBetween(filtersFocus, FiltersSpot) + RandomReal(-1, 1);
+        smoothValue = FilterSmooth(smoothValue, reading, 0.2);
+        timedValue = FilterSmoothOverTime(timedValue, reading, 5, 0.1);
+        FilterKalman(kalmanValue, kalmanVariance, reading, 0.01, 1);
+        medianValue = FilterMedian3(reading, previousReading, olderReading);
+        limitedValue = FilterRateLimit(limitedValue, reading, 0.3);
+        lamp = FilterHysteresis(lamp, reading, 6, 4);
+        FilterRemember(history, reading, 10);
+        FilterTrackMotion(track, filtersFocus, 0.5);
+        jitterSpot = PositionOf(filtersFocus) + RandomDirection() * 0.8;
+        FilterKalmanVector(kalmanSpot, kalmanSpotVariance, jitterSpot, 0.05, 1);
+        Wait(0.1, WaitBehavior.IgnoreCondition);
+    }
+}
+
+rule: "Filters: the bars, the lamp, the prediction and the turret"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, Bar(0, reading), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, Bar(1, smoothValue), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, Bar(2, timedValue), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, Bar(3, kalmanValue), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Blue, Bar(4, medianValue), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Purple, Bar(5, limitedValue), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.White, Bar(6, FilterAverage(history)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, lamp ? Color.Yellow : Color.Gray, FiltersSpot + Vector(-5, 2.5, 0), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.SkyBlue, FilterPredict(track, 1), 0.7, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.BadBeam, FilterTurret, FilterLeadTarget(track, FilterTurret, 25), Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Gray, UpdateEveryFrame(jitterSpot + Vector(0, 2.6, 0)), 0.15, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(kalmanSpot + Vector(0, 2.6, 0)), 0.2, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "your distance, read with jitter: raw red, smooth yellow, timed orange, Kalman green, median blue, rate-limited purple, average white",
+        FiltersSpot + Vector(0, 4, -4), 1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "lamp: on past 6 m, off inside 4 m", FiltersSpot + Vector(-5, 3.5, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo,
+        Color.Yellow, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(FiltersSpot), <"FILTERS   raw <0> m, smooth <1>, Kalman <2>", MathRoundDecimals(reading, 2), MathRoundDecimals(smoothValue, 2),
+        MathRoundDecimals(kalmanValue, 2)>,
+        <"Over 5 m, ignoring the first metre (dead zone): <0>   the lamp is <1>", MathRoundDecimals(FilterDeadZone(reading - 5, 1), 2), lamp ? "on" : "off">,
+        <"Tracked: speed <0> m/s, acceleration <1>. Blue ring: you in 1 s. Red beam: where to aim at you", MathRoundDecimals(MagnitudeOf(FilterTrackedVelocity(track)), 1),
+        MathRoundDecimals(MagnitudeOf(FilterTrackedAcceleration(track)), 1)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(FiltersSpot), null, "Over your head: gray is your position with jitter added, green is it after a Kalman filter",
+        null, Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Bits: six switches packed into one number, and three counters packed into another ----------
+
+Vector Switch(Number bit): BitsSpot + Vector(2.5 - bit, 1, 3);
+
+rule: "Bits: the switches, their sign and the readouts"
+{
+    switches = BitsFromBooleans([true, false, true, true, false, false]);
+    switchFlags = BitsToBooleans(switches, 6);
+    for (loopIndex = 0; loopIndex < 6; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Sphere, BitsGet(switches, EvaluateOnce(loopIndex)) ? Color.Green : Color.Gray, Switch(EvaluateOnce(loopIndex)), 0.35,
+            EffectRev.VisibleToPositionRadiusAndColor);
+    }
+    CreateInWorldText(AllPlayers(Team.All), <"bits 0 to 5: <0> = <1>", Row(switchFlags), switches>, BitsSpot + Vector(0, 2.5, 3), 1.4, Clipping.DoNotClip,
+        InworldTextRev.VisibleToAndString, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "Interact next to a switch flips it. Jump and Crouch here count up.", BitsSpot + Vector(0, 1.2, 0), 1.1, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(BitsSpot), <"BITS   <0> switches on; bit 3 is worth <1>", BitsCount(switches), BitsPower(3)>,
+        <"Bit 0 on: <0>   off: <1>   flipped: <2>", BitsSet(switches, 0), BitsClear(switches, 0), BitsToggle(switches, 0)>,
+        <"Bit 5 set to on: <0>   to off: <1>", BitsWith(switches, 5, true), BitsWith(switches, 5, false)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(BitsSpot), null,
+        <"Your counters in one number: <0> = jumps <1>, crouches <2>", LocalPlayer().packed, BitsField(LocalPlayer().packed, 0, 4), BitsField(LocalPlayer().packed, 1, 4)>,
+        <"Unpacked: <0>   3, 9 and 14 packed: <1>", Row(LocalPlayer().unpacked), BitsPack([3, 9, 14], 4)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Bits: Interact next to a switch flips it"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), BitsSpot + Vector(0, 0, 3)) < 4)
+{
+    loopIndex = MathClamp(MathRound(2.5 - XOf(PositionOf(EventPlayer()) - BitsSpot)), 0, 5);
+    switches = BitsToggle(switches, loopIndex);
+    switchFlags = BitsToBooleans(switches, 6);
+    EventPlayer().packed = BitsWithField(EventPlayer().packed, 2, 4, Min(15, BitsField(EventPlayer().packed, 2, 4) + 1));
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, Switch(loopIndex), 50);
+}
+
+rule: "Bits: jumps at the station count up (up to 15)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Jump) == true)
+if (DistanceBetween(EventPlayer(), BitsSpot) < 9)
+{
+    EventPlayer().packed = BitsWithField(EventPlayer().packed, 0, 4, Min(15, BitsField(EventPlayer().packed, 0, 4) + 1));
+}
+
+rule: "Bits: unpack the counters whenever they change"
+Event.OngoingPlayer
+if (EventPlayer().packed != BitsPack(EventPlayer().unpacked, 4))
+{
+    EventPlayer().unpacked = BitsUnpack(EventPlayer().packed, 3, 4);
+}
+
+rule: "Bits: crouches at the station count up (up to 15)"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), BitsSpot) < 9)
+{
+    EventPlayer().packed = BitsWithField(EventPlayer().packed, 1, 4, Min(15, BitsField(EventPlayer().packed, 1, 4) + 1));
+}
+
+// ---------- Rope: a rope that swings from a post, and a tether that holds you to another ----------
+
+Vector RopePost: RopeSpot + Vector(0, 4, 0);
+Vector TetherPost: RopeSpot + Vector(4, 1, 4);
+Vector TetherEnd: PositionOf(ropeFocus) + Vector(0, 1, 0);
+
+rule: "Rope: build both ropes and draw them"
+{
+    rope = RopeNew(RopePost, RopePost + Vector(3.2, 0, 0), 8);
+    ropePrevious = rope;
+    tether = RopeNew(TetherPost, TetherPost + Vector(0, 0, 4.8), 8);
+    tetherPrevious = tether;
+    RopeShow(ropeCounter, rope, Color.Yellow);
+    RopeShow(ropeCounter, tether, Color.Aqua);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, RopePost, 0.3, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, TetherPost, 0.3, EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(RopeEnd(rope)), 0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "Interact near the rope shoves it. The blue tether pulls you back when it's tight.", RopeSpot + Vector(0, 1.2, -2), 1.1,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(RopeSpot), <"ROPE   the tether is <0>% tight; taut: <1>", MathRound(RopeTautness(tether, 0.6) * 100), RopeIsTaut(tether, 0.6, 0.05)>,
+        <"The rope's end hangs <0> m from its post", MathRoundDecimals(DistanceBetween(RopeEnd(rope), RopePost), 2)>,
+        <"Half the move that puts the end 3 m from the post: <0>", RopeCorrection(RopeEnd(rope), RopePost, 3)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Rope: physics, 20 steps a second"
+{
+    RopeStep(rope, ropePrevious, 9.8, 0.99, 0.05);
+    RopeCollide(rope, ropePrevious);
+    RopeConstrain(rope, 0.4, RopePost, RopePost, false);
+    RopeConstrain(rope, 0.4, RopePost, RopePost, false);
+    RopeConstrain(rope, 0.4, RopePost, RopePost, false);
+    RopeKeepAbove(rope, 0.1);
+    RopeStep(tether, tetherPrevious, 9.8, 0.98, 0.05);
+    RopeConstrain(tether, 0.6, TetherPost, TetherEnd, ropeFocus != null && DistanceBetween(ropeFocus, RopeSpot) < 9);
+    RopeConstrain(tether, 0.6, TetherPost, TetherEnd, ropeFocus != null && DistanceBetween(ropeFocus, RopeSpot) < 9);
+    RopeKeepAbove(tether, 0.1);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Rope: a tight tether pulls you back toward its post"
+if (ropeFocus != null)
+if (DistanceBetween(ropeFocus, RopeSpot) < 9)
+if (RopeIsTaut(tether, 0.6, 0.05) == true)
+if (DistanceBetween(TetherEnd, TetherPost) > 4.9)
+{
+    ApplyImpulse(ropeFocus, DirectionTowards(TetherEnd, TetherPost), 4, Relative.ToWorld, ContraryMotion.Incorporate);
+    Wait(0.25, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Rope: Interact near the rope shoves it the way you look"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), RopeSpot) < 5)
+{
+    ropePrevious = MappedArray(ropePrevious, ArrayElement() - FacingDirectionOf(EventPlayer()) * 0.3);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, RopeEnd(rope), 50);
+}
+
+// ---------- Animation: a pet on a spring, a jelly, a robot arm, a walker, a ride on a curve, easing orbs and an eye ----------
+
+Vector JellyHome: AnimSpot + Vector(3, 2, 0);
+Vector ArmBase: AnimSpot + Vector(-3, 0.5, -3);
+Vector ArmTarget: PositionOf(animFocus) + Vector(0, 1, 0);
+Vector EyeSpot: AnimSpot + Vector(3, 3.5, -3);
+Number EaseClock: (TotalTimeElapsed() / 2) % 1;
+
+rule: "Animation: springs and the eye, 20 steps a second"
+{
+    petState = [AnimSpot + Vector(0, 2, 0), Vector(0, 0, 0)];
+    jellyState = [JellyHome, Vector(0, 0, 0)];
+    jellyTarget = JellyHome;
+    eyeDirection = Forward();
+    curvePoints = [AnimSpot + Vector(4, 1, 6), AnimSpot + Vector(2, 3, 7), AnimSpot + Vector(-1, 1.5, 7.5), AnimSpot + Vector(-3, 3, 6), AnimSpot + Vector(-4, 1, 4)];
+    while (true)
+    {
+        AnimSpring(petState, PositionOf(animFocus) + Vector(0, 2.5, 0), 0.3, 0.05);
+        AnimWobble(jellyState, jellyTarget, 200, 10, 0.05);
+        eyeDirection = AnimTurnToward(eyeDirection, DirectionTowards(EyeSpot, EyePosition(animFocus)), 4);
+        armJoint = AnimLimbJoint(ArmBase, ArmTarget, 1.5, 1.5, Up());
+        armTip = AnimLimbTip(ArmBase, ArmTarget, 3);
+        walkerBody = PathOrbitPoint(AnimSpot + Vector(0, 1.2, 4), 2.5, 8);
+        walkerForward = VectorLeftOf(DirectionTowards(AnimSpot + Vector(0, 1.2, 4), walkerBody));
+        rightFoot = AnimStepPosition(AnimFootSpot(walkerBody + VectorRightOf(walkerForward) * 0.4, 3), walkerForward, 0.8, AnimCyclePhase(1.2, 0), 0.4);
+        leftFoot = AnimStepPosition(AnimFootSpot(walkerBody + VectorLeftOf(walkerForward) * 0.4, 3), walkerForward, 0.8, AnimCyclePhase(1.2, 0.5), 0.4);
+        riderSpot = AnimCurvePoint(curvePoints, (TotalTimeElapsed() / 6) % 1);
+        riderDirection = AnimCurveDirection(curvePoints, (TotalTimeElapsed() / 6) % 1);
+        Wait(0.05, WaitBehavior.IgnoreCondition);
+    }
+}
+
+rule: "Animation: the jelly's target jumps every 2 seconds"
+{
+    Wait(2, WaitBehavior.IgnoreCondition);
+    jellyTarget = jellyTarget == JellyHome ? JellyHome + Vector(0, 1.5, 0) : JellyHome;
+    Loop();
+}
+
+rule: "Animation: everything that moves"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(AnimSpringValue(petState)), 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.LimeGreen, UpdateEveryFrame(AnimSpringValue(jellyState)), 0.45, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, ArmBase, armJoint, Color.Orange, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, armJoint, armTip, Color.Orange, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Gray, walkerBody, 0.35, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, walkerBody, rightFoot, Color.White, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, walkerBody, leftFoot, Color.White, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, riderSpot, 0.3, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, riderSpot, riderSpot + riderDirection, Color.SkyBlue, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(AnimSpot + Vector(-1, 0.5 + 2 * AnimBounce(EaseClock), -5)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(AnimSpot + Vector(0, 0.5 + 2 * AnimElastic(EaseClock), -5)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Blue, UpdateEveryFrame(AnimSpot + Vector(1, 0.5 + 2 * AnimPulse(EaseClock), -5)), 0.3,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.White, EyeSpot, 0.4, EffectRev.VisibleTo);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.BadBeam, EyeSpot, EyeSpot + eyeDirection * 3, Color.Red, EffectRev.VisibleToPositionAndRadius);
+    CreateInWorldText(AllPlayers(Team.All), "yellow pet: spring   green jelly: wobble   orange arm reaches for you   the walker steps   the eye turns 4 degrees a step",
+        AnimSpot + Vector(0, 4, 0), 1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), "bounce / elastic / pulse", AnimSpot + Vector(0, 3, -5), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White,
+        Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(AnimSpot), <"ANIMATION   the pet is <0> m from you", MathRoundDecimals(DistanceBetween(AnimSpringValue(petState), LocalPlayer()), 1)>,
+        <"The arm's tip reaches <0> m of the way to you", MathRoundDecimals(DistanceBetween(ArmBase, armTip), 1)>,
+        <"Walk cycle: <0>% through the stride", MathRound(AnimCyclePhase(1.2, 0) * 100)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Compression: the same three spots and four numbers stored at each of the four accuracies ----------
+
+// Encoded with compression/encode_base1024.py.
+String[] QuarterVectorData: ["޳܃˟̈́ޮ܃̖̈́ް܃͆̀"];
+String[] QuarterNumberData: ["޼.޼,޼'޼ٓ"];
+String[] TenthVectorData: ["޹ֿ$૟஠޸«&૟஠޸्(૟ࣖ"];
+String[] TenthNumberData: ["޼޼|޼/޼ூ"];
+String[] HundredthVectorData: ["޺ֻ޼̕޾ۙ޹࠯޼ͣ޾ۘ޹୓޼֩޽ࡸ"];
+String[] HundredthNumberData: ["޼ֱ޼՞޼̋߰੢"];
+String[] ThousandthVectorData: ["޹ଁ܃]ࣦ֓޸୑ॅ৐՗޹ۖ࡜઎ࢁ"];
+String[] ThousandthNumberData: [")$¨)#࣬)!؜)˙̒"];
+
+rule: "Compression: decode everything at the start"
+{
+    base1024Table = Base1024Table();
+    Base1024DecodeQuarterVectors(quarterSpots, decodeCounter, base1024Table, QuarterVectorData);
+    Base1024DecodeQuarterNumbers(quarterNumbers, decodeCounter, base1024Table, QuarterNumberData);
+    Base1024DecodeTenthVectors(tenthSpots, decodeCounter, base1024Table, TenthVectorData);
+    Base1024DecodeTenthNumbers(tenthNumbers, decodeCounter, base1024Table, TenthNumberData);
+    Base1024DecodeHundredthVectors(hundredthSpots, decodeCounter, base1024Table, HundredthVectorData);
+    Base1024DecodeHundredthNumbers(hundredthNumbers, decodeCounter, base1024Table, HundredthNumberData);
+    Base1024DecodeThousandthVectors(thousandthSpots, decodeCounter, base1024Table, ThousandthVectorData);
+    Base1024DecodeThousandthNumbers(thousandthNumbers, decodeCounter, base1024Table, ThousandthNumberData);
+    for (loopIndex = 0; loopIndex < 3; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Rose, EvaluateOnce(thousandthSpots[loopIndex]), 0.3, EffectRev.VisibleTo);
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, EvaluateOnce(quarterSpots[loopIndex]), 0.2, EffectRev.VisibleTo);
+    }
+    CreateInWorldText(AllPlayers(Team.All), "rose orbs: thousandths   blue orbs: quarters (see how far they drift)", CompressionSpot + Vector(0, 3.6, 0), 1.1,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+}
+
+rule: "Compression: the readouts"
+{
+    CreateHudText(PlayersAt(CompressionSpot), "COMPRESSION   one spot at 4 accuracies (it was -17.237, 1.513, 24.718)",
+        <"Quarters <0>   tenths <1>", Base1024QuarterVector(base1024Table, QuarterVectorData, 0), Base1024TenthVector(base1024Table, TenthVectorData, 0)>,
+        <"Hundredths <0>   thousandths <1>", Base1024HundredthVector(base1024Table, HundredthVectorData, 0),
+        Base1024ThousandthVector(base1024Table, ThousandthVectorData, 0)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(CompressionSpot), null, <"Pi (3.14159) as a quarter <0>, tenth <1>", Base1024QuarterNumber(base1024Table, QuarterNumberData, 0),
+        Base1024TenthNumber(base1024Table, TenthNumberData, 0)>,
+        <"... a hundredth <0>, thousandth <1>", Base1024HundredthNumber(base1024Table, HundredthNumberData, 0),
+        Base1024ThousandthNumber(base1024Table, ThousandthNumberData, 0)>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(CompressionSpot), null, <"All four numbers in thousandths: <0>", Row(thousandthNumbers)>,
+        <"Quarters <0>   tenths <1>   hundredths <2>", Row(quarterNumbers), Row(tenthNumbers), Row(hundredthNumbers)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(CompressionSpot), null, <"Vectors held: <0> <1> <2>", Base1024QuarterVectorCount(QuarterVectorData), Base1024TenthVectorCount(TenthVectorData),
+        <"<0> <1>", Base1024HundredthVectorCount(HundredthVectorData), Base1024ThousandthVectorCount(ThousandthVectorData)>>,
+        <"Numbers held: <0> <1> <2>", Base1024QuarterNumberCount(QuarterNumberData), Base1024TenthNumberCount(TenthNumberData),
+        <"<0> <1>", Base1024HundredthNumberCount(HundredthNumberData), Base1024ThousandthNumberCount(ThousandthNumberData)>>,
+        Location.Left, 13, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(CompressionSpot), null, <"Raw characters of the quarter spots: first <0>, first two <1>, first three <2>",
+        Base1024Digit(base1024Table, QuarterVectorData[0], 0), Base1024Pair(base1024Table, QuarterVectorData[0], 0), Base1024Triple(base1024Table, QuarterVectorData[0], 0)>,
+        <"Items of 4 characters, 32 to a string, in the quarter spots: <0>", Base1024ItemCount(QuarterVectorData, 32, 4)>,
+        Location.Left, 14, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}

@@ -1,4 +1,5 @@
 import "../library.ostw";
+import "storm-royale.lobby";
 
 // ============================================================================
 //  Storm Royale: free-for-all rounds with no respawns while a storm shrinks toward the middle of the map.
@@ -7,7 +8,9 @@ import "../library.ostw";
 //  Primary Fire follows the next living player. Supply drops heal the first player to reach them, standing on
 //  the hill in the middle regenerates health, and lightning strikes a strip of ground every 20 seconds.
 //  Shows the zones, spawn, spectate, streaks, feed, weather, map data, lobby and stats modules.
-//  Made for Deathmatch on any map the map data knows (other maps use the area around the origin).
+//  Made for Deathmatch on Workshop Expanse (the lobby settings pick it): the storm closes on (0, 0, 0) from 45 m out and
+//  players drop onto eight spots on a 30 m ring. On any map the map data knows it uses that map's spots and size
+//  instead (other maps use the area around the origin).
 // ============================================================================
 
 Number RoundsToWin: 3;
@@ -58,19 +61,43 @@ playervar define moveDirection;          // the way a strafing bot is moving, fo
 // The map tables are big, so each lookup gets its own rule to stay under Overwatch's size limit per rule.
 rule: "Setup: map spawn spots"
 {
-    MapLoadSpawnSpots(dropSpots);
+    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    {
+        dropSpots = [Vector(0, 0, 30), Vector(21.2, 0, 21.2), Vector(30, 0, 0), Vector(21.2, 0, -21.2), Vector(0, 0, -30), Vector(-21.2, 0, -21.2), Vector(-30, 0, 0),
+            Vector(-21.2, 0, 21.2)];
+    }
+    else
+    {
+        MapLoadSpawnSpots(dropSpots);
+    }
 }
 
 rule: "Setup: map high ground"
 {
-    MapLoadHighGround(highGround);
+    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    {
+        // Workshop Expanse is flat: no high ground.
+        highGround = [];
+    }
+    else
+    {
+        MapLoadHighGround(highGround);
+    }
 }
 
 rule: "Setup: read the rest of the map data once"
 {
     MatchDisableDefaults(true);
     mapNumber = MapIndex();
-    if (MapIsKnown())
+    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    {
+        stormCenter = Vector(0, 0, 0);
+        startRadius = 45;
+        lowCorner = Vector(-50, -5, -50);
+        highCorner = Vector(50, 25, 50);
+        mapTitle = "Workshop Expanse";
+    }
+    else if (MapIsKnown())
     {
         stormCenter = MapCenterOf(mapNumber);
         startRadius = MapRadiusOf(mapNumber);

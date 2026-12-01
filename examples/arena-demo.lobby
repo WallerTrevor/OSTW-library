@@ -1,0 +1,21 @@
+{
+  "Mode Name": "Bot Arena",
+  "Description": "A free-for-all against hero bots: first to 10 eliminations wins. On Black Forest the bots use pathfinding; on Workshop Expanse they walk straight at you.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max FFA Players": 8
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)", "Black Forest"]
+    }
+  }
+}

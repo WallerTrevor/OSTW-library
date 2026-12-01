@@ -1,0 +1,21 @@
+{
+  "Mode Name": "Neural Evolution",
+  "Description": "Six Soldier: 76 bots, each run by its own neural network, fight everyone. Every 40 seconds the two fittest become parents of the next generation.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max FFA Players": 10
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

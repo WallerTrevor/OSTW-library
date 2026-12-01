@@ -1,0 +1,21 @@
+{
+  "Mode Name": "Puzzle Arcade",
+  "Description": "Five puzzle cabinets around the middle of Workshop Expanse: Connect Four, Tic-Tac-Toe, Sliding Tiles, Minesweeper and Skill Stop, and a prize wheel.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": [
+        "Workshop Expanse",
+        "Workshop Expanse (Night)"
+      ]
+    }
+  }
+}

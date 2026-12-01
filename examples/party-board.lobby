@@ -1,0 +1,25 @@
+{
+  "Mode Name": "Party Board",
+  "Description": "Two teams play party games picked by vote: Dice Dash, Card Match, Reflex Rally and Blackjack Line. The first team to 5 wins the party.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Team Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": [
+        "Workshop Expanse",
+        "Workshop Expanse (Night)"
+      ]
+    }
+  }
+}

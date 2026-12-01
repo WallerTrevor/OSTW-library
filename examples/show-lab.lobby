@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Show Lab",
+  "Description": "Every text, color, HUD, effect, shape and pattern helper of the OSTW library at work. Six stations in a ring 30 m around the start.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

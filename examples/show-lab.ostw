@@ -1,0 +1,293 @@
+import "../library.ostw";
+import "show-lab.lobby";
+
+// ============================================================================
+//  Show Lab: every macro and method of the text, colors, HUD, effects, shapes and patterns modules at work (the
+//  rest of those modules runs in the other examples). Made for Skirmish on Workshop Expanse (the lobby settings pick
+//  it). You start in the middle of the map at (0, 0, 0), facing the Numbers station. Six stations stand in a ring 30 m
+//  around the start, each with a marker that shows how far away it is:
+//      Numbers     (0, 0, 30)          Words       (26, 0, 15)         Directions  (26, 0, -15)
+//      Colors      (0, 0, -30)         Effects     (-26, 0, -15)       Patterns    (-26, 0, 15)
+//  Walk into a station (within 9 m) and its readouts show on the left of your screen. Jump at the Numbers station
+//  to count jumps; Interact there pings (with a cooldown). At Effects, Crouch + Interact picks an effect and Interact
+//  plays it.
+// ============================================================================
+
+// ---------- Where everything is (Workshop Expanse) ----------
+
+Vector NumbersSpot: Vector(0, 0, 30);
+Vector WordsSpot: Vector(26, 0, 15);
+Vector DirectionsSpot: Vector(26, 0, -15);
+Vector ColorsSpot: Vector(0, 0, -30);
+Vector EffectsSpot: Vector(-26, 0, -15);
+Vector PatternsSpot: Vector(-26, 0, 15);
+Vector[] Stations: [Vector(0, 0, 30), Vector(26, 0, 15), Vector(26, 0, -15), Vector(0, 0, -30), Vector(-26, 0, -15), Vector(-26, 0, 15)];
+String[] StationNames: ["Numbers", "Words", "Directions", "Colors", "Effects", "Patterns"];
+
+// The humans standing at a station (they see its readouts).
+Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
+// The closest living human to a spot.
+Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(PlayerLivingHumansOn(Team.All), DistanceBetween(ArrayElement(), spot)));
+// The station after the closest one, going round the ring.
+Vector NextStation(Player player): Stations[(IndexOfArrayValue(Stations, FirstOf(SortedArray(Stations, DistanceBetween(ArrayElement(), player)))) + 1) % 6];
+
+String[] EffectNames: ["Big explosion", "Shockwave", "Bad flash", "Teleport across the station", "Outline everyone for you (5 s)", "Dust", "Shield break"];
+
+globalvar define loopIndex;
+globalvar define nextEvent;              // a TotalTimeElapsed() timestamp a minute ahead
+globalvar define signStart;              // when the typewriter sign started typing
+globalvar define heroList;
+globalvar define colorFocus;
+globalvar define hexText;
+globalvar define wordSpot;
+globalvar define wordText;
+globalvar define wordViewers;
+playervar define jumps;
+playervar define lastPing;
+playervar define effectIndex;
+
+// ---------- The hub and the station markers ----------
+
+rule: "Hub: a marker for each station, and a compass for everyone"
+{
+    MatchDisableDefaults();
+    nextEvent = TotalTimeElapsed() + 60;
+    signStart = TotalTimeElapsed();
+    heroList = [Hero.Ana, Hero.Mercy, Hero.Lucio, Hero.Reinhardt, Hero.Tracer];
+    hexText = "FF";
+    CreateInWorldText(AllPlayers(Team.All), "SHOW LAB: six stations in a ring 30 m out. Follow the markers.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    for (loopIndex = 0; loopIndex < 6; loopIndex++)
+    {
+        HudObjectiveMarker(AllPlayers(Team.All), EvaluateOnce(Stations[loopIndex]) + Vector(0, 3, 0), EvaluateOnce(StationNames[loopIndex]), Color.Yellow, Icon.ArrowDown);
+    }
+    CreateHudText(AllPlayers(Team.All), "Show Lab", "every text, color, HUD, effect, shape and pattern helper",
+        "Six stations, 30 m out. Walk into one for its readouts.", Location.Top, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleTo,
+        Spectators.DefaultVisibility);
+}
+
+rule: "Players start in the middle, facing the Numbers station, with a compass"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+}
+
+rule: "Each human gets a compass"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+{
+    HudCompass(EventPlayer(), -40);
+}
+
+rule: "The minute timer starts over when it runs out"
+if (TotalTimeElapsed() >= nextEvent)
+{
+    nextEvent = TotalTimeElapsed() + 60;
+    BigMessage(AllPlayers(Team.All), "A new minute!");
+}
+
+// ---------- Numbers: times, counts, distances and hex ----------
+
+rule: "Numbers: jumps at the station count"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Jump) == true)
+if (DistanceBetween(EventPlayer(), NumbersSpot) < 9)
+{
+    EventPlayer().jumps += 1;
+}
+
+rule: "Numbers: Interact pings, with a 3 second cooldown"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (DistanceBetween(EventPlayer(), NumbersSpot) < 9)
+if (TimeIsCooldownReady(EventPlayer().lastPing, 3) == true)
+{
+    EventPlayer().lastPing = TotalTimeElapsed();
+    PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Yellow, NumbersSpot, 4);
+}
+
+rule: "Numbers: the readouts"
+{
+    CreateInWorldText(AllPlayers(Team.All), <"<0>  (<1>)", TextTime(TotalTimeElapsed()), TextHoursMinutesSeconds(TotalTimeElapsed())>, NumbersSpot + Vector(0, 3, 0), 3,
+        Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.Yellow, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(NumbersSpot), <"NUMBERS   the next minute starts in <0>", TextTimeLeft(nextEvent)>,
+        <"Your jumps: <0> (<1> of 10, <2> against a par of 3)", TextZeroPadded(LocalPlayer().jumps, 3), TextOutOf(LocalPlayer().jumps, 10),
+        TextScoreToPar(LocalPlayer().jumps - 3)>,
+        <"You're <0> from the station, moving <1>   x <2>", TextMeters(DistanceBetween(LocalPlayer(), NumbersSpot)), TextSpeed(SpeedOf(LocalPlayer())),
+        TextSigned(MathRound(XOf(PositionOf(LocalPlayer()))))>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(NumbersSpot), null,
+        <"Ping: <0>   health <1>   seconds in this game x 100: <2>", TextReady(TimeCooldownLeft(LocalPlayer().lastPing, 3)), TextHealth(LocalPlayer()),
+        TextThousands(MathRound(TotalTimeElapsed() * 100))>,
+        <"Short: <0>   your distance x 10 in hex: <1>   <2> in hex", TextShortNumber(TotalTimeElapsed() * 1000), TextHex(MathRound(DistanceBetween(LocalPlayer(),
+        NumbersSpot) * 10), 4), <"<0> is <1> (its 16s digit: <2>)", hexText, TextHexToNumber(hexText), TextHexDigit(255, 16)>>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(NumbersSpot), null, null, <"The last character of A7 is worth <0>", TextHexCharValue("A7", 0)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Words: a typewriter sign, bars, padding, lists and rankings ----------
+
+rule: "Words: the typewriter sign types itself again every 12 seconds"
+{
+    signStart = TotalTimeElapsed();
+    Wait(12, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Words: the sign and the readouts"
+{
+    CreateInWorldText(AllPlayers(Team.All), TextTypewriter("Welcome to the Words station. Everything here is text.", signStart, 15), WordsSpot + Vector(0, 3, 0), 1.6,
+        Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.White, Spectators.DefaultVisibility);
+    CreateInWorldText(AllPlayers(Team.All), TextAltFont("This line is in the other font"), WordsSpot + Vector(0, 2.2, 0), 1.4, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.SkyBlue, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(WordsSpot), <"WORDS   <0>", TextReplace2("The quick brown fox", "quick", "slow", "fox", "turtle")>,
+        <"Crouching <0>   in the air <1>   health <2>", TextOnOff(IsCrouching(LocalPlayer())), TextYesNo(IsInAir(LocalPlayer())), TextBar(NormalizedHealth(LocalPlayer()), 10)>,
+        <"<0>   <1>", TextLoadingDots("Thinking", 0.4), TextBlink("BLINK", 0.5)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(WordsSpot), null, <"[<0>][<1>][<2>]", TextPadRight("left", 10), TextCenter("middle", 10), TextPadLeft("right", 10)>,
+        <"<0>\n<1>", TextRankLine(1, "Ana", 120), TextRankLine(2, LocalPlayer(), MathRound(DistanceBetween(LocalPlayer(), WordsSpot)))>,
+        Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+    CreateHudText(PlayersAt(WordsSpot), null, <"Heroes, one per line:<0>", TextNewLines(1)>, <"<0>\n(the second line alone:<1>)", TextList(heroList),
+        TextListLine(heroList, 1)>,
+        Location.Left, 12, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Directions: where to go next ----------
+
+rule: "Directions: the readouts"
+{
+    CreateInWorldText(AllPlayers(Team.All), "Turn until the arrow points up, then walk: it always points to the next station", DirectionsSpot + Vector(0, 2.5, 0), 1.2,
+        Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(DirectionsSpot), <"DIRECTIONS   you face <0>", TextCompassHeading(LocalPlayer())>,
+        <"The next station is <0> away: turn <1>", TextDistanceTo(LocalPlayer(), NextStation(LocalPlayer())), TextDirectionArrow(LocalPlayer(),
+        NextStation(LocalPlayer()))>, "The compass at the top and the markers over the stations follow you everywhere.",
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// ---------- Colors: twelve orbs, one per color macro ----------
+
+Vector ColorOrb(Number index): ColorsSpot + DirectionFromAngles(index * 30, 0) * 4 + Vector(0, 1.5, 0);
+Number ColorCountdown: 40 - TotalTimeElapsed() % 40;
+
+rule: "Colors: the orbs and the readouts"
+{
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorRGB(255, 128, 0), ColorOrb(0), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorRGBA(0, 200, 255, 120), ColorOrb(1), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorFromVector(Vector(180, 0, 255), 255), ColorOrb(2), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorFade(Vector(255, 0, 0), Vector(0, 0, 255), TimeWave01(4)), ColorOrb(3), 0.5,
+        EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorGray(TimeWave01(3)), ColorOrb(4), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorTeam(Team.Team2), ColorOrb(5), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorPlayerTeam(colorFocus), ColorOrb(6), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorHealth(NormalizedHealth(colorFocus)), ColorOrb(7), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorTimeLeft(ColorCountdown, 30, 10), ColorOrb(8), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorBlink(Color.Red, Color.White, 0.5), ColorOrb(9), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorRainbow(3, 0), ColorOrb(10), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, ColorPulse(Vector(0, 255, 120), 1), ColorOrb(11), 0.5, EffectRev.VisibleToPositionRadiusAndColor);
+    CreateHudText(PlayersAt(ColorsSpot), "COLORS   twelve orbs, counterclockwise from the one facing the start:",
+        "orange RGB, see-through blue RGBA, purple from a vector, red to blue fade, black to white, team 2, the closest player's team",
+        <"their health, a 40 s timer (<0> s: white, then yellow, then red), a blink, a rainbow, a pulse", MathRound(ColorCountdown)>,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+rule: "Colors: the closest player (their team and health color two orbs)"
+{
+    colorFocus = ClosestHumanTo(ColorsSpot);
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+// ---------- Effects: one-off effects, a spinning hexagon and a word ----------
+
+rule: "Effects: the hexagon, the word and the readouts"
+{
+    for (loopIndex = 0; loopIndex < 6; loopIndex++)
+    {
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(ShapeCorner(EffectsSpot + Vector(0, 1, 0), 3, EvaluateOnce(loopIndex), 6,
+            TotalTimeElapsed() * 30)), 0.25, EffectRev.VisibleToPositionAndRadius);
+    }
+    CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next effect   Interact: play it", EffectsSpot + Vector(0, 1.5, -3), 1.2, Clipping.DoNotClip,
+        InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+    CreateHudText(PlayersAt(EffectsSpot), <"EFFECTS   <0> (<1> of 7)", EffectNames[LocalPlayer().effectIndex], LocalPlayer().effectIndex + 1>,
+        "The orange orbs are the corners of a turning hexagon; the blue word is made of beams.", null,
+        Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
+}
+
+// The word is a lot of beams, so it gets a rule of its own.
+rule: "Effects: a word made of beams"
+{
+    // Stored first: the position, text and viewers are pasted into every beam.
+    wordSpot = EffectsSpot + Vector(2.5, 3, 5);
+    wordText = "OSTW";
+    wordViewers = AllPlayers(Team.All);
+    ShapeWord(wordSpot, wordText, 1.5, Backward(), Color.SkyBlue, wordViewers);
+}
+
+rule: "Effects: Crouch + Interact picks the next effect"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+if (DistanceBetween(EventPlayer(), EffectsSpot) < 9)
+{
+    EventPlayer().effectIndex = MathNextIndex(EventPlayer().effectIndex, 7);
+}
+
+rule: "Effects: Interact plays it"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+if (DistanceBetween(EventPlayer(), EffectsSpot) < 9)
+{
+    if (EventPlayer().effectIndex == 0)
+    {
+        FxBigExplosion(EffectsSpot + Vector(0, 0, 8), 8, AllPlayers(Team.All));
+    }
+    else if (EventPlayer().effectIndex == 1)
+    {
+        FxShockwave(PositionOf(EventPlayer()), 8, Color.White, AllPlayers(Team.All));
+    }
+    else if (EventPlayer().effectIndex == 2)
+    {
+        FxBadFlash(EyePosition(EventPlayer()), Color.Purple, AllPlayers(Team.All));
+    }
+    else if (EventPlayer().effectIndex == 3)
+    {
+        FxTeleport(EventPlayer(), EffectsSpot * 2 - PositionOf(EventPlayer()) * Vector(1, 0, 1) + Vector(0, YOf(PositionOf(EventPlayer())), 0));
+    }
+    else if (EventPlayer().effectIndex == 4)
+    {
+        FxOutlinePlayers(AllPlayers(Team.All), EventPlayer(), Color.Red);
+        Wait(5, WaitBehavior.IgnoreCondition);
+        StopForcingPlayerOutlines(AllPlayers(Team.All), EventPlayer());
+    }
+    else if (EventPlayer().effectIndex == 5)
+    {
+        FxDust(PositionOf(EventPlayer()), 1.5, AllPlayers(Team.All));
+    }
+    else
+    {
+        FxShieldBreak(EventPlayer(), AllPlayers(Team.All));
+    }
+}
+
+// ---------- Patterns: eight animated patterns around the station ----------
+
+rule: "Patterns: all eight"
+{
+    PatternOrbitingOrbs(PatternsSpot + Vector(4, 1.5, 4), 1.5, 2, Color.Yellow, AllPlayers(Team.All));
+    PatternBobbingOrb(PatternsSpot + Vector(0, 1.5, 4), 0.5, 0.4, 1.5, Color.Green, AllPlayers(Team.All));
+    PatternPulsingSphere(PatternsSpot + Vector(-4, 1.5, 4), 0.5, 1.2, 1.5, Color.Red, AllPlayers(Team.All));
+    PatternPulsingRing(PatternsSpot + Vector(4, 0.1, -4), 1, 2.5, 1.5, Color.White, AllPlayers(Team.All));
+    PatternRainbowRing(PatternsSpot + Vector(0, 0.1, -4), 2, 3, AllPlayers(Team.All));
+    PatternRadarSweep(PatternsSpot + Vector(-4, 0.1, -4), 3, 3, Color.Green, AllPlayers(Team.All));
+    PatternSpiral(PatternsSpot + Vector(0, 0, 0), 1, 3, 1.5, Color.Violet, AllPlayers(Team.All));
+    PatternSparkles(HostPlayer(), Color.Yellow, 1, AllPlayers(Team.All));
+    CreateInWorldText(AllPlayers(Team.All), "orbiting orbs, a bobbing orb, a pulsing sphere / a pulsing ring, a rainbow ring, a radar sweep / a spiral (and sparkles on the host)",
+        PatternsSpot + Vector(0, 4.5, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
+}

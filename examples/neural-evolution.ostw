@@ -1,14 +1,20 @@
 import "../library.ostw";
+import "neural-evolution.lobby";
 
 // ============================================================================
 //  Neural Evolution: 6 Soldier: 76 bots, each run by its own neural network (8 senses -> 6 hidden -> 4 actions),
 //  fight everyone, humans included. A bot scores fitness for damage dealt and eliminations and loses some for damage taken.
 //  Every 40 seconds a new generation starts: the two fittest bots become parents, and every other bot gets a
 //  mutated mix of their weights. Over a few generations the bots learn when to close in, strafe, shoot and jump.
-//  Shows the neural module (senses, forward pass, acting, crossover and mutation). Made for Deathmatch on any map.
+//  Shows the neural module (senses, forward pass, acting, crossover and mutation). Made for Deathmatch on Workshop
+//  Expanse (the lobby settings pick it): the bots fight in a ring 15 m around (0, 0, 0), and you start in the middle.
+//  On any other map they use the map's own spawn points.
 // ============================================================================
 
 Number GenerationSeconds: 40;
+// Where the bots spawn on Workshop Expanse: six spots on a 15 m ring around the middle of the floor.
+Vector[] ExpanseArena: [Vector(0, 0, 15), Vector(13, 0, 7.5), Vector(13, 0, -7.5), Vector(0, 0, -15), Vector(-13, 0, -7.5), Vector(-13, 0, 7.5)];
+Boolean OnExpanse: MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night);
 
 globalvar define generation;
 globalvar define loopIndex;
@@ -41,7 +47,7 @@ rule: "Setup: spawn 6 bots and the HUD"
     MatchDisableDefaults(true);
     for (loopIndex = 0; loopIndex < 6; loopIndex++)
     {
-        BotSpawn(Hero.Soldier76, Team.All, SpawnRandomPoint(Team.All), Forward());
+        BotSpawn(Hero.Soldier76, Team.All, OnExpanse ? ExpanseArena[loopIndex] : SpawnRandomPoint(Team.All), Forward());
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
     generation = 1;
@@ -115,6 +121,20 @@ if (IsDummyBot(EventPlayer()) == true)
 {
     Wait(2, WaitBehavior.IgnoreCondition);
     Respawn(EventPlayer());
+    if (OnExpanse)
+    {
+        Teleport(EventPlayer(), RandomValueInArray(ExpanseArena));
+    }
+}
+
+rule: "Humans start in the middle of the arena on Workshop Expanse"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+if (OnExpanse == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
 }
 
 rule: "Generation over: the two fittest bots become the parents"

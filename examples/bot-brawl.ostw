@@ -1,0 +1,900 @@
+import "../library.ostw";
+import "bot-brawl.lobby";
+
+// ============================================================================
+//  Bot Brawl: co-op wave survival. You (team 1) and up to four bot allies hold the base against waves of hero bots
+//  (team 2); every hero fights with its own kit, and every fifth wave brings a boss. Survive 10 waves (a setting) to
+//  win. Shows the bots, bot AI, bot kits, squads, waves, settings (difficulty and bot count) and barriers modules.
+//  Made for Skirmish on Workshop Expanse (the lobby settings pick it). Where everything is:
+//      the arena     a red wall ring 36 m around (0, 0, 0): players are pushed back in, bots are snapped back in
+//      the base      the blue box from (-6, 0, -26) to (6, 4, -14): enemy bots can't get in; you start there
+//      enemy spawns  along the orange line at z = 20 to 30, on the far side of the arena
+//  Your allies: Soldier: 76 keeps your squad formation (Interact in the base changes it: wedge, line, column, circle),
+//  Cassidy skirmishes, Moira escorts and heals you, and Reinhardt guards the base. On the left, a panel shows what the
+//  enemy bot closest to the host senses (a setting turns it off), with its eye and floor rays drawn in the world.
+// ============================================================================
+
+// ---------- Where everything is (Workshop Expanse) ----------
+
+Vector ArenaCenter: Vector(0, 0, 0);
+Number ArenaRadius: 36;
+Vector BaseSpot: Vector(0, 0, -20);
+Vector BaseLow: Vector(-6, 0, -26);
+Vector BaseHigh: Vector(6, 4, -14);
+Vector[] EnemySpots: [Vector(-12, 0, 22), Vector(-6, 0, 26), Vector(0, 0, 24), Vector(6, 0, 26), Vector(12, 0, 22), Vector(0, 0, 30)];
+Vector[] PatrolRoute: [Vector(-4, 0, -16), Vector(4, 0, -16), Vector(4, 0, -24), Vector(-4, 0, -24)];
+
+// Ordered easy to hard: each wave unlocks one more hero for the random picks.
+Hero[] WaveHeroes: [Hero.Soldier76, Hero.Reaper, Hero.Torbjorn, Hero.Junkrat, Hero.Mei, Hero.Bastion, Hero.Ashe, Hero.Cassidy, Hero.Pharah, Hero.Symmetra,
+    Hero.Zenyatta, Hero.Lucio, Hero.Mercy, Hero.Moira, Hero.Ana, Hero.Baptiste, Hero.Kiriko, Hero.Illari, Hero.Brigitte, Hero.Roadhog, Hero.Reinhardt, Hero.Orisa,
+    Hero.Sigma, Hero.Zarya, Hero.Mauga, Hero.JunkerQueen, Hero.Winston, Hero.Dva, Hero.Doomfist, Hero.Hanzo, Hero.Widowmaker, Hero.Sojourn, Hero.Echo,
+    Hero.Genji, Hero.Tracer];
+Hero[] AllyHeroes: [Hero.Soldier76, Hero.Cassidy, Hero.Moira, Hero.Reinhardt];
+String[] DifficultyNames: ["Easy", "Normal", "Hard", "Insane"];
+String[] FormationNames: ["wedge", "line", "column", "circle around the base"];
+
+globalvar define difficulty;
+globalvar define allyCount;
+globalvar define totalWaves;
+globalvar define showSenses;
+globalvar define wave;
+globalvar define spawnCounter;
+globalvar define boss;
+globalvar define guardAlly;
+globalvar define formation;
+globalvar define loopIndex;
+globalvar define sensorBot;
+globalvar define sensorTarget;
+globalvar define sensorDirection;
+playervar define target;
+playervar define role;                   // allies: 0 formation (Soldier), 1 skirmisher (Cassidy), 2 escort (Moira), 3 guard (Reinhardt)
+playervar define lastSeen;
+playervar define formationSpot;
+playervar define patrolIndex;
+
+// ---------- Setup ----------
+
+rule: "Setup: settings, the arena, the base and the allies"
+{
+    MatchDisableDefaults();
+    difficulty = SettingDifficulty();
+    allyCount = Min(4, SettingBotCount(4));
+    totalWaves = SettingWholeNumber("Waves", "Waves to survive", 10, 1, 30, 1);
+    showSenses = SettingSwitch("Bots", "Show what a bot senses", true, 1);
+    BarrierDrawWallRing(ArenaCenter, ArenaRadius, Color.Red, AllPlayers(Team.All));
+    BarrierDrawWallBox(BaseLow, BaseHigh, Color.SkyBlue, AllPlayers(Team.All));
+    BarrierDrawWallLine(Vector(-14, 0, 20), Vector(14, 0, 20), Color.Orange, AllPlayers(Team.All));
+    for (loopIndex = 0; loopIndex < allyCount; loopIndex++)
+    {
+        CreateDummyBot(AllyHeroes[loopIndex], Team.Team1, -1, BaseSpot + Vector(loopIndex * 2 - 3, 0, 3), Forward());
+        LastCreatedEntity().role = loopIndex;
+        if (loopIndex == 3)
+        {
+            guardAlly = LastCreatedEntity();
+        }
+    }
+    // A ring on the guard's next patrol point (a loop on odd waves, back and forth on even ones).
+    CreateEffect(guardAlly != null ? AllPlayers(Team.All) : null, Effect.Ring, Color.SkyBlue, MathIsEven(wave) ? SquadPatrolPointBackAndForth(PatrolRoute,
+        guardAlly.patrolIndex) : SquadPatrolPoint(PatrolRoute, guardAlly.patrolIndex), 0.6, EffectRev.VisibleToPositionAndRadius);
+}
+
+rule: "Humans play on team 1, inside the base at first"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+{
+    if (TeamOf(EventPlayer()) == Team.Team2)
+    {
+        MovePlayerToTeam(EventPlayer(), Team.Team1, -1);
+    }
+    Teleport(EventPlayer(), PlayerSlotSpreadSpot(BaseSpot, EventPlayer(), 1.5));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+}
+
+rule: "Players are pushed back into the arena"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (BarrierIsOutsideCircle(PositionOf(EventPlayer()), ArenaCenter, ArenaRadius) == true)
+{
+    BarrierPushInsideCircle(EventPlayer(), ArenaCenter, ArenaRadius, 10);
+    Wait(0.1, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Interact in the base changes the squad formation"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (BarrierIsOutsideBox(PositionOf(EventPlayer()), BaseLow, BaseHigh) == false)
+if (IsDummyBot(EventPlayer()) == false)
+{
+    formation = MathNextIndex(formation, 4);
+    SmallMessage(AllPlayers(Team.All), <"Squad formation: <0>", FormationNames[formation]>);
+}
+
+// ---------- HUD ----------
+
+rule: "HUD: the wave, the difficulty and the squad"
+{
+    CreateHudText(AllPlayers(Team.All), <"<0>   <1> enemies left", WaveText(wave, totalWaves), NumberOfLivingPlayers(Team.Team2)>,
+        WaveIsBossWave(wave, 5) ? "Boss wave! The boss has three waves' worth of health and damage." : <"Next wave: <0> enemies, one every <1> s",
+        WaveEnemyCount(wave + 1, 2, 1, 10), MathRoundDecimals(WaveSpawnDelay(wave + 1, 2, 0.3, 0.1), 1)>,
+        <"This wave's bots: health x<0>, damage x<1>", MathRoundDecimals(WaveHealthScale(wave, 10), 2), MathRoundDecimals(WaveDamageScale(wave, 5), 2)>,
+        Location.Top, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), null, <"Difficulty <0>: bots deal <1>% damage with <2>% health", DifficultyNames[difficulty],
+        SettingDifficultyDamagePercent(difficulty), SettingDifficultyHealthPercent(difficulty)>,
+        <"and aim at <0>% speed   squad: <1>, <2> allies near the host", SettingDifficultyAimPercent(difficulty), FormationNames[formation],
+        CountOf(SquadMembersNear(HostPlayer(), 15))>,
+        Location.Top, 1, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+    CreateHudText(BarrierIsOutsideCircle(PositionOf(LocalPlayer()), ArenaCenter, ArenaRadius - 2) ? AllPlayers(Team.All) : null, null,
+        <"The arena wall! You're <0> m from leaving it", MathRoundDecimals(Max(0, ArenaRadius - VectorFlatDistance(PositionOf(LocalPlayer()), ArenaCenter)), 1)>,
+        <"(<0> m outside a ring 2 m smaller)", MathRoundDecimals(BarrierDistanceOutsideCircle(PositionOf(LocalPlayer()), ArenaCenter, ArenaRadius - 2), 1)>,
+        Location.Top, 2, Color.White, Color.Red, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+}
+
+// ---------- Waves ----------
+
+rule: "Waves: the next wave starts when the last one is cleared (once someone is playing)"
+if (PlayerHumanCount(Team.All) > 0)
+if (WaveIsCleared(Team.Team2) == true)
+{
+    wave += 1;
+    if (wave > totalWaves)
+    {
+        BigMessage(AllPlayers(Team.All), <"You survived all <0> waves!", totalWaves>);
+        Wait(10, WaitBehavior.IgnoreCondition);
+        wave = 1;
+    }
+    BigMessage(AllPlayers(Team.All), WaveText(wave, totalWaves));
+    Wait(5, WaitBehavior.IgnoreCondition);
+    if (WaveIsBossWave(wave, 5))
+    {
+        CreateDummyBot(HeroRandomTank(), Team.Team2, -1, WaveSpawnSpot(EnemySpots, 5), Backward());
+        boss = LastCreatedEntity();
+        SettingApplyDifficulty(boss);
+        WaveScaleBots(boss, wave * 3, 10, 5);
+        StartScalingPlayer(boss, 1.4, true);
+        BigMessage(AllPlayers(Team.All), "A boss appears!");
+    }
+    for (spawnCounter = 0; spawnCounter < WaveEnemyCount(wave, 2, 1, 10); spawnCounter++)
+    {
+        CreateDummyBot(WaveRandomHero(WaveHeroes, wave, 1), Team.Team2, -1, WaveSpawnSpot(EnemySpots, spawnCounter), Backward());
+        // The difficulty setting first, then this wave's growth on top of it.
+        SettingApplyDifficulty(LastCreatedEntity());
+        BotSetDifficulty(LastCreatedEntity(), SettingDifficultyAimPercent(difficulty), SettingDifficultyDamagePercent(difficulty) * WaveDamageScale(wave, 5));
+        SetMaxHealth(LastCreatedEntity(), SettingDifficultyHealthPercent(difficulty) * WaveHealthScale(wave, 10));
+        BotCommunicate(LastCreatedEntity(), Communication.Hello);
+        Wait(WaveSpawnDelay(wave, 2, 0.3, 0.1), WaitBehavior.IgnoreCondition);
+    }
+}
+
+rule: "Waves: fallen enemies leave (no respawns)"
+Event.OnDeath
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+{
+    Wait(1, WaitBehavior.IgnoreCondition);
+    BotRemove(EventPlayer());
+}
+
+rule: "Fallen allies come back at the base"
+Event.OnDeath
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team1)
+{
+    Wait(5, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+    Teleport(EventPlayer(), BaseSpot);
+}
+
+// ---------- Enemy brains: targets, moving, retreating, searching ----------
+
+rule: "Enemy bots pick a target twice a second"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    // Tanks go for whoever threatens them, supports for the closest, everyone else for the weakest.
+    EventPlayer().target = HeroIsTank(EventPlayer()) ? BotTargetThreat(EventPlayer(), 50) : (HeroIsSupport(EventPlayer()) ? BotTargetClosest(EventPlayer(), 50) :
+        BotTargetWeakest(EventPlayer(), 50));
+    if (EventPlayer().target != null)
+    {
+        BotRememberSighting(EventPlayer().lastSeen, EventPlayer(), EventPlayer().target);
+    }
+    Wait(0.5, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Enemy bots fight their target twice a second"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+if (EventPlayer().target != null)
+{
+    if (BotShouldRetreat(EventPlayer(), 0.3))
+    {
+        BotRetreatFrom(EventPlayer(), EventPlayer().target);
+    }
+    else if (BotTooFar(EventPlayer(), EventPlayer().target) && RandomChance(30))
+    {
+        BotWalkTo(EventPlayer(), BotFlankSpot(EventPlayer(), EventPlayer().target, 8, RandomSign()), 2);
+    }
+    else
+    {
+        BotKiteSafely(EventPlayer(), EventPlayer().target);
+    }
+    if (BotIsUnderFire(EventPlayer(), 8))
+    {
+        BotDodgeJump(EventPlayer());
+    }
+    Wait(0.5, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Enemy bots without a target search or advance twice a second"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+if (EventPlayer().target == null)
+{
+    if (BotHearsShots(EventPlayer(), 30))
+    {
+        EventPlayer().lastSeen = PositionOf(BotLoudestEnemy(EventPlayer(), 30));
+        BotInvestigate(EventPlayer(), EventPlayer().lastSeen);
+    }
+    else if (EventPlayer().lastSeen != null)
+    {
+        BotInvestigate(EventPlayer(), EventPlayer().lastSeen);
+    }
+    else
+    {
+        // Nobody around: advance on the base, steering around anything in the way.
+        BotWalk(EventPlayer(), BotSteer(EventPlayer(), VectorFlatDirectionTowards(PositionOf(EventPlayer()), BaseSpot), RandomSign()), 1);
+        BotHopIfBlocked(EventPlayer(), BotMoveDirection(EventPlayer()));
+    }
+    Wait(0.5, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Enemy bots watch their footing twice a second"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    if (BotShouldJump(EventPlayer(), BotMoveDirection(EventPlayer()), 1.5, 0.4, 1.2) && BotHasHeadroom(EventPlayer(), 1.2))
+    {
+        PressButton(EventPlayer(), Button.Jump);
+    }
+    if (BotIsAtLedge(EventPlayer(), 1.5) || BotIsOverPit(EventPlayer(), 8))
+    {
+        StopThrottleInDirection(EventPlayer());
+    }
+    // The base is off limits, and so is outside the arena.
+    if (!BarrierIsOutsideBox(PositionOf(EventPlayer()), BaseLow, BaseHigh))
+    {
+        BarrierPushOutOfCircle(EventPlayer(), BaseSpot, 8, 8);
+    }
+    BarrierSnapInsideCircle(EventPlayer(), ArenaCenter, ArenaRadius);
+    if (BotMoveDirection(EventPlayer()) != Vector(0, 0, 0) && SpeedOf(EventPlayer()) < 0.3 && IsOnGround(EventPlayer()))
+    {
+        BotUnstick(EventPlayer());
+    }
+    Wait(0.5, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+// ---------- Ally brains: formation, skirmishing, escorting and guarding ----------
+
+rule: "Allies move: formation, escort or guard"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team1)
+if (IsAlive(EventPlayer()) == true)
+{
+    EventPlayer().target = BotTargetClosest(EventPlayer(), 40);
+    if (EventPlayer().role == 0 || (EventPlayer().role == 1 && EventPlayer().target == null))
+    {
+        EventPlayer().formationSpot = formation == 0 ? SquadWedgeSpot(HostPlayer(), EventPlayer().role, 2.5) : (formation == 1 ? SquadLineSpot(HostPlayer(),
+            EventPlayer().role, 2.5) : (formation == 2 ? SquadColumnSpot(HostPlayer(), EventPlayer().role, 2.5) : SquadCircleSpot(BaseSpot, EventPlayer().role, 2, 4)));
+        if (SquadIsAt(EventPlayer(), EventPlayer().formationSpot, 1.5) && EventPlayer().target == null)
+        {
+            StopThrottleInDirection(EventPlayer());
+            SquadFaceLikeLeader(EventPlayer(), HostPlayer());
+        }
+        else
+        {
+            SquadFollowSpot(EventPlayer(), EventPlayer().formationSpot);
+        }
+    }
+    else if (EventPlayer().role == 1)
+    {
+        // Cassidy keeps his favourite range from his target.
+        BotWalk(EventPlayer(), BotKiteDirection(EventPlayer(), EventPlayer().target), 1);
+    }
+    else if (EventPlayer().role == 2)
+    {
+        if (BotShouldRetreat(EventPlayer(), 0.3) && EventPlayer().target != null)
+        {
+            BotWalkTo(EventPlayer(), BotRetreatSpot(EventPlayer(), EventPlayer().target, 10), 1);
+        }
+        else
+        {
+            SquadEscort(EventPlayer(), HostPlayer(), 3, 1);
+        }
+    }
+    else
+    {
+        // Reinhardt patrols the base (a loop on odd waves, back and forth on even ones) and charges enemies that come close.
+        if (EventPlayer().target != null && BotInRange(EventPlayer(), EventPlayer().target, 0, 12))
+        {
+            BotWalkUpTo(EventPlayer(), EventPlayer().target, 3, 2);
+        }
+        else if (MathIsEven(wave))
+        {
+            if (SquadIsAt(EventPlayer(), SquadPatrolPointBackAndForth(PatrolRoute, EventPlayer().patrolIndex), 1.5))
+            {
+                EventPlayer().patrolIndex += 1;
+            }
+            BotWalkTo(EventPlayer(), SquadPatrolPointBackAndForth(PatrolRoute, EventPlayer().patrolIndex), 1);
+        }
+        else
+        {
+            SquadPatrolStep(EventPlayer().patrolIndex, EventPlayer(), PatrolRoute, 1.5);
+        }
+        SquadGuard(EventPlayer(), BaseSpot, 12);
+        BarrierSnapInsideBox(EventPlayer(), BaseLow, BaseHigh);
+    }
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Allies fight"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team1)
+if (IsAlive(EventPlayer()) == true)
+{
+    if (EventPlayer().role == 0)
+    {
+        BotKitShooter(EventPlayer(), EventPlayer().target, 0, 0, 30, 15, 15, 2, 12);
+    }
+    else if (EventPlayer().role == 1)
+    {
+        if (EventPlayer().target != null)
+        {
+            BotFight(EventPlayer(), EventPlayer().target, BotProjectileSpeed(HeroOf(EventPlayer())), BotProjectileGravity(HeroOf(EventPlayer())));
+            if (BotIsUnderFire(EventPlayer(), 8))
+            {
+                BotUseIfReady(EventPlayer(), Button.Ability1);
+            }
+            if (BotWantsUltimate(EventPlayer(), 2, 10))
+            {
+                BotCommunicate(EventPlayer(), Communication.UltimateStatus);
+            }
+            BotUltimateIfWorthIt(EventPlayer(), 2, 10);
+            if (BotTooClose(EventPlayer(), EventPlayer().target))
+            {
+                // Fan the hammer up close (waits while it holds the button).
+                BotHoldButton(EventPlayer(), Button.SecondaryFire, 0.6);
+            }
+        }
+        else
+        {
+            BotCeaseFire(EventPlayer());
+        }
+    }
+    else if (EventPlayer().role == 2)
+    {
+        BotKitHealer(EventPlayer(), PlayerMostHurtTeammate(EventPlayer(), 20) != null ? PlayerMostHurtTeammate(EventPlayer(), 20) : HostPlayer(), Button.PrimaryFire);
+    }
+    else
+    {
+        BotKitGeneric(EventPlayer(), EventPlayer().target);
+    }
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+// ---------- What a bot senses: the enemy closest to the host, its rays and its numbers ----------
+
+rule: "Senses: pick the enemy closest to the host"
+if (showSenses == true)
+{
+    sensorBot = PlayerClosestIn(PlayerBotsOn(Team.Team2), PositionOf(HostPlayer()));
+    sensorTarget = sensorBot.target != null ? sensorBot.target : HostPlayer();
+    sensorDirection = BotMoveDirection(sensorBot) != Vector(0, 0, 0) ? BotMoveDirection(sensorBot) : VectorFlatFacing(sensorBot);
+    Wait(0.1, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Senses: the rays in the world"
+if (showSenses == true)
+{
+    CreateBeamEffect(sensorBot != null ? AllPlayers(Team.All) : null, BeamType.GoodBeam, EyePosition(sensorBot), BotEyeRayHit(sensorBot, sensorDirection, 1.5, 0.5),
+        Color.Yellow, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(sensorBot != null ? AllPlayers(Team.All) : null, Effect.Orb, Color.White, BotEyeRayTarget(sensorBot, sensorDirection, 1.5, 0.5), 0.1,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(sensorBot != null ? AllPlayers(Team.All) : null, BeamType.GoodBeam, EyePosition(sensorBot), BotDownRayHit(sensorBot, sensorDirection, 45, 1.5),
+        Color.Green, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(sensorBot != null ? AllPlayers(Team.All) : null, Effect.Orb, Color.LimeGreen, BotDownRayEnd(sensorBot, sensorDirection, 45, 1.5), 0.1,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(sensorBot != null ? AllPlayers(Team.All) : null, BeamType.BadBeam, EyePosition(sensorBot), BotAimPoint(sensorBot, sensorTarget,
+        BotProjectileSpeed(HeroOf(sensorBot)), BotProjectileGravity(HeroOf(sensorBot))), Color.Red, EffectRev.VisibleToPositionAndRadius);
+}
+
+rule: "Senses: the panel, walking"
+if (showSenses == true)
+{
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, <"<0> senses (yellow: eye ray, green: floor ray, red: aim)", HeroPlayerWithIcon(sensorBot)>,
+        <"Clear ahead <0>   floor ahead <1>   safe <2>", BotPathClear(sensorBot, sensorDirection, 0.6, 2.5), BotFloorAhead(sensorBot, sensorDirection, 2.5),
+        BotSafeAhead(sensorBot, sensorDirection)>,
+        <"Can hop over <0>   headroom <1>   eyes <2> m up", BotCanHopOver(sensorBot, sensorDirection), BotHasHeadroom(sensorBot, 1.2),
+        MathRoundDecimals(BotEyeHeight(sensorBot), 2)>,
+        Location.Left, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, null,
+        <"Walking <0>, clear for <1> m, would steer <2>", BotMoveDirection(sensorBot), MathRoundDecimals(BotClearDistance(sensorBot, sensorDirection, 0.7, 10), 1),
+        BotSteer(sensorBot, sensorDirection, 1)>,
+        <"Sees the base <0>   height 2 m ahead <1>   eye ray blocked <2>", BotSeesSpot(sensorBot, BaseSpot + Vector(0, 1, 0)),
+        MathRoundDecimals(BotTopHeightAt(sensorBot, PositionOf(sensorBot) + sensorDirection * 2), 2), BotEyeRayBlocked(sensorBot, sensorDirection, 1.5, 0.5)>,
+        Location.Left, 1, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+}
+
+rule: "Senses: the panel, the floor"
+if (showSenses == true)
+{
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, null,
+        <"Obstacle <0> m tall   should jump <1>   floor ray points <2>", MathRoundDecimals(BotObstacleHeight(sensorBot, sensorDirection, 1.5, 0.5), 2),
+        BotShouldJump(sensorBot, sensorDirection, 1.5, 0.4, 1.2), BotDownRayDirection(sensorDirection, 45)>,
+        <"Ground ahead <0>   drop <1> m   at a ledge <2>", BotGroundAhead(sensorBot, sensorDirection, 45, 1.5),
+        MathRoundDecimals(BotDropAhead(sensorBot, sensorDirection, 45, 1.5), 2), BotIsAtLedge(sensorBot, 1.5)>,
+        Location.Left, 2, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+}
+
+rule: "Senses: the panel, strafing"
+if (showSenses == true)
+{
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, null,
+        <"Over a pit <0>   safe to move <1>   strafes to side <2>", BotIsOverPit(sensorBot, 8), BotSafeToMove(sensorBot, sensorDirection, 45, 1.5),
+        BotSafeStrafeSide(sensorBot, sensorTarget, 1, 0)>,
+        <"Strafe direction <0>   aim direction <1>", BotStrafeDirection(sensorBot, sensorTarget, 1.2), BotAimDirection(sensorBot, sensorTarget,
+        BotProjectileSpeed(HeroOf(sensorBot)), BotProjectileGravity(HeroOf(sensorBot)))>,
+        Location.Left, 3, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+}
+
+rule: "Senses: the panel, the bot's decisions"
+if (showSenses == true)
+{
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, null,
+        <"Target <0>, liked range <1> m, in 4 to 20 m <2>", sensorTarget, BotPreferredRange(HeroOf(sensorBot)), BotInRange(sensorBot, sensorTarget, 4, 20)>,
+        <"Too close <0>   too far <1>   under fire <2>", BotTooClose(sensorBot, sensorTarget), BotTooFar(sensorBot, sensorTarget), BotIsUnderFire(sensorBot, 8)>,
+        Location.Left, 4, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+    CreateHudText(sensorBot != null ? AllPlayers(Team.All) : null, null,
+        <"Retreating <0>   wants its ultimate <1>   hears shots <2>", BotShouldRetreat(sensorBot, 0.3), BotWantsUltimate(sensorBot, 2, 10), BotHearsShots(sensorBot, 25)>,
+        <"Flank spot <0>   retreat spot <1>", BotFlankSpot(sensorBot, sensorTarget, 8, 1), BotRetreatSpot(sensorBot, sensorTarget, 10)>,
+        Location.Left, 5, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
+}
+
+// ---------- Hero kits: each enemy hero fights its own way (the bots above choose the target) ----------
+
+rule: "Kit: Reinhardt"
+Event.OngoingPlayer
+Player.Reinhardt
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitReinhardt(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Torbjorn"
+Event.OngoingPlayer
+Player.Torbjorn
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitTorbjorn(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Hanzo"
+Event.OngoingPlayer
+Player.Hanzo
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitHanzo(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Brigitte"
+Event.OngoingPlayer
+Player.Brigitte
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitBrigitte(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Ana"
+Event.OngoingPlayer
+Player.Ana
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitAna(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Ashe"
+Event.OngoingPlayer
+Player.Ashe
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitAshe(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Baptiste"
+Event.OngoingPlayer
+Player.Baptiste
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitBaptiste(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Bastion"
+Event.OngoingPlayer
+Player.Bastion
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitBastion(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Cassidy"
+Event.OngoingPlayer
+Player.Cassidy
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitCassidy(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: D.Va"
+Event.OngoingPlayer
+Player.Dva
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitDva(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Doomfist"
+Event.OngoingPlayer
+Player.Doomfist
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitDoomfist(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Echo"
+Event.OngoingPlayer
+Player.Echo
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitEcho(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Genji"
+Event.OngoingPlayer
+Player.Genji
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitGenji(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Illari"
+Event.OngoingPlayer
+Player.Illari
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitIllari(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Junker Queen"
+Event.OngoingPlayer
+Player.JunkerQueen
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitJunkerQueen(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Junkrat"
+Event.OngoingPlayer
+Player.Junkrat
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitJunkrat(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Kiriko"
+Event.OngoingPlayer
+Player.Kiriko
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitKiriko(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Lucio"
+Event.OngoingPlayer
+Player.Lucio
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitLucio(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Mauga"
+Event.OngoingPlayer
+Player.Mauga
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitMauga(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Mei"
+Event.OngoingPlayer
+Player.Mei
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitMei(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Mercy"
+Event.OngoingPlayer
+Player.Mercy
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitMercy(EventPlayer());
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Moira"
+Event.OngoingPlayer
+Player.Moira
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitMoira(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Orisa"
+Event.OngoingPlayer
+Player.Orisa
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitOrisa(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Pharah"
+Event.OngoingPlayer
+Player.Pharah
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitPharah(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Reaper"
+Event.OngoingPlayer
+Player.Reaper
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitReaper(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Roadhog"
+Event.OngoingPlayer
+Player.Roadhog
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitRoadhog(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Sigma"
+Event.OngoingPlayer
+Player.Sigma
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitSigma(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Soldier: 76"
+Event.OngoingPlayer
+Player.Soldier76
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitSoldier76(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Sojourn"
+Event.OngoingPlayer
+Player.Sojourn
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitSojourn(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Symmetra"
+Event.OngoingPlayer
+Player.Symmetra
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitSymmetra(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Tracer"
+Event.OngoingPlayer
+Player.Tracer
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitTracer(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Widowmaker"
+Event.OngoingPlayer
+Player.Widowmaker
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitWidowmaker(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Winston"
+Event.OngoingPlayer
+Player.Winston
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitWinston(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Zarya"
+Event.OngoingPlayer
+Player.Zarya
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitZarya(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Kit: Zenyatta"
+Event.OngoingPlayer
+Player.Zenyatta
+if (IsDummyBot(EventPlayer()) == true)
+if (TeamOf(EventPlayer()) == Team.Team2)
+if (IsAlive(EventPlayer()) == true)
+{
+    BotKitZenyatta(EventPlayer(), EventPlayer().target);
+    Wait(0.2, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}

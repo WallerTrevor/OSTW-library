@@ -1,5 +1,5 @@
 // ============================================================================
-//  Dice: rolls, coin flips and an animated roll for board-game modes (Roll the Dice, Mario Party).
+//  Dice: rolls, coin flips and an animated roll for board-game modes.
 // ============================================================================
 
 // A roll from 1 to sides.

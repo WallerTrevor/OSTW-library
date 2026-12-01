@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Bot Brawl",
+  "Description": "Co-op wave survival on Workshop Expanse: you and a squad of bot allies hold the base against waves of hero bots, each fighting with its own hero's kit.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 8,
+    "Max Team 2 Players": 12
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

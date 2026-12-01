@@ -1,4 +1,5 @@
 import "../library.ostw";
+import "weapon-range.lobby";
 
 // ============================================================================
 //  Weapon Range: try all 45 custom weapons on target bots. You start at the middle of Workshop Expanse facing the
@@ -20,6 +21,11 @@ String[] WeaponNames: ["Blaster", "Shotgun", "Burst rifle", "Minigun", "Sniper",
 Number[] Cooldowns: [0.3, 0.8, 0.6, 0.06, 1.2, 0.5, 0.8, 0.9, 0.7, 0.9, 2, 0.7, 1.5, 1, 1, 1, 1.2, 1, 2.5, 0.8, 0.8, 1.5, 0.15, 3, 4, 0.25, 1.2, 0.1, 0.1, 1,
     0.6, 2, 0.6, 1, 2.5, 0.8, 1.2, 1.5, 0.8, 1, 0.8, 1, 3, 5, 1, 1];
 Number OwnWeapon: 45;
+// Every kind ProjectileFire takes, in the order Melee fires them.
+Number[] RawKinds: [ProjectileKindStraight, ProjectileKindHoming, ProjectileKindBouncing, ProjectileKindBoomerang, ProjectileKindSticky, ProjectileKindCluster,
+    ProjectileKindPiercing, ProjectileKindMine, ProjectileKindGravityWell, ProjectileKindOrbiter, ProjectileKindHealing];
+String[] RawKindNames: ["straight, three fanned", "homing on your lock-on target", "bouncing", "boomerang", "sticky", "cluster", "piercing, four in a ring",
+    "mine", "gravity well", "orbiter", "healing"];
 Number Clip: 40;
 
 globalvar define rocketPool;             // custom projectiles drawn as rockets
@@ -37,6 +43,7 @@ globalvar define orbLandWork;
 globalvar define allyBot;
 globalvar define bracket;                // "<" for the rich-text key hints
 globalvar define loopIndex;
+globalvar define rawKind;
 playervar define weapon;
 playervar define lastShot;
 playervar define ammo;
@@ -46,6 +53,9 @@ playervar define chainList;
 playervar define chainBeams;
 playervar define home;                   // a target bot's spot on the range
 playervar define strafeSide;
+playervar define rawKindIndex;           // which raw projectile kind Melee fires next
+playervar define rawShot;
+playervar define burstWork;
 
 // ---------- Setup ----------
 
@@ -132,6 +142,7 @@ rule: "Reload refills the clip"
 Event.OngoingPlayer
 if (IsDummyBot(EventPlayer()) == false)
 if (IsButtonHeld(EventPlayer(), Button.Reload) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 {
     WeaponReload(ammo, EventPlayer(), Clip, 1.2);
 }
@@ -140,6 +151,7 @@ rule: "Secondary Fire sets off your sticky bombs and mines"
 Event.OngoingPlayer
 if (IsDummyBot(EventPlayer()) == false)
 if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 {
     ProjectileDetonateOwned(orbPool, EventPlayer());
 }
@@ -148,9 +160,126 @@ rule: "The host's Ultimate sets off every custom projectile"
 Event.OngoingPlayer
 if (EventPlayer() == HostPlayer())
 if (IsButtonHeld(EventPlayer(), Button.Ultimate) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 {
     ProjectileDetonateAll(rocketPool);
     ProjectileDetonateAll(orbPool);
+}
+
+// ---------- Working with the pools directly (Melee and the Crouch + button combos) ----------
+
+rule: "The host's Crouch + Ultimate clears every custom projectile without blasts"
+Event.OngoingPlayer
+if (EventPlayer() == HostPlayer())
+if (IsButtonHeld(EventPlayer(), Button.Ultimate) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+{
+    ProjectileRemoveAll(rocketPool);
+    ProjectileRemoveAll(orbPool);
+    SmallMessage(AllPlayers(Team.All), "Every custom projectile removed");
+}
+
+rule: "Melee fires a raw custom orb, a different kind each time"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
+{
+    rawKind = RawKinds[EventPlayer().rawKindIndex];
+    if (rawKind == ProjectileKindStraight)
+    {
+        // Three straight shots fanned out across 20 degrees.
+        for (EventPlayer().rawShot = 0; EventPlayer().rawShot < 3; EventPlayer().rawShot++)
+        {
+            ProjectileFire(orbPool, rawKind, EventPlayer(), EyePosition(EventPlayer()), WeaponFanDirection(EventPlayer(), EventPlayer().rawShot, 3, 20) * 30, 20, 1.5,
+                3, null, 0, 0);
+        }
+    }
+    else if (rawKind == ProjectileKindPiercing)
+    {
+        // Four piercing shots in a ring 4 degrees around the crosshair.
+        for (EventPlayer().rawShot = 0; EventPlayer().rawShot < 4; EventPlayer().rawShot++)
+        {
+            ProjectileFire(orbPool, rawKind, EventPlayer(), EyePosition(EventPlayer()), WeaponSpreadPatternDirection(EventPlayer(), 4, EventPlayer().rawShot * 90) * 40,
+                25, 1, 3, null, 0, 0);
+        }
+    }
+    else
+    {
+        ProjectileFire(orbPool, rawKind, EventPlayer(), EyePosition(EventPlayer()), WeaponSpreadDirection(EventPlayer(), 1) * 22, rawKind == ProjectileKindHealing ? 40 :
+            30, 2.5, 5, ProjectileAimTarget(EventPlayer(), 25), 0, rawKind == ProjectileKindBouncing || rawKind == ProjectileKindCluster ? 15 : 0);
+    }
+    SmallMessage(EventPlayer(), <"Raw ProjectileFire: kind <0> of <1> (<2>)", EventPlayer().rawKindIndex + 1, CountOf(RawKinds), RawKindNames[EventPlayer().rawKindIndex]>);
+    EventPlayer().rawKindIndex = (EventPlayer().rawKindIndex + 1) % CountOf(RawKinds);
+}
+
+rule: "Crouch + Melee turns your first orb around"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+{
+    for (EventPlayer().rawShot = 0; EventPlayer().rawShot < CountOf(orbPool); EventPlayer().rawShot++)
+    {
+        if (ProjectileIsActive(orbPool, EventPlayer().rawShot) && ProjectileOwner(orbPool, EventPlayer().rawShot) == EventPlayer())
+        {
+            // Field 1 of a slot is its velocity.
+            orbPool[EventPlayer().rawShot] = ProjectileWithField(orbPool[EventPlayer().rawShot], 1, Vector(0, 0, 0) - ProjectileVelocity(orbPool,
+                EventPlayer().rawShot));
+            Abort();
+        }
+    }
+}
+
+rule: "Crouch + Secondary Fire bursts your first orb right now"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+{
+    for (EventPlayer().rawShot = 0; EventPlayer().rawShot < CountOf(orbPool); EventPlayer().rawShot++)
+    {
+        if (ProjectileIsActive(orbPool, EventPlayer().rawShot) && ProjectileOwner(orbPool, EventPlayer().rawShot) == EventPlayer())
+        {
+            ProjectileBurst(orbPool, EventPlayer().rawShot, EventPlayer().burstWork);
+            Abort();
+        }
+    }
+}
+
+rule: "Crouch + Reload removes your first rocket without a blast"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (IsButtonHeld(EventPlayer(), Button.Reload) == true)
+if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
+{
+    for (EventPlayer().rawShot = 0; EventPlayer().rawShot < CountOf(rocketPool); EventPlayer().rawShot++)
+    {
+        if (ProjectileIsActive(rocketPool, EventPlayer().rawShot) && ProjectileOwner(rocketPool, EventPlayer().rawShot) == EventPlayer())
+        {
+            ProjectileRemove(rocketPool, EventPlayer().rawShot);
+            Abort();
+        }
+    }
+}
+
+rule: "The pool inspector (right side)"
+{
+    HudSmall(AllPlayers(Team.All), <"Rocket slot 1: <0>, kind <1>, owner <2>", ProjectileIsActive(rocketPool, 0) ? "in use" : "empty", ProjectileKind(rocketPool, 0),
+        ProjectileOwner(rocketPool, 0)>, Location.Right, 2);
+    HudSmall(AllPlayers(Team.All), <"  at <0> moving <1>", ProjectilePosition(rocketPool, 0), ProjectileVelocity(rocketPool, 0)>, Location.Right, 3);
+    HudSmall(AllPlayers(Team.All), <"  drawn at <0>   first free rocket slot <1>", ProjectileDrawPosition(rocketPool, 0), ProjectileFreeSlot(rocketPool) + 1>, Location.Right, 4);
+    HudSmall(AllPlayers(Team.All), <"Locked on: <0>   nearest enemy to your aim spot: <1>", ProjectileAimTarget(LocalPlayer(), 25), ProjectileNearestEnemy(InputAimPoint(LocalPlayer(),
+        60), LocalPlayer(), 40)>, Location.Right, 5);
+    HudSmall(AllPlayers(Team.All), <"Within 8 m: <0> enemies, <1> allies   along your aim (30 m): <2>", CountOf(ProjectileEnemiesNear(PositionOf(LocalPlayer()),
+        LocalPlayer(), 8)), CountOf(ProjectileAlliesNear(PositionOf(LocalPlayer()), LocalPlayer(), 8)), <"<0> enemies, <1> allies", CountOf(ProjectileEnemiesAlong(
+        EyePosition(LocalPlayer()), EyePosition(LocalPlayer()) + FacingDirectionOf(LocalPlayer()) * 30, LocalPlayer(), 1)), CountOf(ProjectileAlliesAlong(
+        EyePosition(LocalPlayer()), EyePosition(LocalPlayer()) + FacingDirectionOf(LocalPlayer()) * 30, LocalPlayer(), 1))>>, Location.Right, 6);
+    HudSmall(AllPlayers(Team.All), <"Under your crosshair: <0>", WeaponAimedPlayer(LocalPlayer(), 100)>, Location.Right, 7);
+    HudSmall(AllPlayers(Team.All), "Melee: a raw custom orb   Crouch + Melee: turn your first orb around   Crouch + Secondary: burst it", Location.Right, 8);
+    HudSmall(AllPlayers(Team.All), "Crouch + Reload: remove your first rocket   host Crouch + Ultimate: remove everything", Location.Right, 9);
+    HudSmall(MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night) ? null : AllPlayers(Team.All),
+        "This range is laid out for Workshop Expanse: pick it in the lobby settings.", Location.Top, 3);
 }
 
 // ---------- Firing (one rule per group keeps each rule small enough for Overwatch) ----------

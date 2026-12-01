@@ -1,0 +1,25 @@
+{
+  "Mode Name": "Dungeon Crawl",
+  "Description": "A co-op RPG on Workshop Expanse: a town with a shop, an upgrade altar and the Elder, monsters to slay, loot, a boss and a treasure chest.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 7,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Team Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": [
+        "Workshop Expanse",
+        "Workshop Expanse (Night)"
+      ]
+    }
+  }
+}

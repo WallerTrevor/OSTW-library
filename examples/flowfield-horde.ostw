@@ -1,11 +1,15 @@
 import "../library.ostw";
+import "flowfield-horde.lobby";
 
 // ============================================================================
 //  Flow Field Horde: zombie bots chase the closest player on ANY map, with no pathfinding data. At the start the mode
 //  scans a 24 x 24 grid of 3 m cells around the middle of the map with ray casts, then keeps a distance field to the
 //  hunted player up to date. Zombies walk down it around walls. Look at the floor and press Interact to drop a
 //  barricade on that cell: the zombies have to find a way around it. Shows the flow field module.
-//  Made for Team Deathmatch or Elimination: players on team 1, zombies on team 2. Best on maps the map data knows.
+//  Made for Team Deathmatch on Workshop Expanse (the lobby settings pick it; the grid is centered on (0, 0, 0) there).
+//  It also runs on Elimination and on any other map: maps the map data knows center the grid on their middle.
+//  Players are on team 1, zombies on team 2. Beams show the zombie closest to the hunted player's next cell and
+//  the way it's walking.
 // ============================================================================
 
 Number Columns: 24;
@@ -23,11 +27,15 @@ globalvar define hunted;
 globalvar define fieldReady;
 globalvar define loopIndex;
 playervar define barricadeCell;
+globalvar define closestZombie;
+globalvar define zombieCell;
 
 rule: "Setup: scan the grid around the middle of the map"
 {
     MatchDisableDefaults(true);
-    fieldOrigin = (MapIsKnown() ? MapCenter() : NearestWalkablePosition(Vector(0, 0, 0))) - Vector(Columns * CellSize / 2, 0, Rows * CellSize / 2);
+    // Workshop Expanse: the open floor around (0, 0, 0). Other maps: the map data's middle, or the origin.
+    fieldOrigin = (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night) ? Vector(0, 0, 0) : (MapIsKnown() ? MapCenter() :
+        NearestWalkablePosition(Vector(0, 0, 0)))) - Vector(Columns * CellSize / 2, 0, Rows * CellSize / 2);
     FlowFieldScan(cells, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
     fieldReady = true;
     for (loopIndex = 0; loopIndex < Zombies; loopIndex++)
@@ -58,6 +66,27 @@ if (fieldReady == true)
     }
     Wait(2, WaitBehavior.IgnoreCondition);
     Loop();
+}
+
+rule: "Between rebuilds, spread the field one more step 4 times a second (new barricades take effect sooner)"
+if (fieldReady == true)
+{
+    FlowFieldSpread(distances, linkRight, linkUp, Columns);
+    closestZombie = FirstOf(SortedArray(AllLivingPlayers(Team.Team2), DistanceBetween(ArrayElement(), hunted)));
+    zombieCell = FlowFieldCellAt(fieldOrigin, PositionOf(closestZombie), Columns, Rows, CellSize);
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Show the closest zombie's plan: its next cell and the way it walks"
+if (fieldReady == true)
+{
+    CreateBeamEffect(closestZombie != null ? AllPlayers(Team.All) : null, BeamType.BadBeam, PositionOf(closestZombie) + Vector(0, 0.3, 0),
+        FlowFieldCellCenter(fieldOrigin, FlowFieldNextCell(distances, linkRight, linkUp, zombieCell, Columns), Columns, CellSize) + Vector(0, 0.3, 0), Color.Red,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(closestZombie != null ? AllPlayers(Team.All) : null, BeamType.GoodBeam, EyePosition(closestZombie), EyePosition(closestZombie) +
+        FlowFieldDirection(cells, distances, linkRight, linkUp, fieldOrigin, PositionOf(closestZombie), Columns, Rows, CellSize) * 2, Color.Yellow,
+        EffectRev.VisibleToPositionAndRadius);
 }
 
 rule: "Zombies walk down the field and claw when close"
@@ -92,9 +121,14 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (fieldReady == true)
 {
     barricadeCell = FlowFieldCellAt(fieldOrigin, InputAimPoint(EventPlayer(), 30), Columns, Rows, CellSize);
+    if (!FlowFieldIsOpen(cells, fieldOrigin, barricadeCell, Columns, CellSize))
+    {
+        SmallMessage(EventPlayer(), "Nobody can stand there anyway");
+        Abort();
+    }
     FlowFieldBlockCell(linkRight, linkUp, barricadeCell, Columns);
-    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, EvaluateOnce(cells[barricadeCell] + Vector(0, 0.5, 0)), CellSize / 2,
-        EffectRev.VisibleTo);
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, EvaluateOnce(FlowFieldCellCenter(fieldOrigin, barricadeCell, Columns, CellSize) + Vector(0, 0.5, 0)),
+        CellSize / 2, EffectRev.VisibleTo);
     SmallMessage(EventPlayer(), "Barricade placed: the zombies will go around it");
 }
 

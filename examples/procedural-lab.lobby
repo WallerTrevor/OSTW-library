@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Procedural Lab",
+  "Description": "Every quaternion, noise, filter, bits, rope, animation and compression macro of the OSTW library at work. Eight stations in a ring 30 m around the start.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 0
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

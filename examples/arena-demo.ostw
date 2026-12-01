@@ -1,11 +1,15 @@
 import "../library.ostw";
 import "../pathfinding/maps/black-forest.ostw";   // pathfinding data for Black Forest only
+import "arena-demo.lobby";
 
 // ============================================================================
 //  Bot Arena: a free-for-all against hero bots on any map, showing the game-flow, bot, map, layout,
 //  shape and pattern modules working together. First to 10 eliminations wins.
-//  Made for Black Forest (Deathmatch): bots that can't see anyone hunt the closest enemy along the pathfinding paths.
-//  On other maps there's no path data (NavReady() stays false), so bots just walk straight at their target.
+//  Made for Deathmatch on Black Forest or Workshop Expanse (the lobby settings enable both).
+//  Black Forest: bots that can't see anyone hunt the closest enemy along the pathfinding paths, roam to random walkable
+//  spots when nobody's left to chase, and a panel on the left shows the path data around the host.
+//  Workshop Expanse: there's no path data (NavReady() stays false), so bots walk straight at their target; the arena
+//  is the open floor around (0, 0, 0) with eight spawn spots on a 20 m ring. Other maps use the map data.
 // ============================================================================
 
 globalvar define bracket;                // "<" for rich text
@@ -15,6 +19,9 @@ globalvar define waveCounter;            // loop counter for WaveSpawn
 globalvar define telegraphOutline;       // telegraph effects
 globalvar define telegraphFill;
 globalvar define strikeSpot;             // where the next arena strike lands
+globalvar define hostNode;               // the path node nearest the host (Black Forest)
+globalvar define centerNode;
+globalvar define hostNextNode;
 playervar define botTarget;              // who each bot is after
 playervar define floatingTextId;
 
@@ -22,8 +29,42 @@ rule: "Setup: map data"
 {
     MatchDisableDefaults(true);
     RichTextSetup(bracket);
-    MapLoadSpawnSpots(spawnSpots);
-    mapCenter = MapCenter();
+    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    {
+        // Workshop Expanse: eight spots on a 20 m ring around the middle of the open floor.
+        spawnSpots = [Vector(0, 0, 20), Vector(14.1, 0, 14.1), Vector(20, 0, 0), Vector(14.1, 0, -14.1), Vector(0, 0, -20), Vector(-14.1, 0, -14.1), Vector(-20, 0, 0),
+            Vector(-14.1, 0, 14.1)];
+        mapCenter = Vector(0, 0, 0);
+    }
+    else
+    {
+        MapLoadSpawnSpots(spawnSpots);
+        mapCenter = MapCenter();
+    }
+}
+
+rule: "Paths: where the host stands on the path data (Black Forest)"
+if (NavReady() == true)
+{
+    hostNode = NavNearestNode(PositionOf(HostPlayer()));
+    centerNode = NavNearestNode(mapCenter);
+    hostNextNode = NavNextNode(hostNode, centerNode);
+    Wait(0.25, WaitBehavior.IgnoreCondition);
+    Loop();
+}
+
+rule: "Paths: the panel and the beams toward the middle"
+if (NavReady() == true)
+{
+    HudSmall(AllPlayers(Team.All), <"Path data: <0> nodes (<1> in the list)   the host is by node <2>", NavNodeCount(), CountOf(NavNodes()), hostNode>, Location.Left, 0);
+    HudSmall(AllPlayers(Team.All), <"Area <0>, the same area as the middle: <1>   next node toward it: <2>", NavArea(hostNode), NavSameArea(PositionOf(HostPlayer()),
+        mapCenter), hostNextNode>, Location.Left, 1);
+    HudSmall(AllPlayers(Team.All), <"The first bot is pathfinding: <0>, to <1>, stuck: <2>", NavIsActive(FirstOf(PlayerBotsOn(Team.All))),
+        NavDestination(FirstOf(PlayerBotsOn(Team.All))), NavIsStuck(FirstOf(PlayerBotsOn(Team.All)))>, Location.Left, 2);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, PositionOf(HostPlayer()) + Vector(0, 0.2, 0), NavNode(hostNode) + Vector(0, 0.2, 0), Color.SkyBlue,
+        EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, NavNode(hostNode) + Vector(0, 0.2, 0), NavNode(hostNextNode) + Vector(0, 0.2, 0), Color.Yellow,
+        EffectRev.VisibleToPositionAndRadius);
 }
 
 rule: "Setup: arena (after the map data is loaded)"
@@ -63,7 +104,17 @@ if (IsAlive(EventPlayer()) == true)
     {
         botTarget = PlayerClosestEnemy(EventPlayer());
     }
-    if (BotHasTarget(botTarget) && !BotSees(EventPlayer(), botTarget))
+    if (!BotHasTarget(botTarget) && NavReady() && !NavIsActive(EventPlayer()))
+    {
+        // Nobody to chase: roam to a random walkable spot.
+        NavGoTo(EventPlayer(), NavRandomSpot());
+    }
+    else if (BotHasTarget(botTarget) && NavReady() && NavIsStuck(EventPlayer()))
+    {
+        // Stuck on the way: try a different spot nearby first.
+        NavGoTo(EventPlayer(), NavRandomSpotNear(PositionOf(EventPlayer()), 10));
+    }
+    else if (BotHasTarget(botTarget) && !BotSees(EventPlayer(), botTarget))
     {
         // Out of sight: follow the paths to them (Black Forest), or walk straight there on other maps.
         if (NavReady())
