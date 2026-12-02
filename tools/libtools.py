@@ -2,6 +2,7 @@
     python3 tools/libtools.py harness <out.ostw>     writes a test mode that calls every macro and method (compile it with tools/compile.sh)
     python3 tools/libtools.py check <compiled.txt>   nested array functions (Overwatch rejects them) and the biggest rules
     python3 tools/libtools.py readme                 rewrites README.md: the count line and one section per module
+    python3 tools/libtools.py structs                checks that each single struct's fields, Slot(...) and ...Field numbers agree
 """
 import html, os, re, sys
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -307,6 +308,50 @@ def write_readme(readme_path, categories, flagged, strip=''):
     print(f'{readme_path} written: {total} declarations in {len(modules)} modules')
 
 
+# ---------- structs ----------
+
+def check_structs(root=LIB):
+    """Every `single struct` in the .ostw files under root that has a static Slot(...) or ...Field numbers: its fields, the
+    Slot parameters, the array Slot builds and the ...Field numbers must all be in the same order. Returns the problems."""
+    problems, seen = [], 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith('.')]
+        for name in sorted(filenames):
+            if not name.endswith('.ostw'):
+                continue
+            path = os.path.join(dirpath, name)
+            text = open(path, encoding='utf-8').read()
+            for m in re.finditer(r'^single struct (\w+)\s*\{(.*?)^\}', text, re.S | re.M):
+                struct, body = m.group(1), m.group(2)
+                where = f'{os.path.relpath(path, root)}: {struct}'
+                fields = re.findall(r'^\s+public (?!static)[\w\[\]]+ (\w+);', body, re.M)
+                numbers = {f: int(n) for f, n in re.findall(r'^\s+public static Number (\w+)Field: (\d+);', body, re.M)}
+                slot = re.search(r'public static Any\[\] Slot\((.*?)\):\s*\[(.*?)\];', body, re.S)
+                if not slot and not numbers:
+                    continue
+                seen += 1
+                for f, n in numbers.items():
+                    if f not in fields:
+                        problems.append(f'{where}: {f}Field names no field')
+                    elif fields.index(f) != n:
+                        problems.append(f'{where}: {f}Field is {n}, but {f} is field {fields.index(f)}')
+                for i, f in enumerate(fields):
+                    if numbers and f not in numbers:
+                        problems.append(f'{where}: no {f}Field (it would be {i})')
+                if slot:
+                    params = [p.split()[-1] for p in slot.group(1).split(',') if p.strip()]
+                    built = [x.strip() for x in slot.group(2).split(',')]
+                    expected = [f[0].lower() + f[1:] for f in fields]
+                    if params != expected:
+                        problems.append(f'{where}: Slot parameters {params} are not the fields in order {expected}')
+                    if built != params:
+                        problems.append(f'{where}: Slot builds {built}, not its parameters in order')
+    print(f'{seen} structs checked, {len(problems)} problems')
+    for p in problems:
+        print('  ' + p)
+    return problems
+
+
 def readme():
     write_readme('README.md', entry_categories('library.ostw') + [(heading, [m]) for heading, m in SEPARATE],
                  flagged_names(all_entries()))
@@ -320,5 +365,7 @@ if __name__ == '__main__':
         sys.exit(1 if check(sys.argv[2]) else 0)
     elif command == 'readme':
         readme()
+    elif command == 'structs':
+        sys.exit(1 if check_structs() else 0)
     else:
         print(__doc__)

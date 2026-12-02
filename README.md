@@ -63,6 +63,10 @@ nothing to the workshop output.
   (`DrawNumber` pastes its position into 21 beams: `DrawNumber(CurrentMapCenter(), 5)` is about 29,000 workshop elements, nearly
   Overwatch's whole limit, while `center = CurrentMapCenter();` then `DrawNumber(center, 5)` is about 2,400).
 * `ref` parameters (loops, decoding, rich text setup) need a variable of your own: `DecodeTenthVectors(spawnSpots, loopCounter, table, data);`.
+* Loop and work variables (`counter`, `loop`, `work`) are only used while a method runs, so one loop variable and one work variable
+  can serve every method that never waits: all the projectile pools' `Show...` and `Step...` methods, for every pool in your mode.
+  A method that waits keeps using its counter across the wait (the base1024 `Decode...` methods, `BuildFlowField`, `SpawnWave`), so
+  give it one of its own, and don't share a counter with a loop of yours that waits.
 * ⚠ marks macros that use `FilteredArray`, `SortedArray`, `MappedArray`, `IsTrueForAny` or `IsTrueForAll`. Overwatch won't let one of
   those go inside another's per-element condition, so don't use a ⚠ macro inside a `FilteredArray(..., condition)` and similar.
   Use it in a normal expression, or store it in a variable first.
@@ -86,6 +90,38 @@ Names follow the workshop's own patterns, so they read like built-ins and are ea
   contains a definition": rename yours. With different parameters it's an overload and both work, except for methods with
   `ref` parameters (see below).
 
+## Recipes
+
+Common things to build, the pieces that do them, and the example that puts them together:
+
+* **Enemy bots that hunt players.** `SpawnBot`, then each bot picks a target with `NearestTargetOf` (or `WeakestTargetOf`,
+  `BiggestThreatTo`) and fights it with a hero kit (`FightAsReinhardt` and the other `FightAs...`) or with `FightTarget` and
+  `KiteTargetSafely`; `UnstickBot` frees a stuck one. Around walls: pathfinding on the maps it knows (`StartPathfindingTo`,
+  `IsPathfindingStuck`), or a flow field on any map (`ScanFlowField`, `WalkFlowField`). `bot-brawl`, `arena-demo`, `flowfield-horde`.
+* **Waves of enemies.** `SpawnWave` and `IsWaveCleared`, with `WaveEnemyCount` and `ScaleWaveBots` making each wave harder;
+  `FollowSpot` and `GuardPost` give the players a squad of allied bots. `bot-brawl`, `arena-demo`.
+* **A weapon.** One call per shot from the weapons module (`TakeOverPrimaryFire`, then `FireRocketLauncher`, `FireShotgun`...).
+  For what Overwatch's projectiles can't do, a custom projectile pool (`FireHomingProjectile`, `StepFlyingProjectiles`,
+  `StepLandedProjectiles`); for many cheap shots that report what they hit, arc projectiles (`FireArcProjectile`,
+  `StepArcProjectiles`, `FirstEndedArcProjectile`). `weapon-range`, `bmpw-range`.
+* **Custom abilities.** `IsCustomAbilityReady`, `UseCustomAbility` and `ShowCustomAbilityHud` for the cooldown, and powers (`Blink`,
+  `Grapple`, `SlamGround`...) and statuses (`Burn`, `Freeze`...) for what they do. `hero-lab`.
+* **Movement.** `SetVelocity`, `Dash`, `Launch` and `KnockBack`, pads (`UseJumpPad`, `UseTeleporter`), and the game kits'
+  platformer moves (`DoubleJump`, `WallJump`). `movement-lab`.
+* **Inventory, shop and progression.** `AddToInventory`, or stacks with `AddToStack` and `TakeFromStack`; `BuyItem` at a counter;
+  `RandomRarity` for loot; `AddXp`, `GiveMoney` and `BuyUpgrade`. `dungeon-crawl`.
+* **Story.** `BeginCutscene`, camera shots (`HoldShot`, `PanCamera`) and `ShowTitleCard`, then `SayLine` and `AskChoice`. `dungeon-crawl`.
+* **A round-based match.** `DisableBuiltInGameMode`, `StartNextRound`, `AddScore` and `EndMatchByPlayerScore`; a point with
+  `CaptureStep` and `ShowObjective`; a shrinking storm with `StormRadius`, `ShowStorm` and `DamagePlayersInStorm`.
+  `party-rotation`, `storm-royale`.
+* **Menus, votes and HUDs.** `CreateMenuHud`, `CreateScoreboardHud`, `CastVote` and `WinningOption`, and text helpers like `TimeText`,
+  `PluralText` and `BarText`. `party-board`, `show-lab`.
+* **Board and party games** (game kits). `AdvanceTurn`, `RollDieAnimated`, `DrawCards` and `RunQuickTimeEvent`, and board puzzles
+  like `TicTacToeWinner`. `party-board`, `puzzle-arcade`.
+* **A mode with phases** (lobby, playing, results). `SetState`, `HasStateLasted` and `AdvanceState`. `math-lab`.
+* **Bots that learn.** `RunNetwork` and `TrainNetwork` (neural networks), `ChosenAction` and `UpdateLearning` (Q-learning), and
+  `SteeredVelocity` (steering). `ai-lab`, `neural-evolution`.
+
 ## OSTW 3.4 gotchas (found while building this)
 
 * `x ^ 1` with a constant 1 crashes OSTW's optimizer ("An exception was thrown while translating"). The library avoids `^`
@@ -98,6 +134,16 @@ Names follow the workshop's own patterns, so they read like built-ins and are ea
   inside a subroutine.
 * A method with `ref` parameters can't share its name with another method: OSTW crashes ("An exception was thrown while
   translating"). So don't name a method of your own after a library method that takes `ref` parameters, like `ShowFloatingText`.
+* `single struct`s compile to plain arrays, which is how the projectile pools name their slots' fields at no cost, but OSTW 3.4
+  crashes when a struct value goes into an untyped variable (or an `Any[]` one), or into a `? :` next to a number. The pools build
+  slots with a static `Slot(...)` that returns a plain array instead. Setting one field in place, `pool[slot].Field = x`, makes
+  OSTW add a hidden variable (`_arrayConstructor`), so the pools change fields with `MappedArray` and the `...Field` numbers.
+* In a cast like `<ArcProjectile>pool[EvaluateOnce(counter)]`, OSTW can't work out `EvaluateOnce`'s type: write
+  `EvaluateOnce<Number>(counter)`.
+* OSTW works some functions out itself when their inputs are written in the code, and gets `HorizontalAngleFromDirection` wrong
+  for `Forward()` (it gives 180, the same as for `Backward()`). So `YawOf(Forward())`, `TurnedFlatDirection(Forward(), 90)` and
+  the like come out wrong with a direction written in the code: use one from the game or a variable, or write the angle (0 is
+  forward).
 
 ## Advanced modules
 
@@ -132,15 +178,33 @@ the workshop's angles, a flow field solves a maze, and the rope keeps its length
   with `StepArcProjectiles` only checks for hits: it looks ahead for walls half a second at a time and casts a ray for players
   only when one is close. One pool can mix looks: projectile models, effects and flying text.
 
-The custom projectile logic was checked in a Python copy of it (straight, homing and retargeting, bouncing, boomerang, sticky on
-walls and players, cluster, piercing, mines, gravity wells, orbiters, healing, full pools). None of the three modules has been
-tried in Overwatch yet: `examples/weapon-range.ostw` and `examples/bmpw-range.ostw` are the places to try them.
+Both pools' step methods run line for line in `tests/simulate.py` (see Testing): straight, homing and retargeting, bouncing,
+boomerang, sticky on walls and players, cluster, piercing, mines, gravity wells, orbiters, healing and full pools for the custom
+ones; walls hit at the right moment, falling shots, fast shots, near misses, moving barriers, big projectiles' edges and uneven
+step timing for the arc ones. None of the three modules has been tried in Overwatch yet: `examples/weapon-range.ostw` and
+`examples/bmpw-range.ostw` are the places to try them.
 
 ## Tools
 
 `tools/` has the scripts that maintain the library: `compile.sh` (compile one file with the OSTW CLI), `libtools.py harness` (a test mode
-that calls every macro and method), `libtools.py check` (finds nested array functions and the biggest rules in compiled code) and
-`libtools.py readme` (rewrites this README from the source comments).
+that calls every macro and method), `libtools.py check` (finds nested array functions and the biggest rules in compiled code),
+`libtools.py readme` (rewrites this README from the source comments) and `libtools.py structs` (checks that each `single struct`'s
+fields, `Slot(...)` and `...Field` numbers are in the same order). `tests/` has the checks below.
+
+## Testing
+
+Three levels, from cheapest to most real:
+
+* **Compiled.** The `libtools.py harness` mode calls every macro and method and has to compile with no nested array functions, and
+  every example compiles too (between them they use everything).
+* **Simulated.** `python3 tests/simulate.py` runs both projectile pools' step methods line for line in Python, in a small world of
+  walls, a floor and players, through 26 scenarios. It checks the logic, not Overwatch: the world and its ray casts are modelled.
+* **Run in Overwatch.** `python3 tests/selftest.py` writes `tests/self-test.ostw`, a mode that checks 358 results of the
+  deterministic macros (math, random ranges, time, arrays, vectors, zones, paths, grids, bits, text, ballistics, collisions,
+  filters, quaternions, inventory, projectiles, map data and every compression accuracy) inside Overwatch itself. Compile it from
+  inside `tests/`, start it alone on Workshop Expanse, and read the HUD: the count passed, the first failures (all of them are
+  in the Workshop Inspector), and Overwatch's own answers for the cross product and the angle of `Forward()`, which the vector
+  and rotation math rely on. It hasn't been run yet.
 
 ## Pathfinding (separate)
 
@@ -976,13 +1040,13 @@ They live in a pool: one variable of yours with up
 to 64 slots. Draw the pool once with ShowProjectilePool (each slot shows a real projectile model that moves smoothly), and  
 step it every 0.05 seconds with StepFlyingProjectiles and StepLandedProjectiles, each in a rule of its own (they're big,  
 and Overwatch limits how much one rule can hold). Fire with the FireCustomProjectile... methods.  
-&nbsp;&nbsp;&nbsp;&nbsp;pool = NewProjectilePool(16);  ShowProjectilePool(showLoop, pool, ProjectileType.PharahRocket);     (once)  
-&nbsp;&nbsp;&nbsp;&nbsp;StepFlyingProjectiles(pool, flyLoop, flyWork);  Wait(0.05);  Loop();                            (a rule of its own)  
-&nbsp;&nbsp;&nbsp;&nbsp;StepLandedProjectiles(pool, landLoop, landWork);  Wait(0.05);  Loop();                          (another rule)  
+&nbsp;&nbsp;&nbsp;&nbsp;pool = NewProjectilePool(16);  ShowProjectilePool(loop, pool, ProjectileType.PharahRocket);         (once)  
+&nbsp;&nbsp;&nbsp;&nbsp;StepFlyingProjectiles(pool, loop, work);  Wait(0.05);  Loop();                                  (a rule of its own)  
+&nbsp;&nbsp;&nbsp;&nbsp;StepLandedProjectiles(pool, loop, work);  Wait(0.05);  Loop();                                  (another rule)  
 &nbsp;&nbsp;&nbsp;&nbsp;FireHomingProjectile(pool, EventPlayer());                                                      (when a player fires)  
-Those are all variables of yours. Use one pool per look (rockets in one, orbs in another).  
-Each slot is [position, velocity, owner, start time, target, kind, amount, radius, lifetime (-1 = go off now), extra,  
-gravity, players already hit (or a sticky bomb's offset), last step time]; an empty slot is 0.
+Those are all variables of yours, and loop and work can be the same two for every Show... and Step... call in your  
+mode, even across pools: none of them waits, so they never overlap. Use one pool per look (rockets in one, orbs in  
+another). Each slot is a CustomProjectile (the struct below), or 0 when it's empty.
 
 | | Name | Description |
 |---|---|---|
@@ -995,7 +1059,7 @@ gravity, players already hit (or a sticky bomb's offset), last step time]; an em
 |  | `ProjectileOwner(Any[] pool, Number slot)` → Player |  |
 |  | `ProjectileKind(Any[] pool, Number slot)` → Number |  |
 |  | `ProjectileDrawPosition(Any[] pool, Number slot)` → Vector | Where to draw it right now: its last position moved on by its velocity since the last step, so it glides between steps. |
-| ⚠ | `ProjectileWithField(Any[] slotData, Number field, Any value)` → Any[] | A slot with one field changed (field numbers are in the header). |
+| ⚠ | `ProjectileWithField(Any[] slotData, Number field, Any value)` → Any[] | A slot with one field changed: field is CustomProjectile.KindField and so on. |
 | ⚠ | `EnemiesNearSpot(Vector position, Player owner, Number radius)` → Player[] | The owner's living enemies whose bodies are within radius of a spot (everyone else in free-for-all). |
 | ⚠ | `AlliesNearSpot(Vector position, Player owner, Number radius)` → Player[] | The owner's living teammates (not the owner) within radius of a spot. |
 | ⚠ | `EnemiesAlongLine(Vector from, Vector to, Player owner, Number reach)` → Player[] | The owner's living enemies whose bodies are within reach of the line from one spot to another (what a fast projectile passed this step: checking only where it ended up lets it skip through players). |
@@ -1017,8 +1081,8 @@ gravity, players already hit (or a sticky bomb's offset), last step time]; an em
 |  | `FireHealingProjectile(ref Any[] pool, in Player owner, in Number speed = 22, in Number healing = 60, in Number radius = 3)` → method | A healing orb: heals the first teammate it touches, and every teammate within radius where it lands. |
 |  | `LobProjectile(ref Any[] pool, in Player owner, in Vector spot, in Number damage = 70, in Number radius = 4)` → method | A shell lobbed at 45 degrees to land on a spot (a mortar; aim it at a spot such as where the owner looks). |
 |  | `BurstProjectile(ref Any[] pool, in Number slot, ref Any work)` → method | Sets off the projectile in slot: a blast that hurts the owner's enemies within its radius (healing orbs heal teammates instead), then frees the slot. Cluster bombs throw 4 bouncing bomblets. work is a variable of yours. |
-|  | `StepFlyingProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)` → method | Moves the projectiles that are flying by one step of stepSeconds: gravity, homing and boomerangs coming back, then what they hit (walls make bouncers bounce, sticky bombs stick and mines land; players get hit, stuck to or healed). Call it every stepSeconds from a rule or subroutine of its own; counter and work are variables of yours. |
-|  | `StepLandedProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)` → method | Sets off projectiles whose time is up (or that hit something), fades out the rest, and runs orbiters and landed bombs: sticky bombs ride whoever they stuck to, mines wait for an enemy, gravity wells pull. Call it every stepSeconds from a rule or subroutine of its own; counter and work are variables of yours (not the ones StepFlyingProjectiles uses). |
+|  | `StepFlyingProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)` → method | Moves the projectiles that are flying by one step of stepSeconds: gravity, homing and boomerangs coming back, then what they hit (walls make bouncers bounce, sticky bombs stick and mines land; players get hit, stuck to or healed). Call it every stepSeconds from a rule or subroutine of its own; counter and work are variables of yours (the same ones as for your other Show... and Step... calls is fine: these methods never wait). |
+|  | `StepLandedProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)` → method | Sets off projectiles whose time is up (or that hit something), fades out the rest, and runs orbiters and landed bombs: sticky bombs ride whoever they stuck to, mines wait for an enemy, gravity wells pull. Call it every stepSeconds from a rule or subroutine of its own; counter and work are variables of yours (the same ones StepFlyingProjectiles uses is fine). |
 |  | `ShowProjectilePool(ref Number counter, in Any[] pool, ProjectileType type = ProjectileType.PharahRocket, in Number size = 0)` → method | Draws the pool once: one projectile model per slot that follows it smoothly, shown while the slot is in use. counter is a loop variable of yours; pass the pool as a variable so the models follow it. |
 |  | `ShowProjectilePoolAsOrbs(ref Number counter, in Any[] pool, in Number size = 0.3)` → method | Draws the pool as glowing orbs colored by kind instead (a gravity well grows to show its pull). |
 |  | `DetonateAllProjectiles(ref Any[] pool)` → method | Sets off every projectile in the pool at once (a detonator). |
@@ -1039,14 +1103,15 @@ for walls half a second at a time, and casts a ray for players only when a targe
 cheap. When one ends, its slot keeps the player and the spot it hit.  
 The projectiles live in a pool: one variable of yours with a slot per projectile.  
 &nbsp;&nbsp;&nbsp;&nbsp;shots = NewArcProjectilePool(16);                                                    (once)  
-&nbsp;&nbsp;&nbsp;&nbsp;ShowArcProjectilePoolAsEffect(showLoop, shots, Effect.Sphere, Color.Red);            (once)  
-&nbsp;&nbsp;&nbsp;&nbsp;StepArcProjectiles(shots, stepLoop, stepWork);  Wait(0.08);  Loop();                 (a rule of its own)  
+&nbsp;&nbsp;&nbsp;&nbsp;ShowArcProjectilePoolAsEffect(loop, shots, Effect.Sphere, Color.Red);                (once)  
+&nbsp;&nbsp;&nbsp;&nbsp;StepArcProjectiles(shots, loop, work);  Wait(0.08);  Loop();                         (a rule of its own)  
 &nbsp;&nbsp;&nbsp;&nbsp;FireArcProjectile(shots, EventPlayer(), 40);                                         (when a player fires)  
 then, in a rule with the condition FirstEndedArcProjectile(shots) >= 0, handle that slot (PlayerHitByArcProjectile,  
-ArcProjectileHitPosition) and RemoveArcProjectile it. Those are all variables of yours. A projectile's look is a number  
+ArcProjectileHitPosition) and RemoveArcProjectile it. Those are all variables of yours, and loop and work can be the  
+same two for every Show... and Step... call in your mode, even across pools: none of them waits, so they never  
+overlap. A projectile's look is a number  
 (0 by default) and each Show... call draws one look, so one pool can hold models, effects and text.  
-Each slot is [start, velocity, gravity, start time, radius, end time, state (1 flying, 2 ended), targets, player hit,  
-hit spot, walls checked up to, shooter, wall ahead, end of life, look]; an empty slot is 0.
+Each slot is an ArcProjectile (the struct below), or 0 when it's empty.
 
 | | Name | Description |
 |---|---|---|
@@ -1067,7 +1132,7 @@ hit spot, walls checked up to, shooter, wall ahead, end of life, look]; an empty
 |  | `FireArcProjectile(ref Any[] pool, in Player shooter, in Number speed = 20, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Fires a projectile from the shooter's eyes the way they face, at speed, able to hit their enemies. Big ones start a little out from the shooter. |
 |  | `EndArcProjectile(ref Any[] pool, in Number slot)` → method | Ends the flying projectile in slot where it is now, with no player hit. |
 |  | `RemoveArcProjectile(ref Any[] pool, in Number slot)` → method | Empties slot, once you've handled its ended projectile. |
-|  | `StepArcProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.08)` → method | Checks the flying projectiles for what they hit, the way BMPW does. Walls: it looks ahead along each arc half a second at a time (big projectiles, radius 1 or more, also along three rays at their edge), and when a small one gets to a wall it saw, it looks again, since shields and barriers move. Players: when the nearest target is close, it casts a ray along the arc from a step ago to a step ahead, moved toward that target's body by up to the projectile's radius. A hit ends the projectile (its drawing still flies on to the player). Call it every stepSeconds from a rule of its own; counter and work are variables of yours. |
+|  | `StepArcProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.08)` → method | Checks the flying projectiles for what they hit, the way BMPW does. Walls: it looks ahead along each arc half a second at a time (big projectiles, radius 1 or more, also along three rays at their edge), and when a small one gets to a wall it saw, it looks again, since shields and barriers move. Players: when the nearest target is close, it casts a ray along the arc from a step ago to a step ahead, moved across its path toward that target's body by up to the projectile's radius. A hit ends the projectile (its drawing still flies on to the player). The rays are straight lines between points of the arc, so a steeply falling shot can land a little short of where its arc meets the floor. Call it every stepSeconds from a rule of its own; counter and work are variables of yours. |
 |  | `StartArcProjectileClock(ref Number clock)` → method | A clock of yours for the drawings: it counts seconds like TotalTimeElapsed() but runs smoothly on players' screens (it's chased), so the projectiles fly smoothly every frame. Start it once; starting it again lines it back up. |
 |  | `ShowArcProjectilePool(ref Number counter, in Any[] pool, ProjectileType model = ProjectileType.PharahRocket, in Number size = 0, in Number look = 0, in Number clock = TotalTimeElapsed(), in Any visibleTo = AllPlayers(Team.All), in Any friendlyTo = null)` → method | Draws the pool once: a projectile model per slot that flies its arc smoothly, shown while a projectile of this look is in the slot. size is the model's oversize. counter is a loop variable of yours; pass the pool (and the clock from StartArcProjectileClock, for the smoothest flight) as variables so the models follow them. |
 |  | `ShowArcProjectilePoolAsEffect(ref Number counter, in Any[] pool, Effect effect = Effect.Sphere, in Color color = Color.Red, in Number size = 0.5, in Number look = 0, in Number clock = TotalTimeElapsed(), in Any visibleTo = AllPlayers(Team.All))` → method | Draws the pool's projectiles of this look as effects (spheres, orbs, rings...) of radius size instead. |

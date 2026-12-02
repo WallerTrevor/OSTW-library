@@ -1,0 +1,18 @@
+{
+  "Mode Name": "Library Self-Test",
+  "Description": "Checks the OSTW library's deterministic macros inside Overwatch. Start it alone on Workshop Expanse and read the HUD.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 1,
+    "Max Team 2 Players": 0
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

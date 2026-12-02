@@ -12,14 +12,54 @@ import "../geometry/zones.ostw";
 //  to 64 slots. Draw the pool once with ShowProjectilePool (each slot shows a real projectile model that moves smoothly), and
 //  step it every 0.05 seconds with StepFlyingProjectiles and StepLandedProjectiles, each in a rule of its own (they're big,
 //  and Overwatch limits how much one rule can hold). Fire with the FireCustomProjectile... methods.
-//      pool = NewProjectilePool(16);  ShowProjectilePool(showLoop, pool, ProjectileType.PharahRocket);     (once)
-//      StepFlyingProjectiles(pool, flyLoop, flyWork);  Wait(0.05);  Loop();                            (a rule of its own)
-//      StepLandedProjectiles(pool, landLoop, landWork);  Wait(0.05);  Loop();                          (another rule)
+//      pool = NewProjectilePool(16);  ShowProjectilePool(loop, pool, ProjectileType.PharahRocket);         (once)
+//      StepFlyingProjectiles(pool, loop, work);  Wait(0.05);  Loop();                                  (a rule of its own)
+//      StepLandedProjectiles(pool, loop, work);  Wait(0.05);  Loop();                                  (another rule)
 //      FireHomingProjectile(pool, EventPlayer());                                                      (when a player fires)
-//  Those are all variables of yours. Use one pool per look (rockets in one, orbs in another).
-//  Each slot is [position, velocity, owner, start time, target, kind, amount, radius, lifetime (-1 = go off now), extra,
-//  gravity, players already hit (or a sticky bomb's offset), last step time]; an empty slot is 0.
+//  Those are all variables of yours, and loop and work can be the same two for every Show... and Step... call in your
+//  mode, even across pools: none of them waits, so they never overlap. Use one pool per look (rockets in one, orbs in
+//  another). Each slot is a CustomProjectile (the struct below), or 0 when it's empty.
 // ============================================================================
+
+// ---------- A projectile ----------
+
+// One slot of a pool. Slots are plain arrays in this order, so read them by name, (<CustomProjectile>pool[slot]).Kind,
+// build them with CustomProjectile.Slot(...), and change one field with ProjectileWithField and the ...Field numbers.
+// Keep the fields, Slot and the ...Field numbers in the same order: python3 tools/libtools.py structs checks them.
+single struct CustomProjectile
+{
+    public Vector Position;
+    public Vector Velocity;
+    public Player Owner;
+    public Number StartTime;                // the TotalTimeElapsed() it was fired (or stuck, or landed) at
+    public Player Target;                   // a homing missile's target, or the player a sticky bomb stuck to
+    public Number Kind;                     // a ProjectileKind... number
+    public Number Amount;                   // damage, healing, or per second for orbiters and gravity wells
+    public Number Radius;                   // the blast radius (an orbiter's orbit)
+    public Number Lifetime;                 // seconds from StartTime; -1 sets it off now
+    public Number Extra;                    // depends on the kind: turn rate, bounces left, return time, orbit angle, 1 once landed
+    public Number Gravity;
+    public Any PlayersHit;                  // players already hit (a sticky bomb's offset from the player it stuck to)
+    public Number LastStep;                 // the TotalTimeElapsed() of its last step
+
+    public static Any[] Slot(Vector position, Vector velocity, Player owner, Number startTime, Any target, Number kind, Number amount, Number radius,
+        Number lifetime, Number extra, Number gravity, Any playersHit, Number lastStep): [position, velocity, owner, startTime, target, kind, amount, radius,
+        lifetime, extra, gravity, playersHit, lastStep];
+
+    public static Number PositionField: 0;
+    public static Number VelocityField: 1;
+    public static Number OwnerField: 2;
+    public static Number StartTimeField: 3;
+    public static Number TargetField: 4;
+    public static Number KindField: 5;
+    public static Number AmountField: 6;
+    public static Number RadiusField: 7;
+    public static Number LifetimeField: 8;
+    public static Number ExtraField: 9;
+    public static Number GravityField: 10;
+    public static Number PlayersHitField: 11;
+    public static Number LastStepField: 12;
+}
 
 // ---------- Kinds ----------
 
@@ -46,13 +86,13 @@ Number FreeProjectileSlot(Any[] pool): IndexOfArrayValue(MappedArray(pool, Count
 // How many projectiles are flying (or waiting, like mines).
 Number NumberOfActiveProjectiles(Any[] pool): CountOf(FilteredArray(pool, CountOf(ArrayElement()) > 0));
 // A projectile's position, velocity, owner and kind.
-Vector ProjectilePosition(Any[] pool, Number slot): pool[slot][0];
-Vector ProjectileVelocity(Any[] pool, Number slot): pool[slot][1];
-Player ProjectileOwner(Any[] pool, Number slot): pool[slot][2];
-Number ProjectileKind(Any[] pool, Number slot): pool[slot][5];
+Vector ProjectilePosition(Any[] pool, Number slot): (<CustomProjectile>pool[slot]).Position;
+Vector ProjectileVelocity(Any[] pool, Number slot): (<CustomProjectile>pool[slot]).Velocity;
+Player ProjectileOwner(Any[] pool, Number slot): (<CustomProjectile>pool[slot]).Owner;
+Number ProjectileKind(Any[] pool, Number slot): (<CustomProjectile>pool[slot]).Kind;
 // Where to draw it right now: its last position moved on by its velocity since the last step, so it glides between steps.
-Vector ProjectileDrawPosition(Any[] pool, Number slot): pool[slot][0] + pool[slot][1] * (TotalTimeElapsed() - pool[slot][12]);
-// A slot with one field changed (field numbers are in the header).
+Vector ProjectileDrawPosition(Any[] pool, Number slot): (<CustomProjectile>pool[slot]).Position + (<CustomProjectile>pool[slot]).Velocity * (TotalTimeElapsed() - (<CustomProjectile>pool[slot]).LastStep);
+// A slot with one field changed: field is CustomProjectile.KindField and so on.
 Any[] ProjectileWithField(Any[] slotData, Number field, Any value): MappedArray(slotData, CurrentArrayIndex() == field ? value : ArrayElement());
 
 // ---------- Who it touches ----------
@@ -88,8 +128,9 @@ void FireCustomProjectile(ref Any[] pool, in Number kind, in Player owner, in Ve
 {
     if (FreeProjectileSlot(pool) >= 0)
     {
-        pool[FreeProjectileSlot(pool)] = [position, velocity, owner, TotalTimeElapsed(), target, kind, amount, radius, lifetime, extra, gravity, [],
-            TotalTimeElapsed()];
+        pool[FreeProjectileSlot(pool)] = CustomProjectile.Slot(position: position, velocity: velocity, owner: owner, startTime: TotalTimeElapsed(),
+            target: target, kind: kind, amount: amount, radius: radius, lifetime: lifetime, extra: extra, gravity: gravity, playersHit: [],
+            lastStep: TotalTimeElapsed());
     }
 }
 // A straight shot from the owner's eyes (give it gravity to make it arc).
@@ -204,135 +245,145 @@ void LobProjectile(ref Any[] pool, in Player owner, in Vector spot, in Number da
 // instead), then frees the slot. Cluster bombs throw 4 bouncing bomblets. work is a variable of yours.
 void BurstProjectile(ref Any[] pool, in Number slot, ref Any work)
 {
+    CustomProjectile burst: <CustomProjectile>work;
     work = pool[slot];
     pool[slot] = 0;
-    if (work[5] == ProjectileKindHealing)
+    if (burst.Kind == ProjectileKindHealing)
     {
-        Heal(AlliesNearSpot(work[0], work[2], Max(1.2, work[7])), work[2], work[6]);
-        PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Yellow, work[0], Max(1, work[7]));
-        PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, work[0], 80);
+        Heal(AlliesNearSpot(burst.Position, burst.Owner, Max(1.2, burst.Radius)), burst.Owner, burst.Amount);
+        PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, Color.Yellow, burst.Position, Max(1, burst.Radius));
+        PlayEffect(AllPlayers(Team.All), PlayEffect.BuffImpactSound, Color.White, burst.Position, 80);
     }
     else
     {
-        Damage(EnemiesNearSpot(work[0], work[2], Max(1.2, work[7])), work[2], work[6]);
-        PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, work[5] == ProjectileKindGravityWell ? Color.Purple : Color.Orange, work[0], Max(0.6, work[7]));
-        PlayEffect(AllPlayers(Team.All), PlayEffect.ExplosionSound, Color.White, work[0], 60);
+        Damage(EnemiesNearSpot(burst.Position, burst.Owner, Max(1.2, burst.Radius)), burst.Owner, burst.Amount);
+        PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, burst.Kind == ProjectileKindGravityWell ? Color.Purple : Color.Orange, burst.Position, Max(0.6, burst.Radius));
+        PlayEffect(AllPlayers(Team.All), PlayEffect.ExplosionSound, Color.White, burst.Position, 60);
     }
-    if (work[5] == ProjectileKindCluster)
+    if (burst.Kind == ProjectileKindCluster)
     {
-        FireCustomProjectile(pool, ProjectileKindBouncing, work[2], work[0] + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(0, 90), -45) * 8, work[6] / 3,
-            Max(1.5, work[7] / 2), 2, null, 1, 15);
-        FireCustomProjectile(pool, ProjectileKindBouncing, work[2], work[0] + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(90, 180), -45) * 8, work[6] / 3,
-            Max(1.5, work[7] / 2), 2, null, 1, 15);
-        FireCustomProjectile(pool, ProjectileKindBouncing, work[2], work[0] + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(180, 270), -45) * 8, work[6] / 3,
-            Max(1.5, work[7] / 2), 2, null, 1, 15);
-        FireCustomProjectile(pool, ProjectileKindBouncing, work[2], work[0] + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(270, 360), -45) * 8, work[6] / 3,
-            Max(1.5, work[7] / 2), 2, null, 1, 15);
+        FireCustomProjectile(pool, ProjectileKindBouncing, burst.Owner, burst.Position + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(0, 90), -45) * 8, burst.Amount / 3,
+            Max(1.5, burst.Radius / 2), 2, null, 1, 15);
+        FireCustomProjectile(pool, ProjectileKindBouncing, burst.Owner, burst.Position + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(90, 180), -45) * 8, burst.Amount / 3,
+            Max(1.5, burst.Radius / 2), 2, null, 1, 15);
+        FireCustomProjectile(pool, ProjectileKindBouncing, burst.Owner, burst.Position + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(180, 270), -45) * 8, burst.Amount / 3,
+            Max(1.5, burst.Radius / 2), 2, null, 1, 15);
+        FireCustomProjectile(pool, ProjectileKindBouncing, burst.Owner, burst.Position + Vector(0, 0.4, 0), DirectionFromAngles(RandomReal(270, 360), -45) * 8, burst.Amount / 3,
+            Max(1.5, burst.Radius / 2), 2, null, 1, 15);
     }
 }
 // Moves the projectiles that are flying by one step of stepSeconds: gravity, homing and boomerangs coming back, then what they hit
 // (walls make bouncers bounce, sticky bombs stick and mines land; players get hit, stuck to or healed). Call it every
-// stepSeconds from a rule or subroutine of its own; counter and work are variables of yours.
+// stepSeconds from a rule or subroutine of its own; counter and work are variables of yours (the same ones as for your other
+// Show... and Step... calls is fine: these methods never wait).
 void StepFlyingProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)
 {
     for (counter = 0; counter < CountOf(pool); counter++)
     {
-        if (CountOf(pool[counter]) > 0 && pool[counter][8] >= 0 && TotalTimeElapsed() - pool[counter][3] < pool[counter][8] && pool[counter][5] !=
-            ProjectileKindOrbiter && !(pool[counter][9] == 1 && (pool[counter][5] == ProjectileKindSticky || pool[counter][5] == ProjectileKindMine ||
-            pool[counter][5] == ProjectileKindGravityWell)))
+        CustomProjectile shot: <CustomProjectile>pool[counter];
+        if (CountOf(pool[counter]) > 0 && shot.Lifetime >= 0 && TotalTimeElapsed() - shot.StartTime < shot.Lifetime && shot.Kind !=
+            ProjectileKindOrbiter && !(shot.Extra == 1 && (shot.Kind == ProjectileKindSticky || shot.Kind == ProjectileKindMine ||
+            shot.Kind == ProjectileKindGravityWell)))
         {
             // Flying. A homing missile whose target is gone picks the nearest enemy (found first: it can't go inside the slot rewrite).
-            if (pool[counter][5] == ProjectileKindHoming && !IsAlive(pool[counter][4]))
+            if (shot.Kind == ProjectileKindHoming && !IsAlive(shot.Target))
             {
-                work = NearestEnemyToSpot(pool[counter][0], pool[counter][2], 40);
-                pool[counter] = ProjectileWithField(pool[counter], 4, work);
+                work = NearestEnemyToSpot(shot.Position, shot.Owner, 40);
+                pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.TargetField, work);
             }
             // work becomes this step's velocity: gravity first, then homing or the boomerang's return.
-            work = pool[counter][1] - Vector(0, pool[counter][10] * stepSeconds, 0);
-            if (pool[counter][5] == ProjectileKindHoming)
+            work = shot.Velocity - Vector(0, shot.Gravity * stepSeconds, 0);
+            if (shot.Kind == ProjectileKindHoming)
             {
-                if (pool[counter][4] != null)
+                if (shot.Target != null)
                 {
-                    work = Normalize(Normalize(work) + DirectionTowards(pool[counter][0], EyePosition(pool[counter][4]) - Vector(0, 0.3, 0)) * pool[counter][9]) *
+                    work = Normalize(Normalize(work) + DirectionTowards(shot.Position, EyePosition(shot.Target) - Vector(0, 0.3, 0)) * shot.Extra) *
                         MagnitudeOf(work);
                 }
             }
-            if (pool[counter][5] == ProjectileKindBoomerang && TotalTimeElapsed() - pool[counter][3] > pool[counter][9])
+            if (shot.Kind == ProjectileKindBoomerang && TotalTimeElapsed() - shot.StartTime > shot.Extra)
             {
-                work = DirectionTowards(pool[counter][0], EyePosition(pool[counter][2]) - Vector(0, 0.4, 0)) * MagnitudeOf(work);
-                if (DistanceBetween(pool[counter][0], EyePosition(pool[counter][2])) < 1.5)
+                work = DirectionTowards(shot.Position, EyePosition(shot.Owner) - Vector(0, 0.4, 0)) * MagnitudeOf(work);
+                if (DistanceBetween(shot.Position, EyePosition(shot.Owner)) < 1.5)
                 {
                     pool[counter] = 0;
                 }
             }
             if (CountOf(pool[counter]) > 0)
             {
-                if (!IsInLineOfSight(pool[counter][0], pool[counter][0] + work * stepSeconds, BarrierLOS.NoBarriersBlock))
+                if (!IsInLineOfSight(shot.Position, shot.Position + work * stepSeconds, BarrierLOS.NoBarriersBlock))
                 {
                     // It runs into a wall this step.
-                    if (pool[counter][5] == ProjectileKindBouncing && pool[counter][9] > 0)
+                    if (shot.Kind == ProjectileKindBouncing && shot.Extra > 0)
                     {
                         // Bounces, one bounce fewer.
-                        pool[counter] = [RayCastHitPosition(pool[counter][0], pool[counter][0] + work * stepSeconds, null, AllPlayers(Team.All), false) -
-                            Normalize(work) * 0.1, BouncedVelocity(work, RayCastHitNormal(pool[counter][0], pool[counter][0] + work * stepSeconds, null,
-                            AllPlayers(Team.All), false), 0.7), pool[counter][2], pool[counter][3], pool[counter][4], pool[counter][5], pool[counter][6],
-                            pool[counter][7], pool[counter][8], pool[counter][9] - 1, pool[counter][10], pool[counter][11], TotalTimeElapsed()];
+                        pool[counter] = CustomProjectile.Slot(position: RayCastHitPosition(shot.Position, shot.Position + work * stepSeconds, null, AllPlayers(Team.All), false) - Normalize(work) * 0.1,
+                            velocity: BouncedVelocity(work, RayCastHitNormal(shot.Position, shot.Position + work * stepSeconds, null, AllPlayers(Team.All), false), 0.7),
+                            owner: shot.Owner, startTime: shot.StartTime, target: shot.Target, kind: shot.Kind, amount: shot.Amount,
+                            radius: shot.Radius, lifetime: shot.Lifetime, extra: shot.Extra - 1, gravity: shot.Gravity, playersHit: shot.PlayersHit,
+                            lastStep: TotalTimeElapsed());
                     }
-                    else if (pool[counter][5] == ProjectileKindSticky || pool[counter][5] == ProjectileKindMine || pool[counter][5] == ProjectileKindGravityWell)
+                    else if (shot.Kind == ProjectileKindSticky || shot.Kind == ProjectileKindMine || shot.Kind == ProjectileKindGravityWell)
                     {
                         // Sticks to the wall (or lands) and starts its fuse.
-                        pool[counter] = [RayCastHitPosition(pool[counter][0], pool[counter][0] + work * stepSeconds, null, AllPlayers(Team.All), false) -
-                            Normalize(work) * 0.1, Vector(0, 0, 0), pool[counter][2], TotalTimeElapsed(), null, pool[counter][5], pool[counter][6],
-                            pool[counter][7], pool[counter][8], 1, 0, Vector(0, 0, 0), TotalTimeElapsed()];
+                        pool[counter] = CustomProjectile.Slot(position: RayCastHitPosition(shot.Position, shot.Position + work * stepSeconds, null, AllPlayers(Team.All), false) - Normalize(work) * 0.1,
+                            velocity: Vector(0, 0, 0), owner: shot.Owner, startTime: TotalTimeElapsed(), target: null, kind: shot.Kind,
+                            amount: shot.Amount, radius: shot.Radius, lifetime: shot.Lifetime, extra: 1, gravity: 0, playersHit: Vector(0, 0, 0),
+                            lastStep: TotalTimeElapsed());
                     }
-                    else if (pool[counter][5] == ProjectileKindBoomerang)
+                    else if (shot.Kind == ProjectileKindBoomerang)
                     {
                         // Turns back toward the thrower.
-                        pool[counter] = ProjectileWithField(pool[counter], 9, TotalTimeElapsed() - pool[counter][3]);
+                        pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.ExtraField, TotalTimeElapsed() - shot.StartTime);
                     }
                     else
                     {
                         // Everything else goes off where it hit.
-                        pool[counter] = [RayCastHitPosition(pool[counter][0], pool[counter][0] + work * stepSeconds, null, AllPlayers(Team.All), false) -
-                            Normalize(work) * 0.1, Vector(0, 0, 0), pool[counter][2], pool[counter][3], pool[counter][4], pool[counter][5], pool[counter][6],
-                            pool[counter][7], -1, pool[counter][9], pool[counter][10], pool[counter][11], TotalTimeElapsed()];
+                        pool[counter] = CustomProjectile.Slot(position: RayCastHitPosition(shot.Position, shot.Position + work * stepSeconds, null, AllPlayers(Team.All), false) - Normalize(work) * 0.1,
+                            velocity: Vector(0, 0, 0), owner: shot.Owner, startTime: shot.StartTime, target: shot.Target, kind: shot.Kind,
+                            amount: shot.Amount, radius: shot.Radius, lifetime: -1, extra: shot.Extra, gravity: shot.Gravity,
+                            playersHit: shot.PlayersHit, lastStep: TotalTimeElapsed());
                     }
                 }
                 else
                 {
                     // Moves, then checks who it passed this step (teammates for healing orbs).
-                    pool[counter] = [pool[counter][0] + work * stepSeconds, work, pool[counter][2], pool[counter][3], pool[counter][4], pool[counter][5],
-                        pool[counter][6], pool[counter][7], pool[counter][8], pool[counter][9], pool[counter][10], pool[counter][11], TotalTimeElapsed()];
-                    work = FirstOf(pool[counter][5] == ProjectileKindHealing ? AlliesAlongLine(pool[counter][0] - pool[counter][1] * stepSeconds,
-                        pool[counter][0], pool[counter][2], 0.9) : EnemiesAlongLine(pool[counter][0] - pool[counter][1] * stepSeconds, pool[counter][0],
-                        pool[counter][2], 0.9));
+                    pool[counter] = CustomProjectile.Slot(position: shot.Position + work * stepSeconds, velocity: work, owner: shot.Owner,
+                        startTime: shot.StartTime, target: shot.Target, kind: shot.Kind, amount: shot.Amount, radius: shot.Radius,
+                        lifetime: shot.Lifetime, extra: shot.Extra, gravity: shot.Gravity, playersHit: shot.PlayersHit, lastStep: TotalTimeElapsed());
+                    work = FirstOf(shot.Kind == ProjectileKindHealing ? AlliesAlongLine(shot.Position - shot.Velocity * stepSeconds,
+                        shot.Position, shot.Owner, 0.9) : EnemiesAlongLine(shot.Position - shot.Velocity * stepSeconds, shot.Position,
+                        shot.Owner, 0.9));
                     if (work != null)
                     {
-                        if (pool[counter][5] == ProjectileKindBoomerang || pool[counter][5] == ProjectileKindPiercing)
+                        if (shot.Kind == ProjectileKindBoomerang || shot.Kind == ProjectileKindPiercing)
                         {
                             // Hurts each player once and keeps going.
-                            if (!ArrayContains(pool[counter][11], work))
+                            if (!ArrayContains(shot.PlayersHit, work))
                             {
-                                Damage(work, pool[counter][2], pool[counter][6]);
-                                pool[counter] = ProjectileWithField(pool[counter], 11, Append(pool[counter][11], work));
+                                Damage(work, shot.Owner, shot.Amount);
+                                pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.PlayersHitField, Append(shot.PlayersHit, work));
                             }
                         }
-                        else if (pool[counter][5] == ProjectileKindSticky)
+                        else if (shot.Kind == ProjectileKindSticky)
                         {
                             // Sticks to the player and starts its fuse.
-                            pool[counter] = [pool[counter][0], Vector(0, 0, 0), pool[counter][2], TotalTimeElapsed(), work, pool[counter][5], pool[counter][6],
-                                pool[counter][7], pool[counter][8], 1, 0, pool[counter][0] - PositionOf(work), TotalTimeElapsed()];
+                            pool[counter] = CustomProjectile.Slot(position: shot.Position, velocity: Vector(0, 0, 0), owner: shot.Owner,
+                                startTime: TotalTimeElapsed(), target: work, kind: shot.Kind, amount: shot.Amount, radius: shot.Radius,
+                                lifetime: shot.Lifetime, extra: 1, gravity: 0, playersHit: shot.Position - PositionOf(work),
+                                lastStep: TotalTimeElapsed());
                         }
-                        else if (pool[counter][5] == ProjectileKindGravityWell)
+                        else if (shot.Kind == ProjectileKindGravityWell)
                         {
                             // Opens right there.
-                            pool[counter] = [pool[counter][0], Vector(0, 0, 0), pool[counter][2], TotalTimeElapsed(), null, pool[counter][5], pool[counter][6],
-                                pool[counter][7], pool[counter][8], 1, 0, Vector(0, 0, 0), TotalTimeElapsed()];
+                            pool[counter] = CustomProjectile.Slot(position: shot.Position, velocity: Vector(0, 0, 0), owner: shot.Owner,
+                                startTime: TotalTimeElapsed(), target: null, kind: shot.Kind, amount: shot.Amount, radius: shot.Radius,
+                                lifetime: shot.Lifetime, extra: 1, gravity: 0, playersHit: Vector(0, 0, 0), lastStep: TotalTimeElapsed());
                         }
                         else
                         {
                             // A direct hit goes off (a healing orb heals).
-                            pool[counter] = ProjectileWithField(pool[counter], 8, -1);
+                            pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.LifetimeField, -1);
                         }
                     }
                 }
@@ -343,53 +394,54 @@ void StepFlyingProjectiles(ref Any[] pool, ref Number counter, ref Any work, in 
 
 // Sets off projectiles whose time is up (or that hit something), fades out the rest, and runs orbiters and landed bombs: sticky
 // bombs ride whoever they stuck to, mines wait for an enemy, gravity wells pull. Call it every stepSeconds from a rule or
-// subroutine of its own; counter and work are variables of yours (not the ones StepFlyingProjectiles uses).
+// subroutine of its own; counter and work are variables of yours (the same ones StepFlyingProjectiles uses is fine).
 void StepLandedProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.05)
 {
     for (counter = 0; counter < CountOf(pool); counter++)
     {
+        CustomProjectile shot: <CustomProjectile>pool[counter];
         if (CountOf(pool[counter]) > 0)
         {
-            if (pool[counter][8] < 0 || (TotalTimeElapsed() - pool[counter][3] >= pool[counter][8] && (pool[counter][5] == ProjectileKindBouncing ||
-                pool[counter][5] == ProjectileKindSticky || pool[counter][5] == ProjectileKindCluster || pool[counter][5] == ProjectileKindMine ||
-                pool[counter][5] == ProjectileKindGravityWell)))
+            if (shot.Lifetime < 0 || (TotalTimeElapsed() - shot.StartTime >= shot.Lifetime && (shot.Kind == ProjectileKindBouncing ||
+                shot.Kind == ProjectileKindSticky || shot.Kind == ProjectileKindCluster || shot.Kind == ProjectileKindMine ||
+                shot.Kind == ProjectileKindGravityWell)))
             {
                 // Set off, or out of time for a bomb: it goes off.
                 BurstProjectile(pool, counter, work);
             }
-            else if (TotalTimeElapsed() - pool[counter][3] >= pool[counter][8])
+            else if (TotalTimeElapsed() - shot.StartTime >= shot.Lifetime)
             {
                 // Shots, missiles, boomerangs and orbiters just fade out.
                 pool[counter] = 0;
             }
-            else if (pool[counter][5] == ProjectileKindOrbiter)
+            else if (shot.Kind == ProjectileKindOrbiter)
             {
                 // Circles its owner, hurting enemies it touches (amount per second).
-                pool[counter] = [EyePosition(pool[counter][2]) - Vector(0, 0.5, 0) + DirectionFromAngles(pool[counter][9] + (TotalTimeElapsed() -
-                    pool[counter][3]) * 200, 0) * pool[counter][7], DirectionFromAngles(pool[counter][9] + (TotalTimeElapsed() - pool[counter][3]) * 200 + 90, 0) *
-                    (pool[counter][7] * 3.49), pool[counter][2], pool[counter][3], pool[counter][4], pool[counter][5], pool[counter][6], pool[counter][7],
-                    pool[counter][8], pool[counter][9], 0, pool[counter][11], TotalTimeElapsed()];
-                Damage(EnemiesNearSpot(pool[counter][0], pool[counter][2], 0.9), pool[counter][2], pool[counter][6] * stepSeconds);
+                pool[counter] = CustomProjectile.Slot(position: EyePosition(shot.Owner) - Vector(0, 0.5, 0) + DirectionFromAngles(shot.Extra + (TotalTimeElapsed() - shot.StartTime) * 200, 0) * shot.Radius,
+                    velocity: DirectionFromAngles(shot.Extra + (TotalTimeElapsed() - shot.StartTime) * 200 + 90, 0) * (shot.Radius * 3.49),
+                    owner: shot.Owner, startTime: shot.StartTime, target: shot.Target, kind: shot.Kind, amount: shot.Amount, radius: shot.Radius,
+                    lifetime: shot.Lifetime, extra: shot.Extra, gravity: 0, playersHit: shot.PlayersHit, lastStep: TotalTimeElapsed());
+                Damage(EnemiesNearSpot(shot.Position, shot.Owner, 0.9), shot.Owner, shot.Amount * stepSeconds);
             }
-            else if (pool[counter][9] == 1 && (pool[counter][5] == ProjectileKindSticky || pool[counter][5] == ProjectileKindMine ||
-                pool[counter][5] == ProjectileKindGravityWell))
+            else if (shot.Extra == 1 && (shot.Kind == ProjectileKindSticky || shot.Kind == ProjectileKindMine ||
+                shot.Kind == ProjectileKindGravityWell))
             {
                 // Landed. A sticky bomb rides the player it stuck to.
-                if (pool[counter][5] == ProjectileKindSticky && pool[counter][4] != null)
+                if (shot.Kind == ProjectileKindSticky && shot.Target != null)
                 {
-                    pool[counter] = ProjectileWithField(pool[counter], 0, PositionOf(pool[counter][4]) + pool[counter][11]);
+                    pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.PositionField, PositionOf(shot.Target) + shot.PlayersHit);
                 }
                 // A mine goes off when an enemy comes within 60% of its radius.
-                if (pool[counter][5] == ProjectileKindMine && CountOf(EnemiesNearSpot(pool[counter][0], pool[counter][2], pool[counter][7] * 0.6)) > 0)
+                if (shot.Kind == ProjectileKindMine && CountOf(EnemiesNearSpot(shot.Position, shot.Owner, shot.Radius * 0.6)) > 0)
                 {
-                    pool[counter] = ProjectileWithField(pool[counter], 8, -1);
+                    pool[counter] = ProjectileWithField(pool[counter], CustomProjectile.LifetimeField, -1);
                 }
                 // A gravity well drags one enemy inside it toward its middle each step and hurts them all (amount per second).
-                if (pool[counter][5] == ProjectileKindGravityWell)
+                if (shot.Kind == ProjectileKindGravityWell)
                 {
-                    work = RandomValueInArray(EnemiesNearSpot(pool[counter][0], pool[counter][2], pool[counter][7]));
-                    ApplyImpulse(work, DirectionTowards(PositionOf(work), pool[counter][0]), 5, Relative.ToWorld, ContraryMotion.Incorporate);
-                    Damage(EnemiesNearSpot(pool[counter][0], pool[counter][2], pool[counter][7]), pool[counter][2], pool[counter][6] * stepSeconds);
+                    work = RandomValueInArray(EnemiesNearSpot(shot.Position, shot.Owner, shot.Radius));
+                    ApplyImpulse(work, DirectionTowards(PositionOf(work), shot.Position), 5, Relative.ToWorld, ContraryMotion.Incorporate);
+                    Damage(EnemiesNearSpot(shot.Position, shot.Owner, shot.Radius), shot.Owner, shot.Amount * stepSeconds);
                 }
             }
         }
@@ -404,8 +456,9 @@ void ShowProjectilePool(ref Number counter, in Any[] pool, ProjectileType type =
 {
     for (counter = 0; counter < CountOf(pool); counter++)
     {
+        CustomProjectile shot: <CustomProjectile>pool[EvaluateOnce<Number>(counter)];
         CreateProjectileEffect(CountOf(pool[EvaluateOnce(counter)]) > 0 ? AllPlayers(Team.All) : null, type, null, UpdateEveryFrame(ProjectileDrawPosition(pool,
-            EvaluateOnce(counter))), Normalize(pool[EvaluateOnce(counter)][1]), size, ProjectileEffectReeval.VisibleToPositionDirectionAndSize);
+            EvaluateOnce(counter))), Normalize(shot.Velocity), size, ProjectileEffectReeval.VisibleToPositionDirectionAndSize);
     }
 }
 // Draws the pool as glowing orbs colored by kind instead (a gravity well grows to show its pull).
@@ -413,24 +466,29 @@ void ShowProjectilePoolAsOrbs(ref Number counter, in Any[] pool, in Number size 
 {
     for (counter = 0; counter < CountOf(pool); counter++)
     {
+        CustomProjectile shot: <CustomProjectile>pool[EvaluateOnce<Number>(counter)];
         CreateEffect(CountOf(pool[EvaluateOnce(counter)]) > 0 ? AllPlayers(Team.All) : null, Effect.Orb, [Color.Orange, Color.Red, Color.Yellow, Color.SkyBlue,
-            Color.Green, Color.Orange, Color.White, Color.Red, Color.Purple, Color.Aqua, Color.LimeGreen][pool[EvaluateOnce(counter)][5]],
-            UpdateEveryFrame(ProjectileDrawPosition(pool, EvaluateOnce(counter))), pool[EvaluateOnce(counter)][5] == ProjectileKindGravityWell &&
-            pool[EvaluateOnce(counter)][9] == 1 ? pool[EvaluateOnce(counter)][7] * 0.4 : size, EffectRev.VisibleToPositionRadiusAndColor);
+            Color.Green, Color.Orange, Color.White, Color.Red, Color.Purple, Color.Aqua, Color.LimeGreen][shot.Kind],
+            UpdateEveryFrame(ProjectileDrawPosition(pool, EvaluateOnce(counter))), shot.Kind == ProjectileKindGravityWell &&
+            shot.Extra == 1 ? shot.Radius * 0.4 : size, EffectRev.VisibleToPositionRadiusAndColor);
     }
 }
 // Sets off every projectile in the pool at once (a detonator).
 void DetonateAllProjectiles(ref Any[] pool)
 {
-    pool = MappedArray(pool, CountOf(ArrayElement()) > 0 ? [ArrayElement()[0], ArrayElement()[1], ArrayElement()[2], ArrayElement()[3], ArrayElement()[4],
-        ArrayElement()[5], ArrayElement()[6], ArrayElement()[7], -1, ArrayElement()[9], ArrayElement()[10], ArrayElement()[11], ArrayElement()[12]] : 0);
+    CustomProjectile each: <CustomProjectile>ArrayElement();
+    pool = MappedArray(pool, CountOf(ArrayElement()) > 0 ? CustomProjectile.Slot(position: each.Position, velocity: each.Velocity, owner: each.Owner,
+        startTime: each.StartTime, target: each.Target, kind: each.Kind, amount: each.Amount, radius: each.Radius, lifetime: -1, extra: each.Extra,
+        gravity: each.Gravity, playersHit: each.PlayersHit, lastStep: each.LastStep) : 0);
 }
 // Sets off the owner's sticky bombs and mines (a detonator button).
 void DetonateOwnedProjectiles(ref Any[] pool, in Player owner)
 {
-    pool = MappedArray(pool, CountOf(ArrayElement()) > 0 && ArrayElement()[2] == owner && (ArrayElement()[5] == ProjectileKindSticky || ArrayElement()[5] ==
-        ProjectileKindMine) ? [ArrayElement()[0], ArrayElement()[1], ArrayElement()[2], ArrayElement()[3], ArrayElement()[4], ArrayElement()[5],
-        ArrayElement()[6], ArrayElement()[7], -1, ArrayElement()[9], ArrayElement()[10], ArrayElement()[11], ArrayElement()[12]] : ArrayElement());
+    CustomProjectile each: <CustomProjectile>ArrayElement();
+    pool = MappedArray(pool, CountOf(ArrayElement()) > 0 && each.Owner == owner && (each.Kind == ProjectileKindSticky || each.Kind ==
+        ProjectileKindMine) ? CustomProjectile.Slot(position: each.Position, velocity: each.Velocity, owner: each.Owner, startTime: each.StartTime,
+            target: each.Target, kind: each.Kind, amount: each.Amount, radius: each.Radius, lifetime: -1, extra: each.Extra, gravity: each.Gravity,
+            playersHit: each.PlayersHit, lastStep: each.LastStep) : ArrayElement());
 }
 // Removes one projectile without a blast.
 void RemoveProjectile(ref Any[] pool, in Number slot)

@@ -1,0 +1,1379 @@
+// Written by tests/selftest.py: checks the library's deterministic macros in Overwatch itself. Don't edit it by hand;
+// change the checks in tests/selftest.py and run it again.
+import "../library.ostw";
+import "self-test.lobby";
+
+globalvar define Zero;                    // 0, set while the game runs, so OSTW can't work the checks out itself
+globalvar define ZeroVector;              // Vector(Zero, Zero, Zero), for the same reason
+globalvar define Result;
+globalvar define Table;                   // Base1024Table() for the compression checks
+globalvar define T0;
+globalvar define T1;
+globalvar define T2;
+globalvar define ChecksRun;
+globalvar define Failures;
+globalvar define Finished;
+
+// Counts a check, and records it when it failed (a subroutine, so its actions are in the mode once).
+void Check(Boolean passed, Number id, String what) "Check"
+{
+    ChecksRun += 1;
+    if (!passed)
+    {
+        Failures = Append(Failures, <"#<0> <1>: got <2>", id, what, Result>);
+        LogToInspector(<"FAIL #<0> <1>: got <2>", id, what, Result>);
+    }
+}
+
+void Checks0() "Checks 1"
+{
+    // #1  core: AnyValue(5)
+    Result = AnyValue((5 + Zero));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 1, "core: AnyValue(5)");
+    // #2  core: ValueOrFallback(0, 7)
+    Result = ValueOrFallback((0 + Zero), (7 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 2, "core: ValueOrFallback(0, 7)");
+    // #3  core: ValueOrFallback(3, 7)
+    Result = ValueOrFallback((3 + Zero), (7 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 3, "core: ValueOrFallback(3, 7)");
+    // #4  core: IsVector(Vector(1, 2, 3))
+    Result = IsVector(Vector((1 + Zero), (2 + Zero), (3 + Zero)));
+    Check(Result == true, 4, "core: IsVector(Vector(1, 2, 3))");
+    // #5  core: IsVector(4)
+    Result = IsVector((4 + Zero));
+    Check(Result == false, 5, "core: IsVector(4)");
+    // #6  math: Clamp(7, 0, 5)
+    Result = Clamp((7 + Zero), (0 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 6, "math: Clamp(7, 0, 5)");
+    // #7  math: Clamp(-2, 0, 5)
+    Result = Clamp(-(2 + Zero), (0 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 7, "math: Clamp(-2, 0, 5)");
+    // #8  math: Clamp(3, 0, 5)
+    Result = Clamp((3 + Zero), (0 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 8, "math: Clamp(3, 0, 5)");
+    // #9  math: Clamp01(1.4)
+    Result = Clamp01((1.4 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 9, "math: Clamp01(1.4)");
+    // #10  math: Clamp01(-0.2)
+    Result = Clamp01(-(0.2 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 10, "math: Clamp01(-0.2)");
+}
+
+void Checks1() "Checks 2"
+{
+    // #11  math: Lerp(0, 10, 0.25)
+    Result = Lerp((0 + Zero), (10 + Zero), (0.25 + Zero));
+    Check(AbsoluteValue(Result - 2.5) <= 0.0025, 11, "math: Lerp(0, 10, 0.25)");
+    // #12  math: InverseLerp(10, 20, 15)
+    Result = InverseLerp((10 + Zero), (20 + Zero), (15 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 12, "math: InverseLerp(10, 20, 15)");
+    // #13  math: Remap(5, 0, 10, 100, 200)
+    Result = Remap((5 + Zero), (0 + Zero), (10 + Zero), (100 + Zero), (200 + Zero));
+    Check(AbsoluteValue(Result - 150) <= 0.15, 13, "math: Remap(5, 0, 10, 100, 200)");
+    // #14  math: RemapClamped(15, 0, 10, 100, 200)
+    Result = RemapClamped((15 + Zero), (0 + Zero), (10 + Zero), (100 + Zero), (200 + Zero));
+    Check(AbsoluteValue(Result - 200) <= 0.2, 14, "math: RemapClamped(15, 0, 10, 100, 200)");
+    // #15  math: RemapClamped(-5, 0, 10, 200, 100)
+    Result = RemapClamped(-(5 + Zero), (0 + Zero), (10 + Zero), (200 + Zero), (100 + Zero));
+    Check(AbsoluteValue(Result - 200) <= 0.2, 15, "math: RemapClamped(-5, 0, 10, 200, 100)");
+    // #16  math: IsBetween(5, 1, 10)
+    Result = IsBetween((5 + Zero), (1 + Zero), (10 + Zero));
+    Check(Result == true, 16, "math: IsBetween(5, 1, 10)");
+    // #17  math: IsBetween(11, 1, 10)
+    Result = IsBetween((11 + Zero), (1 + Zero), (10 + Zero));
+    Check(Result == false, 17, "math: IsBetween(11, 1, 10)");
+    // #18  math: IsApproximately(1.005, 1)
+    Result = IsApproximately((1.005 + Zero), (1 + Zero));
+    Check(Result == true, 18, "math: IsApproximately(1.005, 1)");
+    // #19  math: IsApproximately(1.02, 1)
+    Result = IsApproximately((1.02 + Zero), (1 + Zero));
+    Check(Result == false, 19, "math: IsApproximately(1.02, 1)");
+    // #20  math: MovedTowards(0, 10, 3)
+    Result = MovedTowards((0 + Zero), (10 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 20, "math: MovedTowards(0, 10, 3)");
+}
+
+void Checks2() "Checks 3"
+{
+    // #21  math: MovedTowards(10, 0, 3)
+    Result = MovedTowards((10 + Zero), (0 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 21, "math: MovedTowards(10, 0, 3)");
+    // #22  math: MovedTowards(5, 6, 3)
+    Result = MovedTowards((5 + Zero), (6 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 6) <= 0.006, 22, "math: MovedTowards(5, 6, 3)");
+    // #23  math: RoundDown(7.6)
+    Result = RoundDown((7.6 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 23, "math: RoundDown(7.6)");
+    // #24  math: RoundDown(-7.6)
+    Result = RoundDown(-(7.6 + Zero));
+    Check(AbsoluteValue(Result - -8) <= 0.008, 24, "math: RoundDown(-7.6)");
+    // #25  math: RoundUp(7.2)
+    Result = RoundUp((7.2 + Zero));
+    Check(AbsoluteValue(Result - 8) <= 0.008, 25, "math: RoundUp(7.2)");
+    // #26  math: RoundUp(-7.2)
+    Result = RoundUp(-(7.2 + Zero));
+    Check(AbsoluteValue(Result - -7) <= 0.007, 26, "math: RoundUp(-7.2)");
+    // #27  math: RoundToNearest(7.4)
+    Result = RoundToNearest((7.4 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 27, "math: RoundToNearest(7.4)");
+    // #28  math: RoundToNearest(7.6)
+    Result = RoundToNearest((7.6 + Zero));
+    Check(AbsoluteValue(Result - 8) <= 0.008, 28, "math: RoundToNearest(7.6)");
+    // #29  math: PowerOfTen(3)
+    Result = PowerOfTen((3 + Zero));
+    Check(AbsoluteValue(Result - 1000) <= 1, 29, "math: PowerOfTen(3)");
+    // #30  math: RoundToDecimals(3.14159, 2)
+    Result = RoundToDecimals((3.14159 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 3.14) <= 0.00314, 30, "math: RoundToDecimals(3.14159, 2)");
+}
+
+void Checks3() "Checks 4"
+{
+    // #31  math: RoundToMultiple(7.3, 0.5)
+    Result = RoundToMultiple((7.3 + Zero), (0.5 + Zero));
+    Check(AbsoluteValue(Result - 7.5) <= 0.0075, 31, "math: RoundToMultiple(7.3, 0.5)");
+    // #32  math: PositiveModulo(-1, 3)
+    Result = PositiveModulo(-(1 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 32, "math: PositiveModulo(-1, 3)");
+    // #33  math: PositiveModulo(7, 3)
+    Result = PositiveModulo((7 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 33, "math: PositiveModulo(7, 3)");
+    // #34  math: WrappedBetween(12, 0, 10)
+    Result = WrappedBetween((12 + Zero), (0 + Zero), (10 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 34, "math: WrappedBetween(12, 0, 10)");
+    // #35  math: WrappedBetween(-1, 0, 10)
+    Result = WrappedBetween(-(1 + Zero), (0 + Zero), (10 + Zero));
+    Check(AbsoluteValue(Result - 9) <= 0.009, 35, "math: WrappedBetween(-1, 0, 10)");
+    // #36  math: NextIndex(4, 5)
+    Result = NextIndex((4 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 36, "math: NextIndex(4, 5)");
+    // #37  math: PreviousIndex(0, 5)
+    Result = PreviousIndex((0 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 4) <= 0.004, 37, "math: PreviousIndex(0, 5)");
+    // #38  math: PingPong(0.5, 2)
+    Result = PingPong((0.5 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 38, "math: PingPong(0.5, 2)");
+    // #39  math: PingPong(3.5, 2)
+    Result = PingPong((3.5 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 39, "math: PingPong(3.5, 2)");
+    // #40  math: Sign(-3)
+    Result = Sign(-(3 + Zero));
+    Check(AbsoluteValue(Result - -1) <= 0.001, 40, "math: Sign(-3)");
+}
+
+void Checks4() "Checks 5"
+{
+    // #41  math: Sign(0)
+    Result = Sign((0 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 41, "math: Sign(0)");
+    // #42  math: Sign(2.5)
+    Result = Sign((2.5 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 42, "math: Sign(2.5)");
+    // #43  math: Square(-3)
+    Result = Square(-(3 + Zero));
+    Check(AbsoluteValue(Result - 9) <= 0.009, 43, "math: Square(-3)");
+    // #44  math: Cube(-2)
+    Result = Cube(-(2 + Zero));
+    Check(AbsoluteValue(Result - -8) <= 0.008, 44, "math: Cube(-2)");
+    // #45  math: Hypotenuse(3, 4)
+    Result = Hypotenuse((3 + Zero), (4 + Zero));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 45, "math: Hypotenuse(3, 4)");
+    // #46  math: AverageOf(4, 9)
+    Result = AverageOf((4 + Zero), (9 + Zero));
+    Check(AbsoluteValue(Result - 6.5) <= 0.0065, 46, "math: AverageOf(4, 9)");
+    // #47  math: Min3(5, 2, 8)
+    Result = Min3((5 + Zero), (2 + Zero), (8 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 47, "math: Min3(5, 2, 8)");
+    // #48  math: Max3(5, 2, 8)
+    Result = Max3((5 + Zero), (2 + Zero), (8 + Zero));
+    Check(AbsoluteValue(Result - 8) <= 0.008, 48, "math: Max3(5, 2, 8)");
+    // #49  math: AsPercentOf(3, 12)
+    Result = AsPercentOf((3 + Zero), (12 + Zero));
+    Check(AbsoluteValue(Result - 25) <= 0.025, 49, "math: AsPercentOf(3, 12)");
+    // #50  math: IsEven(4)
+    Result = IsEven((4 + Zero));
+    Check(Result == true, 50, "math: IsEven(4)");
+}
+
+void Checks5() "Checks 6"
+{
+    // #51  math: IsEven(-4)
+    Result = IsEven(-(4 + Zero));
+    Check(Result == true, 51, "math: IsEven(-4)");
+    // #52  math: IsOdd(7)
+    Result = IsOdd((7 + Zero));
+    Check(Result == true, 52, "math: IsOdd(7)");
+    // #53  math: IsOdd(-3)
+    Result = IsOdd(-(3 + Zero));
+    Check(Result == true, 53, "math: IsOdd(-3)");
+    // #54  math: DegreesToRadians(180)
+    Result = DegreesToRadians((180 + Zero));
+    Check(AbsoluteValue(Result - 3.141593) <= 0.003142, 54, "math: DegreesToRadians(180)");
+    // #55  math: RadiansToDegrees(3.14159265)
+    Result = RadiansToDegrees((3.14159265 + Zero));
+    Check(AbsoluteValue(Result - 180) <= 0.18, 55, "math: RadiansToDegrees(3.14159265)");
+    // #56  math: Quotient(17, 5)
+    Result = Quotient((17 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 56, "math: Quotient(17, 5)");
+    // #57  math: PercentOf(200, 15)
+    Result = PercentOf((200 + Zero), (15 + Zero));
+    Check(AbsoluteValue(Result - 30) <= 0.03, 57, "math: PercentOf(200, 15)");
+    // #58  math: Exp(2)
+    Result = Exp((2 + Zero));
+    Check(AbsoluteValue(Result - 7.389056) <= 0.01, 58, "math: Exp(2)");
+    // #59  math: NaturalLog(10)
+    Result = NaturalLog((10 + Zero));
+    Check(AbsoluteValue(Result - 2.302585) <= 0.01, 59, "math: NaturalLog(10)");
+    // #60  math: RoughNaturalLog(10)
+    Result = RoughNaturalLog((10 + Zero));
+    Check(AbsoluteValue(Result - 2.302585) <= 0.02, 60, "math: RoughNaturalLog(10)");
+}
+
+void Checks6() "Checks 7"
+{
+    // #61  math: PreciseNaturalLog(10)
+    Result = PreciseNaturalLog((10 + Zero));
+    Check(AbsoluteValue(Result - 2.302585) <= 0.01, 61, "math: PreciseNaturalLog(10)");
+    // #62  math: Logarithm(1000)
+    Result = Logarithm((1000 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.01, 62, "math: Logarithm(1000)");
+    // #63  math: Logarithm(8, 2)
+    Result = Logarithm((8 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.01, 63, "math: Logarithm(8, 2)");
+    // #64  math: SmoothStep(0.5)
+    Result = SmoothStep((0.5 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 64, "math: SmoothStep(0.5)");
+    // #65  math: SmoothStep(0.25)
+    Result = SmoothStep((0.25 + Zero));
+    Check(AbsoluteValue(Result - 0.15625) <= 0.001, 65, "math: SmoothStep(0.25)");
+    // #66  math: EaseIn(0.5)
+    Result = EaseIn((0.5 + Zero));
+    Check(AbsoluteValue(Result - 0.25) <= 0.001, 66, "math: EaseIn(0.5)");
+    // #67  math: EaseOut(0.5)
+    Result = EaseOut((0.5 + Zero));
+    Check(AbsoluteValue(Result - 0.75) <= 0.001, 67, "math: EaseOut(0.5)");
+    // #68  math: EaseInOut(0.25)
+    Result = EaseInOut((0.25 + Zero));
+    Check(AbsoluteValue(Result - 0.146447) <= 0.001, 68, "math: EaseInOut(0.25)");
+    // #69  math: EaseOutBack(0.5)
+    Result = EaseOutBack((0.5 + Zero));
+    Check(AbsoluteValue(Result - 1.087697) <= 0.001088, 69, "math: EaseOutBack(0.5)");
+    // #70  math: EaseOutBack(1)
+    Result = EaseOutBack((1 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 70, "math: EaseOutBack(1)");
+}
+
+void Checks7() "Checks 8"
+{
+    // #71  math: EulersNumber
+    Result = EulersNumber;
+    Check(AbsoluteValue(Result - 2.718282) <= 0.002718, 71, "math: EulersNumber");
+    // #72  random: RandomChance(100)
+    Result = RandomChance((100 + Zero));
+    Check(Result == true, 72, "random: RandomChance(100)");
+    // #73  random: RandomChance(0)
+    Result = RandomChance((0 + Zero));
+    Check(Result == false, 73, "random: RandomChance(0)");
+    // #74  random: RandomIntegerExcept(1, 3, 2) != 2
+    Result = RandomIntegerExcept((1 + Zero), (3 + Zero), (2 + Zero)) != (2 + Zero);
+    Check(Result == true, 74, "random: RandomIntegerExcept(1, 3, 2) != 2");
+    // #75  random: IsBetween(RandomIntegerExcept(1, 3, 2), 1, 3)
+    Result = IsBetween(RandomIntegerExcept((1 + Zero), (3 + Zero), (2 + Zero)), (1 + Zero), (3 + Zero));
+    Check(Result == true, 75, "random: IsBetween(RandomIntegerExcept(1, 3, 2), 1, 3)");
+    // #76  random: FlatDistanceBetween(RandomPointInCircle(Vector(0, 0, 0), 5), Vector(0, 0, 0)) <= 5.001
+    Result = FlatDistanceBetween(RandomPointInCircle(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero))) <= (5.001 + Zero);
+    Check(Result == true, 76, "random: FlatDistanceBetween(RandomPointInCircle(Vector(0, 0, 0), 5)...");
+    // #77  random: FlatDistanceBetween(RandomPointOnCircle(Vector(0, 0, 0), 5), Vector(0, 0, 0))
+    Result = FlatDistanceBetween(RandomPointOnCircle(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 77, "random: FlatDistanceBetween(RandomPointOnCircle(Vector(0, 0, 0), 5)...");
+    // #78  random: IsBetween(FlatDistanceBetween(RandomPointInRing(Vector(0, 0, 0), 2, 4), Vector(0, 0, 0)), 1.999, 4.001)
+    Result = IsBetween(FlatDistanceBetween(RandomPointInRing(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero), (4 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero))), (1.999 + Zero), (4.001 + Zero));
+    Check(Result == true, 78, "random: IsBetween(FlatDistanceBetween(RandomPointInRing(Vector(0, 0...");
+    // #79  random: DistanceBetween(RandomPointInSphere(Vector(0, 0, 0), 3), Vector(0, 0, 0)) <= 3.001
+    Result = DistanceBetween(RandomPointInSphere(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (3 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero))) <= (3.001 + Zero);
+    Check(Result == true, 79, "random: DistanceBetween(RandomPointInSphere(Vector(0, 0, 0), 3), Ve...");
+    // #80  random: IsInsideBox(RandomPointInBox(Vector(0, 0, 0), Vector(2, 2, 2)), Vector(0, 0, 0), Vector(2, 2, 2))
+    Result = IsInsideBox(RandomPointInBox(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (2 + Zero), (2 + Zero))), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (2 + Zero), (2 + Zero)));
+    Check(Result == true, 80, "random: IsInsideBox(RandomPointInBox(Vector(0, 0, 0), Vector(2, 2, ...");
+}
+
+void Checks8() "Checks 9"
+{
+    // #81  random: MagnitudeOf(RandomDirection())
+    Result = MagnitudeOf(RandomDirection());
+    Check(AbsoluteValue(Result - 1) <= 0.001, 81, "random: MagnitudeOf(RandomDirection())");
+    // #82  random: YOf(RandomFlatDirection())
+    Result = YOf(RandomFlatDirection());
+    Check(AbsoluteValue(Result - 0) <= 0.001, 82, "random: YOf(RandomFlatDirection())");
+    // #83  random: AngleBetweenDirections(RandomDirectionNear(Forward(), 10), Forward()) <= 15
+    Result = AngleBetweenDirections(RandomDirectionNear((Forward() + ZeroVector), (10 + Zero)), (Forward() + ZeroVector)) <= (15 + Zero);
+    Check(Result == true, 83, "random: AngleBetweenDirections(RandomDirectionNear(Forward(), 10), ...");
+    // #84  random: RandomWeightedIndex([0, 5, 0])
+    Result = RandomWeightedIndex([(0 + Zero), (5 + Zero), (0 + Zero)]);
+    Check(AbsoluteValue(Result - 1) <= 0.001, 84, "random: RandomWeightedIndex([0, 5, 0])");
+    // #85  random: RandomWeightedValue(["a", "b", "c"], [0, 0, 3])
+    Result = RandomWeightedValue(["a", "b", "c"], [(0 + Zero), (0 + Zero), (3 + Zero)]);
+    Check(Result == "c", 85, "random: RandomWeightedValue(['a', 'b', 'c'], [0, 0, 3])");
+    // #86  time: SecondsSince(TotalTimeElapsed() - 5)
+    Result = SecondsSince(TotalTimeElapsed() - (5 + Zero));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 86, "time: SecondsSince(TotalTimeElapsed() - 5)");
+    // #87  time: SecondsUntil(TotalTimeElapsed() + 3)
+    Result = SecondsUntil(TotalTimeElapsed() + (3 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 87, "time: SecondsUntil(TotalTimeElapsed() + 3)");
+    // #88  time: HasPassed(TotalTimeElapsed() - 1)
+    Result = HasPassed(TotalTimeElapsed() - (1 + Zero));
+    Check(Result == true, 88, "time: HasPassed(TotalTimeElapsed() - 1)");
+    // #89  time: IsCooldownReady(TotalTimeElapsed() - 2, 5)
+    Result = IsCooldownReady(TotalTimeElapsed() - (2 + Zero), (5 + Zero));
+    Check(Result == false, 89, "time: IsCooldownReady(TotalTimeElapsed() - 2, 5)");
+    // #90  time: CooldownLeft(TotalTimeElapsed() - 2, 5)
+    Result = CooldownLeft(TotalTimeElapsed() - (2 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 90, "time: CooldownLeft(TotalTimeElapsed() - 2, 5)");
+}
+
+void Checks9() "Checks 10"
+{
+    // #91  time: CooldownCharge(TotalTimeElapsed() - 2, 8)
+    Result = CooldownCharge(TotalTimeElapsed() - (2 + Zero), (8 + Zero));
+    Check(AbsoluteValue(Result - 0.25) <= 0.001, 91, "time: CooldownCharge(TotalTimeElapsed() - 2, 8)");
+    // #92  time: TimeProgress(TotalTimeElapsed() - 1, 4)
+    Result = TimeProgress(TotalTimeElapsed() - (1 + Zero), (4 + Zero));
+    Check(AbsoluteValue(Result - 0.25) <= 0.001, 92, "time: TimeProgress(TotalTimeElapsed() - 1, 4)");
+    // #93  time: TimeRemaining(TotalTimeElapsed() - 1, 4)
+    Result = TimeRemaining(TotalTimeElapsed() - (1 + Zero), (4 + Zero));
+    Check(AbsoluteValue(Result - 0.75) <= 0.001, 93, "time: TimeRemaining(TotalTimeElapsed() - 1, 4)");
+    // #94  time: TicksSince(TotalTimeElapsed() - 7, 2)
+    Result = TicksSince(TotalTimeElapsed() - (7 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 94, "time: TicksSince(TotalTimeElapsed() - 7, 2)");
+    // #95  arrays: IsArrayEmpty([])
+    Result = IsArrayEmpty([]);
+    Check(Result == true, 95, "arrays: IsArrayEmpty([])");
+    // #96  arrays: IsArrayEmpty([1])
+    Result = IsArrayEmpty([(1 + Zero)]);
+    Check(Result == false, 96, "arrays: IsArrayEmpty([1])");
+    // #97  arrays: LastIndexOf([4, 5, 6])
+    Result = LastIndexOf([(4 + Zero), (5 + Zero), (6 + Zero)]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 97, "arrays: LastIndexOf([4, 5, 6])");
+    // #98  arrays: WrappedValueInArray([10, 20, 30], 4)
+    Result = WrappedValueInArray([(10 + Zero), (20 + Zero), (30 + Zero)], (4 + Zero));
+    Check(AbsoluteValue(Result - 20) <= 0.02, 98, "arrays: WrappedValueInArray([10, 20, 30], 4)");
+    // #99  arrays: WrappedValueInArray([10, 20, 30], -1)
+    Result = WrappedValueInArray([(10 + Zero), (20 + Zero), (30 + Zero)], -(1 + Zero));
+    Check(AbsoluteValue(Result - 30) <= 0.03, 99, "arrays: WrappedValueInArray([10, 20, 30], -1)");
+    // #100  arrays: FirstValuesOf([1, 2, 3, 4], 2)
+    Result = FirstValuesOf([(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)], (2 + Zero));
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 2][CurrentArrayIndex()]) <= 0.001), 100, "arrays: FirstValuesOf([1, 2, 3, 4], 2)");
+}
+
+void Checks10() "Checks 11"
+{
+    // #101  arrays: LastValuesOf([1, 2, 3, 4], 2)
+    Result = LastValuesOf([(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)], (2 + Zero));
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [3, 4][CurrentArrayIndex()]) <= 0.001), 101, "arrays: LastValuesOf([1, 2, 3, 4], 2)");
+    // #102  arrays: IndexArray(4)
+    Result = IndexArray((4 + Zero));
+    Check(CountOf(Result) == 4 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [0, 1, 2, 3][CurrentArrayIndex()]) <= 0.001), 102, "arrays: IndexArray(4)");
+    // #103  arrays: NextValueInArray([5, 6, 7], 7)
+    Result = NextValueInArray([(5 + Zero), (6 + Zero), (7 + Zero)], (7 + Zero));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 103, "arrays: NextValueInArray([5, 6, 7], 7)");
+    // #104  arrays: PreviousValueInArray([5, 6, 7], 5)
+    Result = PreviousValueInArray([(5 + Zero), (6 + Zero), (7 + Zero)], (5 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 104, "arrays: PreviousValueInArray([5, 6, 7], 5)");
+    // #105  arrays: MaxInArray([3, 9, 4])
+    Result = MaxInArray([(3 + Zero), (9 + Zero), (4 + Zero)]);
+    Check(AbsoluteValue(Result - 9) <= 0.009, 105, "arrays: MaxInArray([3, 9, 4])");
+    // #106  arrays: MinInArray([3, 9, 4])
+    Result = MinInArray([(3 + Zero), (9 + Zero), (4 + Zero)]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 106, "arrays: MinInArray([3, 9, 4])");
+    // #107  arrays: CountOfValue([1, 2, 1, 1], 1)
+    Result = CountOfValue([(1 + Zero), (2 + Zero), (1 + Zero), (1 + Zero)], (1 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 107, "arrays: CountOfValue([1, 2, 1, 1], 1)");
+    // #108  arrays: UniqueValuesOf([1, 2, 1, 3, 2])
+    Result = UniqueValuesOf([(1 + Zero), (2 + Zero), (1 + Zero), (3 + Zero), (2 + Zero)]);
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 2, 3][CurrentArrayIndex()]) <= 0.001), 108, "arrays: UniqueValuesOf([1, 2, 1, 3, 2])");
+    // #109  arrays: ValuesInBoth([1, 2, 3, 4], [2, 4, 6])
+    Result = ValuesInBoth([(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)], [(2 + Zero), (4 + Zero), (6 + Zero)]);
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [2, 4][CurrentArrayIndex()]) <= 0.001), 109, "arrays: ValuesInBoth([1, 2, 3, 4], [2, 4, 6])");
+    // #110  arrays: ValuesNotIn([1, 2, 3, 4], [2, 4])
+    Result = ValuesNotIn([(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)], [(2 + Zero), (4 + Zero)]);
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 3][CurrentArrayIndex()]) <= 0.001), 110, "arrays: ValuesNotIn([1, 2, 3, 4], [2, 4])");
+}
+
+void Checks11() "Checks 12"
+{
+    // #111  arrays: ArrayContainsAll([1, 2, 3], [3, 1])
+    Result = ArrayContainsAll([(1 + Zero), (2 + Zero), (3 + Zero)], [(3 + Zero), (1 + Zero)]);
+    Check(Result == true, 111, "arrays: ArrayContainsAll([1, 2, 3], [3, 1])");
+    // #112  arrays: ArrayContainsAll([1, 2], [2, 5])
+    Result = ArrayContainsAll([(1 + Zero), (2 + Zero)], [(2 + Zero), (5 + Zero)]);
+    Check(Result == false, 112, "arrays: ArrayContainsAll([1, 2], [2, 5])");
+    // #113  arrays: ReversedArray([1, 2, 3])
+    Result = ReversedArray([(1 + Zero), (2 + Zero), (3 + Zero)]);
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [3, 2, 1][CurrentArrayIndex()]) <= 0.001), 113, "arrays: ReversedArray([1, 2, 3])");
+    // #114  arrays: RotatedArray([1, 2, 3, 4], 1)
+    Result = RotatedArray([(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)], (1 + Zero));
+    Check(CountOf(Result) == 4 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [2, 3, 4, 1][CurrentArrayIndex()]) <= 0.001), 114, "arrays: RotatedArray([1, 2, 3, 4], 1)");
+    // #115  arrays: ArrayWithoutIndex([5, 6, 7], 1)
+    Result = ArrayWithoutIndex([(5 + Zero), (6 + Zero), (7 + Zero)], (1 + Zero));
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [5, 7][CurrentArrayIndex()]) <= 0.001), 115, "arrays: ArrayWithoutIndex([5, 6, 7], 1)");
+    // #116  arrays: ArrayWithInsertedValue([1, 2, 4], 2, 3)
+    Result = ArrayWithInsertedValue([(1 + Zero), (2 + Zero), (4 + Zero)], (2 + Zero), (3 + Zero));
+    Check(CountOf(Result) == 4 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 2, 3, 4][CurrentArrayIndex()]) <= 0.001), 116, "arrays: ArrayWithInsertedValue([1, 2, 4], 2, 3)");
+    // #117  arrays: ArrayWithReplacedValue([1, 2, 3], 0, 9)
+    Result = ArrayWithReplacedValue([(1 + Zero), (2 + Zero), (3 + Zero)], (0 + Zero), (9 + Zero));
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [9, 2, 3][CurrentArrayIndex()]) <= 0.001), 117, "arrays: ArrayWithReplacedValue([1, 2, 3], 0, 9)");
+    // #118  arrays: FirstIndexWhere([4, 7, 9, 12], ArrayElement() > 8)
+    Result = FirstIndexWhere([(4 + Zero), (7 + Zero), (9 + Zero), (12 + Zero)], ArrayElement() > (8 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 118, "arrays: FirstIndexWhere([4, 7, 9, 12], ArrayElement() > 8)");
+    // #119  arrays: CountWhere([4, 7, 9, 12], ArrayElement() % 2 == 0)
+    Result = CountWhere([(4 + Zero), (7 + Zero), (9 + Zero), (12 + Zero)], ArrayElement() % (2 + Zero) == (0 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 119, "arrays: CountWhere([4, 7, 9, 12], ArrayElement() % 2 == 0)");
+    // #120  vectors: FlatVector(Vector(1, 2, 3))
+    Result = FlatVector(Vector((1 + Zero), (2 + Zero), (3 + Zero)));
+    Check(DistanceBetween(Result, Vector(1, 0, 3)) <= 0.003162, 120, "vectors: FlatVector(Vector(1, 2, 3))");
+}
+
+void Checks12() "Checks 13"
+{
+    // #121  vectors: FlatDistanceBetween(Vector(0, 5, 0), Vector(3, 0, 4))
+    Result = FlatDistanceBetween(Vector((0 + Zero), (5 + Zero), (0 + Zero)), Vector((3 + Zero), (0 + Zero), (4 + Zero)));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 121, "vectors: FlatDistanceBetween(Vector(0, 5, 0), Vector(3, 0, 4))");
+    // #122  vectors: FlatDirectionTowards(Vector(0, 0, 0), Vector(0, 9, 5))
+    Result = FlatDirectionTowards(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (9 + Zero), (5 + Zero)));
+    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 122, "vectors: FlatDirectionTowards(Vector(0, 0, 0), Vector(0, 9, 5))");
+    // #123  vectors: HeightDifferenceBetween(Vector(0, 2, 0), Vector(0, 7, 0))
+    Result = HeightDifferenceBetween(Vector((0 + Zero), (2 + Zero), (0 + Zero)), Vector((0 + Zero), (7 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - 5) <= 0.005, 123, "vectors: HeightDifferenceBetween(Vector(0, 2, 0), Vector(0, 7, 0))");
+    // #124  vectors: VectorWithX(Vector(1, 2, 3), 9)
+    Result = VectorWithX(Vector((1 + Zero), (2 + Zero), (3 + Zero)), (9 + Zero));
+    Check(DistanceBetween(Result, Vector(9, 2, 3)) <= 0.009695, 124, "vectors: VectorWithX(Vector(1, 2, 3), 9)");
+    // #125  vectors: VectorWithY(Vector(1, 2, 3), 9)
+    Result = VectorWithY(Vector((1 + Zero), (2 + Zero), (3 + Zero)), (9 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 9, 3)) <= 0.009539, 125, "vectors: VectorWithY(Vector(1, 2, 3), 9)");
+    // #126  vectors: VectorWithZ(Vector(1, 2, 3), 9)
+    Result = VectorWithZ(Vector((1 + Zero), (2 + Zero), (3 + Zero)), (9 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 9)) <= 0.009274, 126, "vectors: VectorWithZ(Vector(1, 2, 3), 9)");
+    // #127  vectors: MidpointBetween(Vector(0, 0, 0), Vector(4, 2, 6))
+    Result = MidpointBetween(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((4 + Zero), (2 + Zero), (6 + Zero)));
+    Check(DistanceBetween(Result, Vector(2, 1, 3)) <= 0.003742, 127, "vectors: MidpointBetween(Vector(0, 0, 0), Vector(4, 2, 6))");
+    // #128  vectors: LerpVector(Vector(0, 0, 0), Vector(10, 0, 0), 0.3)
+    Result = LerpVector(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (0.3 + Zero));
+    Check(DistanceBetween(Result, Vector(3, 0, 0)) <= 0.003, 128, "vectors: LerpVector(Vector(0, 0, 0), Vector(10, 0, 0), 0.3)");
+    // #129  vectors: VectorMovedTowards(Vector(0, 0, 0), Vector(10, 0, 0), 4)
+    Result = VectorMovedTowards(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (4 + Zero));
+    Check(DistanceBetween(Result, Vector(4, 0, 0)) <= 0.004, 129, "vectors: VectorMovedTowards(Vector(0, 0, 0), Vector(10, 0, 0), 4)");
+    // #130  vectors: VectorMovedTowards(Vector(0, 0, 0), Vector(10, 0, 0), 20)
+    Result = VectorMovedTowards(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (20 + Zero));
+    Check(DistanceBetween(Result, Vector(10, 0, 0)) <= 0.01, 130, "vectors: VectorMovedTowards(Vector(0, 0, 0), Vector(10, 0, 0), 20)");
+}
+
+void Checks13() "Checks 14"
+{
+    // #131  vectors: VectorWithLength(Vector(3, 0, 4), 10)
+    Result = VectorWithLength(Vector((3 + Zero), (0 + Zero), (4 + Zero)), (10 + Zero));
+    Check(DistanceBetween(Result, Vector(6, 0, 8)) <= 0.01, 131, "vectors: VectorWithLength(Vector(3, 0, 4), 10)");
+    // #132  vectors: VectorWithMaxLength(Vector(3, 0, 4), 2)
+    Result = VectorWithMaxLength(Vector((3 + Zero), (0 + Zero), (4 + Zero)), (2 + Zero));
+    Check(DistanceBetween(Result, Vector(1.2, 0, 1.6)) <= 0.002, 132, "vectors: VectorWithMaxLength(Vector(3, 0, 4), 2)");
+    // #133  vectors: VectorWithMaxLength(Vector(3, 0, 4), 10)
+    Result = VectorWithMaxLength(Vector((3 + Zero), (0 + Zero), (4 + Zero)), (10 + Zero));
+    Check(DistanceBetween(Result, Vector(3, 0, 4)) <= 0.005, 133, "vectors: VectorWithMaxLength(Vector(3, 0, 4), 10)");
+    // #134  vectors: VectorSnappedToGrid(Vector(1.2, 2.7, -0.4), 0.5)
+    Result = VectorSnappedToGrid(Vector((1.2 + Zero), (2.7 + Zero), -(0.4 + Zero)), (0.5 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2.5, -0.5)) <= 0.002739, 134, "vectors: VectorSnappedToGrid(Vector(1.2, 2.7, -0.4), 0.5)");
+    // #135  vectors: YawOf(Forward())
+    Result = YawOf((Forward() + ZeroVector));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 135, "vectors: YawOf(Forward())");
+    // #136  vectors: PitchOf(Forward())
+    Result = PitchOf((Forward() + ZeroVector));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 136, "vectors: PitchOf(Forward())");
+    // #137  vectors: DirectionFromYaw(0)
+    Result = DirectionFromYaw((0 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 137, "vectors: DirectionFromYaw(0)");
+    // #138  vectors: AbsoluteValue(XOf(TurnedFlatDirection(Forward(), 90)))
+    Result = AbsoluteValue(XOf(TurnedFlatDirection((Forward() + ZeroVector), (90 + Zero))));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 138, "vectors: AbsoluteValue(XOf(TurnedFlatDirection(Forward(), 90)))");
+    // #139  vectors: DirectionFromYaw(YawOf(Vector(3, 0, 4)))
+    Result = DirectionFromYaw(YawOf(Vector((3 + Zero), (0 + Zero), (4 + Zero))));
+    Check(DistanceBetween(Result, Vector(0.6, 0, 0.8)) <= 0.001, 139, "vectors: DirectionFromYaw(YawOf(Vector(3, 0, 4)))");
+    // #140  vectors: VectorRotatedAroundUp(Vector(0, 0, 2), 180)
+    Result = VectorRotatedAroundUp(Vector((0 + Zero), (0 + Zero), (2 + Zero)), (180 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, -2)) <= 0.002, 140, "vectors: VectorRotatedAroundUp(Vector(0, 0, 2), 180)");
+}
+
+void Checks14() "Checks 15"
+{
+    // #141  vectors: RightOf(Forward())
+    Result = RightOf((Forward() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(-1, 0, 0)) <= 0.001, 141, "vectors: RightOf(Forward())");
+    // #142  vectors: LeftOf(Forward())
+    Result = LeftOf((Forward() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 142, "vectors: LeftOf(Forward())");
+    // #143  vectors: AngleBetweenDirections(Forward(), Left())
+    Result = AngleBetweenDirections((Forward() + ZeroVector), (Left() + ZeroVector));
+    Check(AbsoluteValue(Result - 90) <= 0.09, 143, "vectors: AngleBetweenDirections(Forward(), Left())");
+    // #144  vectors: AngleBetweenDirections(Forward(), Backward())
+    Result = AngleBetweenDirections((Forward() + ZeroVector), (Backward() + ZeroVector));
+    Check(AbsoluteValue(Result - 180) <= 0.18, 144, "vectors: AngleBetweenDirections(Forward(), Backward())");
+    // #145  vectors: ReflectedVector(Vector(1, -1, 0), Up())
+    Result = ReflectedVector(Vector((1 + Zero), -(1 + Zero), (0 + Zero)), (Up() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(1, 1, 0)) <= 0.001414, 145, "vectors: ReflectedVector(Vector(1, -1, 0), Up())");
+    // #146  vectors: VectorProjectedOnto(Vector(3, 4, 0), Left())
+    Result = VectorProjectedOnto(Vector((3 + Zero), (4 + Zero), (0 + Zero)), (Left() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(3, 0, 0)) <= 0.003, 146, "vectors: VectorProjectedOnto(Vector(3, 4, 0), Left())");
+    // #147  vectors: VectorProjectedOnPlane(Vector(3, 4, 0), Up())
+    Result = VectorProjectedOnPlane(Vector((3 + Zero), (4 + Zero), (0 + Zero)), (Up() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(3, 0, 0)) <= 0.003, 147, "vectors: VectorProjectedOnPlane(Vector(3, 4, 0), Up())");
+    // #148  zones: IsInsideCircle(Vector(3, 9, 4), Vector(0, 0, 0), 5)
+    Result = IsInsideCircle(Vector((3 + Zero), (9 + Zero), (4 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero));
+    Check(Result == true, 148, "zones: IsInsideCircle(Vector(3, 9, 4), Vector(0, 0, 0), 5)");
+    // #149  zones: IsInsideCircle(Vector(3, 0, 4.1), Vector(0, 0, 0), 5)
+    Result = IsInsideCircle(Vector((3 + Zero), (0 + Zero), (4.1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero));
+    Check(Result == false, 149, "zones: IsInsideCircle(Vector(3, 0, 4.1), Vector(0, 0, 0), 5)");
+    // #150  zones: IsInsideRing(Vector(4, 0, 0), Vector(0, 0, 0), 3, 5)
+    Result = IsInsideRing(Vector((4 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (3 + Zero), (5 + Zero));
+    Check(Result == true, 150, "zones: IsInsideRing(Vector(4, 0, 0), Vector(0, 0, 0), 3, 5)");
+}
+
+void Checks15() "Checks 16"
+{
+    // #151  zones: IsInsideRing(Vector(2, 0, 0), Vector(0, 0, 0), 3, 5)
+    Result = IsInsideRing(Vector((2 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (3 + Zero), (5 + Zero));
+    Check(Result == false, 151, "zones: IsInsideRing(Vector(2, 0, 0), Vector(0, 0, 0), 3, 5)");
+    // #152  zones: IsInsideSphere(Vector(0, 4, 3), Vector(0, 0, 0), 5)
+    Result = IsInsideSphere(Vector((0 + Zero), (4 + Zero), (3 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero));
+    Check(Result == true, 152, "zones: IsInsideSphere(Vector(0, 4, 3), Vector(0, 0, 0), 5)");
+    // #153  zones: IsInsideSphere(Vector(0, 4, 3.1), Vector(0, 0, 0), 5)
+    Result = IsInsideSphere(Vector((0 + Zero), (4 + Zero), (3.1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero));
+    Check(Result == false, 153, "zones: IsInsideSphere(Vector(0, 4, 3.1), Vector(0, 0, 0), 5)");
+    // #154  zones: IsInsideBox(Vector(1, 1, 1), Vector(0, 0, 0), Vector(2, 2, 2))
+    Result = IsInsideBox(Vector((1 + Zero), (1 + Zero), (1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (2 + Zero), (2 + Zero)));
+    Check(Result == true, 154, "zones: IsInsideBox(Vector(1, 1, 1), Vector(0, 0, 0), Vector(2, 2, 2))");
+    // #155  zones: IsInsideBox(Vector(3, 1, 1), Vector(0, 0, 0), Vector(2, 2, 2))
+    Result = IsInsideBox(Vector((3 + Zero), (1 + Zero), (1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (2 + Zero), (2 + Zero)));
+    Check(Result == false, 155, "zones: IsInsideBox(Vector(3, 1, 1), Vector(0, 0, 0), Vector(2, 2, 2))");
+    // #156  zones: IsInsideCylinder(Vector(1, 1.5, 0), Vector(0, 0, 0), 2, 3)
+    Result = IsInsideCylinder(Vector((1 + Zero), (1.5 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero), (3 + Zero));
+    Check(Result == true, 156, "zones: IsInsideCylinder(Vector(1, 1.5, 0), Vector(0, 0, 0), 2, 3)");
+    // #157  zones: IsInsideCylinder(Vector(1, 4, 0), Vector(0, 0, 0), 2, 3)
+    Result = IsInsideCylinder(Vector((1 + Zero), (4 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero), (3 + Zero));
+    Check(Result == false, 157, "zones: IsInsideCylinder(Vector(1, 4, 0), Vector(0, 0, 0), 2, 3)");
+    // #158  zones: IsInsideCorridor(Vector(5, 0, 1), Vector(0, 0, 0), Vector(10, 0, 0), 1.5)
+    Result = IsInsideCorridor(Vector((5 + Zero), (0 + Zero), (1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (1.5 + Zero));
+    Check(Result == true, 158, "zones: IsInsideCorridor(Vector(5, 0, 1), Vector(0, 0, 0), Vector(10...");
+    // #159  zones: IsInsideCorridor(Vector(5, 0, 2), Vector(0, 0, 0), Vector(10, 0, 0), 1.5)
+    Result = IsInsideCorridor(Vector((5 + Zero), (0 + Zero), (2 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (1.5 + Zero));
+    Check(Result == false, 159, "zones: IsInsideCorridor(Vector(5, 0, 2), Vector(0, 0, 0), Vector(10...");
+    // #160  zones: ClosestPointOnSegment(Vector(5, 3, 0), Vector(0, 0, 0), Vector(10, 0, 0))
+    Result = ClosestPointOnSegment(Vector((5 + Zero), (3 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)));
+    Check(DistanceBetween(Result, Vector(5, 0, 0)) <= 0.005, 160, "zones: ClosestPointOnSegment(Vector(5, 3, 0), Vector(0, 0, 0), Vect...");
+}
+
+void Checks16() "Checks 17"
+{
+    // #161  zones: ClosestPointOnSegment(Vector(15, 3, 0), Vector(0, 0, 0), Vector(10, 0, 0))
+    Result = ClosestPointOnSegment(Vector((15 + Zero), (3 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)));
+    Check(DistanceBetween(Result, Vector(10, 0, 0)) <= 0.01, 161, "zones: ClosestPointOnSegment(Vector(15, 3, 0), Vector(0, 0, 0), Vec...");
+    // #162  zones: DistanceToSegment(Vector(5, 3, 0), Vector(0, 0, 0), Vector(10, 0, 0))
+    Result = DistanceToSegment(Vector((5 + Zero), (3 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 162, "zones: DistanceToSegment(Vector(5, 3, 0), Vector(0, 0, 0), Vector(1...");
+    // #163  zones: ClampedInsideBox(Vector(5, -1, 1), Vector(0, 0, 0), Vector(2, 2, 2))
+    Result = ClampedInsideBox(Vector((5 + Zero), -(1 + Zero), (1 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (2 + Zero), (2 + Zero)));
+    Check(DistanceBetween(Result, Vector(2, 0, 1)) <= 0.002236, 163, "zones: ClampedInsideBox(Vector(5, -1, 1), Vector(0, 0, 0), Vector(2...");
+    // #164  zones: ClampedInsideCircle(Vector(10, 2, 0), Vector(0, 0, 0), 5)
+    Result = ClampedInsideCircle(Vector((10 + Zero), (2 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (5 + Zero));
+    Check(DistanceBetween(Result, Vector(5, 2, 0)) <= 0.005385, 164, "zones: ClampedInsideCircle(Vector(10, 2, 0), Vector(0, 0, 0), 5)");
+    // #165  paths: PointOnArc(Vector(0, 0, 0), Vector(10, 0, 0), 4, 0.5)
+    Result = PointOnArc(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (4 + Zero), (0.5 + Zero));
+    Check(DistanceBetween(Result, Vector(5, 4, 0)) <= 0.006403, 165, "paths: PointOnArc(Vector(0, 0, 0), Vector(10, 0, 0), 4, 0.5)");
+    // #166  paths: PointOnBezier(Vector(0, 0, 0), Vector(5, 10, 0), Vector(10, 0, 0), 0.5)
+    Result = PointOnBezier(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (10 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (0.5 + Zero));
+    Check(DistanceBetween(Result, Vector(5, 5, 0)) <= 0.007071, 166, "paths: PointOnBezier(Vector(0, 0, 0), Vector(5, 10, 0), Vector(10, ...");
+    // #167  paths: PointOnCubicBezier(Vector(0, 0, 0), Vector(0, 10, 0), Vector(10, 10, 0), Vector(10, 0, 0), 0.5)
+    Result = PointOnCubicBezier(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (10 + Zero), (0 + Zero)), Vector((10 + Zero), (10 + Zero), (0 + Zero)), Vector((10 + Zero), (0 + Zero), (0 + Zero)), (0.5 + Zero));
+    Check(DistanceBetween(Result, Vector(5, 7.5, 0)) <= 0.009014, 167, "paths: PointOnCubicBezier(Vector(0, 0, 0), Vector(0, 10, 0), Vector...");
+    // #168  paths: PointOnCircle(Vector(0, 0, 0), 2, 0)
+    Result = PointOnCircle(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero), (0 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 2)) <= 0.002, 168, "paths: PointOnCircle(Vector(0, 0, 0), 2, 0)");
+    // #169  paths: SpotSpreadAround(Vector(0, 0, 0), 0, 4, 3)
+    Result = SpotSpreadAround(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (0 + Zero), (4 + Zero), (3 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 3)) <= 0.003, 169, "paths: SpotSpreadAround(Vector(0, 0, 0), 0, 4, 3)");
+    // #170  paths: SpotInGrid(Vector(0, 0, 0), 4, 3, 2)
+    Result = SpotInGrid(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (4 + Zero), (3 + Zero), (2 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 2)) <= 0.002, 170, "paths: SpotInGrid(Vector(0, 0, 0), 4, 3, 2)");
+}
+
+void Checks17() "Checks 18"
+{
+    // #171  paths: RailSegmentAt([0, 5, 12], 7)
+    Result = RailSegmentAt([(0 + Zero), (5 + Zero), (12 + Zero)], (7 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 171, "paths: RailSegmentAt([0, 5, 12], 7)");
+    // #172  paths: RailLength([0, 5, 12])
+    Result = RailLength([(0 + Zero), (5 + Zero), (12 + Zero)]);
+    Check(AbsoluteValue(Result - 12) <= 0.012, 172, "paths: RailLength([0, 5, 12])");
+    // #173  paths: RailProgressAt([0, 5, 12], 6)
+    Result = RailProgressAt([(0 + Zero), (5 + Zero), (12 + Zero)], (6 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 173, "paths: RailProgressAt([0, 5, 12], 6)");
+    // #174  paths: PointOnRail([Vector(0, 0, 0), Vector(5, 0, 0), Vector(5, 0, 7)], [0, 5, 12], 8)
+    Result = PointOnRail([Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (0 + Zero), (7 + Zero))], [(0 + Zero), (5 + Zero), (12 + Zero)], (8 + Zero));
+    Check(DistanceBetween(Result, Vector(5, 0, 3)) <= 0.005831, 174, "paths: PointOnRail([Vector(0, 0, 0), Vector(5, 0, 0), Vector(5, 0, ...");
+    // #175  paths: RailDirectionAt([Vector(0, 0, 0), Vector(5, 0, 0), Vector(5, 0, 7)], [0, 5, 12], 8)
+    Result = RailDirectionAt([Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (0 + Zero), (7 + Zero))], [(0 + Zero), (5 + Zero), (12 + Zero)], (8 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 175, "paths: RailDirectionAt([Vector(0, 0, 0), Vector(5, 0, 0), Vector(5,...");
+    // #176  grid: CellIndex(2, 3, 5)
+    Result = CellIndex((2 + Zero), (3 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 17) <= 0.017, 176, "grid: CellIndex(2, 3, 5)");
+    // #177  grid: ColumnOfCell(17, 5)
+    Result = ColumnOfCell((17 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 177, "grid: ColumnOfCell(17, 5)");
+    // #178  grid: RowOfCell(17, 5)
+    Result = RowOfCell((17 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 178, "grid: RowOfCell(17, 5)");
+    // #179  grid: IsInsideGrid(4, 0, 5, 5)
+    Result = IsInsideGrid((4 + Zero), (0 + Zero), (5 + Zero), (5 + Zero));
+    Check(Result == true, 179, "grid: IsInsideGrid(4, 0, 5, 5)");
+    // #180  grid: IsInsideGrid(5, 0, 5, 5)
+    Result = IsInsideGrid((5 + Zero), (0 + Zero), (5 + Zero), (5 + Zero));
+    Check(Result == false, 180, "grid: IsInsideGrid(5, 0, 5, 5)");
+}
+
+void Checks18() "Checks 19"
+{
+    // #181  grid: IsInsideGrid(-1, 2, 5, 5)
+    Result = IsInsideGrid(-(1 + Zero), (2 + Zero), (5 + Zero), (5 + Zero));
+    Check(Result == false, 181, "grid: IsInsideGrid(-1, 2, 5, 5)");
+    // #182  grid: CellValue([0, 1, 2, 3, 4, 5], 1, 1, 3)
+    Result = CellValue([(0 + Zero), (1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero), (5 + Zero)], (1 + Zero), (1 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 4) <= 0.004, 182, "grid: CellValue([0, 1, 2, 3, 4, 5], 1, 1, 3)");
+    // #183  grid: BoardRow([0, 1, 2, 3, 4, 5], 1, 3)
+    Result = BoardRow([(0 + Zero), (1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero), (5 + Zero)], (1 + Zero), (3 + Zero));
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [3, 4, 5][CurrentArrayIndex()]) <= 0.001), 183, "grid: BoardRow([0, 1, 2, 3, 4, 5], 1, 3)");
+    // #184  grid: IsLineOf([1, 1, 1, 0, 2, 0, 0, 0, 2], 3, 3, 0, 0, 1, 0, 3, 1)
+    Result = IsLineOf([(1 + Zero), (1 + Zero), (1 + Zero), (0 + Zero), (2 + Zero), (0 + Zero), (0 + Zero), (0 + Zero), (2 + Zero)], (3 + Zero), (3 + Zero), (0 + Zero), (0 + Zero), (1 + Zero), (0 + Zero), (3 + Zero), (1 + Zero));
+    Check(Result == true, 184, "grid: IsLineOf([1, 1, 1, 0, 2, 0, 0, 0, 2], 3, 3, 0, 0, 1, 0, 3, 1)");
+    // #185  grid: IsLineOf([1, 1, 1, 0, 2, 0, 0, 0, 2], 3, 3, 0, 0, 1, 1, 3, 1)
+    Result = IsLineOf([(1 + Zero), (1 + Zero), (1 + Zero), (0 + Zero), (2 + Zero), (0 + Zero), (0 + Zero), (0 + Zero), (2 + Zero)], (3 + Zero), (3 + Zero), (0 + Zero), (0 + Zero), (1 + Zero), (1 + Zero), (3 + Zero), (1 + Zero));
+    Check(Result == false, 185, "grid: IsLineOf([1, 1, 1, 0, 2, 0, 0, 0, 2], 3, 3, 0, 0, 1, 1, 3, 1)");
+    // #186  grid: IsRowFull([1, 1, 1, 0, 1, 0], 0, 3)
+    Result = IsRowFull([(1 + Zero), (1 + Zero), (1 + Zero), (0 + Zero), (1 + Zero), (0 + Zero)], (0 + Zero), (3 + Zero));
+    Check(Result == true, 186, "grid: IsRowFull([1, 1, 1, 0, 1, 0], 0, 3)");
+    // #187  grid: IsRowFull([1, 1, 1, 0, 1, 0], 1, 3)
+    Result = IsRowFull([(1 + Zero), (1 + Zero), (1 + Zero), (0 + Zero), (1 + Zero), (0 + Zero)], (1 + Zero), (3 + Zero));
+    Check(Result == false, 187, "grid: IsRowFull([1, 1, 1, 0, 1, 0], 1, 3)");
+    // #188  grid: CellPosition(Vector(0, 0, 0), 2, 3, 1.5, Left())
+    Result = CellPosition(Vector((0 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero), (3 + Zero), (1.5 + Zero), (Left() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(3, 4.5, 0)) <= 0.005408, 188, "grid: CellPosition(Vector(0, 0, 0), 2, 3, 1.5, Left())");
+    // #189  grid: CellAtPosition(Vector(0, 0, 0), Vector(3, 4.5, 0), 1.5, Left())
+    Result = CellAtPosition(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((3 + Zero), (4.5 + Zero), (0 + Zero)), (1.5 + Zero), (Left() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(2, 3, 0)) <= 0.003606, 189, "grid: CellAtPosition(Vector(0, 0, 0), Vector(3, 4.5, 0), 1.5, Left())");
+    // #190  grid: RotatedPieceOffset(Vector(1, 2, 0), 1)
+    Result = RotatedPieceOffset(Vector((1 + Zero), (2 + Zero), (0 + Zero)), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-2, 1, 0)) <= 0.002236, 190, "grid: RotatedPieceOffset(Vector(1, 2, 0), 1)");
+}
+
+void Checks19() "Checks 20"
+{
+    // #191  grid: RotatedPieceOffset(Vector(1, 2, 0), 2)
+    Result = RotatedPieceOffset(Vector((1 + Zero), (2 + Zero), (0 + Zero)), (2 + Zero));
+    Check(DistanceBetween(Result, Vector(-1, -2, 0)) <= 0.002236, 191, "grid: RotatedPieceOffset(Vector(1, 2, 0), 2)");
+    // #192  grid: RotatedPieceOffset(Vector(1, 2, 0), 4)
+    Result = RotatedPieceOffset(Vector((1 + Zero), (2 + Zero), (0 + Zero)), (4 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 0)) <= 0.002236, 192, "grid: RotatedPieceOffset(Vector(1, 2, 0), 4)");
+    // #193  bits: BitValue(5)
+    Result = BitValue((5 + Zero));
+    Check(AbsoluteValue(Result - 32) <= 0.032, 193, "bits: BitValue(5)");
+    // #194  bits: IsBitOn(5, 0)
+    Result = IsBitOn((5 + Zero), (0 + Zero));
+    Check(Result == true, 194, "bits: IsBitOn(5, 0)");
+    // #195  bits: IsBitOn(5, 1)
+    Result = IsBitOn((5 + Zero), (1 + Zero));
+    Check(Result == false, 195, "bits: IsBitOn(5, 1)");
+    // #196  bits: IsBitOn(5, 2)
+    Result = IsBitOn((5 + Zero), (2 + Zero));
+    Check(Result == true, 196, "bits: IsBitOn(5, 2)");
+    // #197  bits: WithBitOn(5, 1)
+    Result = WithBitOn((5 + Zero), (1 + Zero));
+    Check(AbsoluteValue(Result - 7) <= 0.007, 197, "bits: WithBitOn(5, 1)");
+    // #198  bits: WithBitOff(5, 2)
+    Result = WithBitOff((5 + Zero), (2 + Zero));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 198, "bits: WithBitOff(5, 2)");
+    // #199  bits: WithBitFlipped(5, 0)
+    Result = WithBitFlipped((5 + Zero), (0 + Zero));
+    Check(AbsoluteValue(Result - 4) <= 0.004, 199, "bits: WithBitFlipped(5, 0)");
+    // #200  bits: WithBit(0, 3, true)
+    Result = WithBit((0 + Zero), (3 + Zero), true);
+    Check(AbsoluteValue(Result - 8) <= 0.008, 200, "bits: WithBit(0, 3, true)");
+}
+
+void Checks20() "Checks 21"
+{
+    // #201  bits: NumberOfBitsOn(13)
+    Result = NumberOfBitsOn((13 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 201, "bits: NumberOfBitsOn(13)");
+    // #202  bits: BitsToBooleans(5, 4)
+    Result = BitsToBooleans((5 + Zero), (4 + Zero));
+    Check(CountOf(Result) == 4 && IsTrueForAll(Result, ArrayElement() == [true, false, true, false][CurrentArrayIndex()]), 202, "bits: BitsToBooleans(5, 4)");
+    // #203  bits: BitsFromBooleans([true, false, true, true])
+    Result = BitsFromBooleans([true, false, true, true]);
+    Check(AbsoluteValue(Result - 13) <= 0.013, 203, "bits: BitsFromBooleans([true, false, true, true])");
+    // #204  bits: BitField(675, 1, 4)
+    Result = BitField((675 + Zero), (1 + Zero), (4 + Zero));
+    Check(AbsoluteValue(Result - 10) <= 0.01, 204, "bits: BitField(675, 1, 4)");
+    // #205  bits: WithBitField(675, 1, 4, 5)
+    Result = WithBitField((675 + Zero), (1 + Zero), (4 + Zero), (5 + Zero));
+    Check(AbsoluteValue(Result - 595) <= 0.595, 205, "bits: WithBitField(675, 1, 4, 5)");
+    // #206  bits: PackedNumbers([3, 10, 2, 0, 0, 0], 4)
+    Result = PackedNumbers([(3 + Zero), (10 + Zero), (2 + Zero), (0 + Zero), (0 + Zero), (0 + Zero)], (4 + Zero));
+    Check(AbsoluteValue(Result - 675) <= 0.675, 206, "bits: PackedNumbers([3, 10, 2, 0, 0, 0], 4)");
+    // #207  bits: UnpackedNumbers(675, 3, 4)
+    Result = UnpackedNumbers((675 + Zero), (3 + Zero), (4 + Zero));
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [3, 10, 2][CurrentArrayIndex()]) <= 0.001), 207, "bits: UnpackedNumbers(675, 3, 4)");
+    // #208  text: TimeText(75)
+    Result = TimeText((75 + Zero));
+    Check(Result == "1:15", 208, "text: TimeText(75)");
+    // #209  text: TimeText(9)
+    Result = TimeText((9 + Zero));
+    Check(Result == "0:09", 209, "text: TimeText(9)");
+    // #210  text: CountdownText(74.2)
+    Result = CountdownText((74.2 + Zero));
+    Check(Result == "1:15", 210, "text: CountdownText(74.2)");
+}
+
+void Checks21() "Checks 22"
+{
+    // #211  text: StopwatchText(75.5)
+    Result = StopwatchText((75.5 + Zero));
+    Check(Result == "1:15.5", 211, "text: StopwatchText(75.5)");
+    // #212  text: SignedText(3)
+    Result = SignedText((3 + Zero));
+    Check(Result == "+3", 212, "text: SignedText(3)");
+    // #213  text: SignedText(-2)
+    Result = SignedText(-(2 + Zero));
+    Check(Result == "-2", 213, "text: SignedText(-2)");
+    // #214  text: ScoreToParText(0)
+    Result = ScoreToParText((0 + Zero));
+    Check(Result == "E", 214, "text: ScoreToParText(0)");
+    // #215  text: ScoreToParText(2)
+    Result = ScoreToParText((2 + Zero));
+    Check(Result == "+2", 215, "text: ScoreToParText(2)");
+    // #216  text: ZeroPaddedText(7, 3)
+    Result = ZeroPaddedText((7 + Zero), (3 + Zero));
+    Check(Result == "007", 216, "text: ZeroPaddedText(7, 3)");
+    // #217  text: ZeroPaddedText(42)
+    Result = ZeroPaddedText((42 + Zero));
+    Check(Result == "42", 217, "text: ZeroPaddedText(42)");
+    // #218  text: DecimalText(3.14159, 2)
+    Result = DecimalText((3.14159 + Zero), (2 + Zero));
+    Check(Result == "3.14", 218, "text: DecimalText(3.14159, 2)");
+    // #219  text: DecimalText(-2.5, 1)
+    Result = DecimalText(-(2.5 + Zero), (1 + Zero));
+    Check(Result == "-2.5", 219, "text: DecimalText(-2.5, 1)");
+    // #220  text: DecimalText(7, 2)
+    Result = DecimalText((7 + Zero), (2 + Zero));
+    Check(Result == "7.00", 220, "text: DecimalText(7, 2)");
+}
+
+void Checks22() "Checks 23"
+{
+    // #221  text: PluralText(1, "apple", "apples")
+    Result = PluralText((1 + Zero), "apple", "apples");
+    Check(Result == "1 apple", 221, "text: PluralText(1, 'apple', 'apples')");
+    // #222  text: PluralText(3, "apple", "apples")
+    Result = PluralText((3 + Zero), "apple", "apples");
+    Check(Result == "3 apples", 222, "text: PluralText(3, 'apple', 'apples')");
+    // #223  text: OrdinalText(1)
+    Result = OrdinalText((1 + Zero));
+    Check(Result == "1st", 223, "text: OrdinalText(1)");
+    // #224  text: OrdinalText(2)
+    Result = OrdinalText((2 + Zero));
+    Check(Result == "2nd", 224, "text: OrdinalText(2)");
+    // #225  text: OrdinalText(3)
+    Result = OrdinalText((3 + Zero));
+    Check(Result == "3rd", 225, "text: OrdinalText(3)");
+    // #226  text: OrdinalText(4)
+    Result = OrdinalText((4 + Zero));
+    Check(Result == "4th", 226, "text: OrdinalText(4)");
+    // #227  text: OrdinalText(11)
+    Result = OrdinalText((11 + Zero));
+    Check(Result == "11th", 227, "text: OrdinalText(11)");
+    // #228  text: OrdinalText(12)
+    Result = OrdinalText((12 + Zero));
+    Check(Result == "12th", 228, "text: OrdinalText(12)");
+    // #229  text: OrdinalText(13)
+    Result = OrdinalText((13 + Zero));
+    Check(Result == "13th", 229, "text: OrdinalText(13)");
+    // #230  text: OrdinalText(21)
+    Result = OrdinalText((21 + Zero));
+    Check(Result == "21st", 230, "text: OrdinalText(21)");
+}
+
+void Checks23() "Checks 24"
+{
+    // #231  text: OrdinalText(22)
+    Result = OrdinalText((22 + Zero));
+    Check(Result == "22nd", 231, "text: OrdinalText(22)");
+    // #232  text: OrdinalText(111)
+    Result = OrdinalText((111 + Zero));
+    Check(Result == "111th", 232, "text: OrdinalText(111)");
+    // #233  text: PercentText(0.256)
+    Result = PercentText((0.256 + Zero));
+    Check(Result == "26%", 233, "text: PercentText(0.256)");
+    // #234  text: OutOfText(3, 5)
+    Result = OutOfText((3 + Zero), (5 + Zero));
+    Check(Result == "3/5", 234, "text: OutOfText(3, 5)");
+    // #235  text: MetersText(12.4)
+    Result = MetersText((12.4 + Zero));
+    Check(Result == "12m", 235, "text: MetersText(12.4)");
+    // #236  text: SpeedText(12)
+    Result = SpeedText((12 + Zero));
+    Check(Result == "12 m/s", 236, "text: SpeedText(12)");
+    // #237  text: CooldownReadyText(0)
+    Result = CooldownReadyText((0 + Zero));
+    Check(Result == "Ready", 237, "text: CooldownReadyText(0)");
+    // #238  text: CooldownReadyText(2.5)
+    Result = CooldownReadyText((2.5 + Zero));
+    Check(Result == "2.5s", 238, "text: CooldownReadyText(2.5)");
+    // #239  text: HexDigitText(255, 16)
+    Result = HexDigitText((255 + Zero), (16 + Zero));
+    Check(Result == "F", 239, "text: HexDigitText(255, 16)");
+    // #240  text: HexText(255)
+    Result = HexText((255 + Zero));
+    Check(Result == "FF", 240, "text: HexText(255)");
+}
+
+void Checks24() "Checks 25"
+{
+    // #241  text: HexText(10)
+    Result = HexText((10 + Zero));
+    Check(Result == "0A", 241, "text: HexText(10)");
+    // #242  text: HexText(4095, 3)
+    Result = HexText((4095 + Zero), (3 + Zero));
+    Check(Result == "FFF", 242, "text: HexText(4095, 3)");
+    // #243  text: HexCharValue("1F", 0)
+    Result = HexCharValue("1F", (0 + Zero));
+    Check(AbsoluteValue(Result - 15) <= 0.015, 243, "text: HexCharValue('1F', 0)");
+    // #244  text: HexToNumber("FF")
+    Result = HexToNumber("FF");
+    Check(AbsoluteValue(Result - 255) <= 0.255, 244, "text: HexToNumber('FF')");
+    // #245  text: HexToNumber("1a2")
+    Result = HexToNumber("1a2");
+    Check(AbsoluteValue(Result - 418) <= 0.418, 245, "text: HexToNumber('1a2')");
+    // #246  text: StringReplaceTwo("a-b_c", "-", "+", "_", "=")
+    Result = StringReplaceTwo("a-b_c", "-", "+", "_", "=");
+    Check(Result == "a+b=c", 246, "text: StringReplaceTwo('a-b_c', '-', '+', '_', '=')");
+    // #247  text: OnOffText(true)
+    Result = OnOffText(true);
+    Check(Result == "ON", 247, "text: OnOffText(true)");
+    // #248  text: YesNoText(false)
+    Result = YesNoText(false);
+    Check(Result == "No", 248, "text: YesNoText(false)");
+    // #249  text: BarText(0.5, 4)
+    Result = BarText((0.5 + Zero), (4 + Zero));
+    Check(Result == "||..", 249, "text: BarText(0.5, 4)");
+    // #250  text: BarText(1, 3)
+    Result = BarText((1 + Zero), (3 + Zero));
+    Check(Result == "|||", 250, "text: BarText(1, 3)");
+}
+
+void Checks25() "Checks 26"
+{
+    // #251  text: PadRightText("ab", 4)
+    Result = PadRightText("ab", (4 + Zero));
+    Check(Result == "ab  ", 251, "text: PadRightText('ab', 4)");
+    // #252  text: PadLeftText("ab", 4)
+    Result = PadLeftText("ab", (4 + Zero));
+    Check(Result == "  ab", 252, "text: PadLeftText('ab', 4)");
+    // #253  text: CenteredText("ab", 6)
+    Result = CenteredText("ab", (6 + Zero));
+    Check(Result == "  ab  ", 253, "text: CenteredText('ab', 6)");
+    // #254  text: TwoLinesText("a", "b")
+    Result = TwoLinesText("a", "b");
+    Check(Result == "a\nb", 254, "text: TwoLinesText('a', 'b')");
+    // #255  text: ListText(["a", "b", "c"])
+    Result = ListText(["a", "b", "c"]);
+    Check(Result == "a\nb\nc", 255, "text: ListText(['a', 'b', 'c'])");
+    // #256  text: ThousandsText(1250)
+    Result = ThousandsText((1250 + Zero));
+    Check(Result == "1,250", 256, "text: ThousandsText(1250)");
+    // #257  text: ThousandsText(1050)
+    Result = ThousandsText((1050 + Zero));
+    Check(Result == "1,050", 257, "text: ThousandsText(1050)");
+    // #258  text: ThousandsText(999)
+    Result = ThousandsText((999 + Zero));
+    Check(Result == "999", 258, "text: ThousandsText(999)");
+    // #259  text: ShortNumberText(2000)
+    Result = ShortNumberText((2000 + Zero));
+    Check(Result == "2k", 259, "text: ShortNumberText(2000)");
+    // #260  text: ShortNumberText(5000000)
+    Result = ShortNumberText((5000000 + Zero));
+    Check(Result == "5M", 260, "text: ShortNumberText(5000000)");
+}
+
+void Checks26() "Checks 27"
+{
+    // #261  text: ShortNumberText(999)
+    Result = ShortNumberText((999 + Zero));
+    Check(Result == "999", 261, "text: ShortNumberText(999)");
+    // #262  text: HoursMinutesSecondsText(3725)
+    Result = HoursMinutesSecondsText((3725 + Zero));
+    Check(Result == "1:02:05", 262, "text: HoursMinutesSecondsText(3725)");
+    // #263  text: RankLineText(1, "Ann", 30)
+    Result = RankLineText((1 + Zero), "Ann", (30 + Zero));
+    Check(Result == "1. Ann  30", 263, "text: RankLineText(1, 'Ann', 30)");
+    // #264  ballistics: TravelTime(30, 15)
+    Result = TravelTime((30 + Zero), (15 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 264, "ballistics: TravelTime(30, 15)");
+    // #265  ballistics: DropCompensation(20, 10, 9.8)
+    Result = DropCompensation((20 + Zero), (10 + Zero), (9.8 + Zero));
+    Check(AbsoluteValue(Result - 19.6) <= 0.0196, 265, "ballistics: DropCompensation(20, 10, 9.8)");
+    // #266  ballistics: ApexHeight(10, 9.8)
+    Result = ApexHeight((10 + Zero), (9.8 + Zero));
+    Check(AbsoluteValue(Result - 5.102041) <= 0.005102, 266, "ballistics: ApexHeight(10, 9.8)");
+    // #267  ballistics: ThrownPositionAt(Vector(0, 0, 0), Vector(0, 10, 5), 10, 1)
+    Result = ThrownPositionAt(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (10 + Zero), (5 + Zero)), (10 + Zero), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 5, 5)) <= 0.007071, 267, "ballistics: ThrownPositionAt(Vector(0, 0, 0), Vector(0, 10, 5), 10, 1)");
+    // #268  ballistics: ThrownPositionWithWind(Vector(0, 0, 0), Vector(0, 10, 5), 10, Vector(2, 0, 0), 2)
+    Result = ThrownPositionWithWind(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (10 + Zero), (5 + Zero)), (10 + Zero), Vector((2 + Zero), (0 + Zero), (0 + Zero)), (2 + Zero));
+    Check(DistanceBetween(Result, Vector(4, 0, 10)) <= 0.01077, 268, "ballistics: ThrownPositionWithWind(Vector(0, 0, 0), Vector(0, 10, 5...");
+    // #269  ballistics: LaunchSpeedForRange(20, 10, 45)
+    Result = LaunchSpeedForRange((20 + Zero), (10 + Zero), (45 + Zero));
+    Check(AbsoluteValue(Result - 14.142136) <= 0.014142, 269, "ballistics: LaunchSpeedForRange(20, 10, 45)");
+    // #270  ballistics: LowLaunchAngleForRange(10, 10, 9.8)
+    Result = LowLaunchAngleForRange((10 + Zero), (10 + Zero), (9.8 + Zero));
+    Check(AbsoluteValue(Result - 39.26083) <= 0.039261, 270, "ballistics: LowLaunchAngleForRange(10, 10, 9.8)");
+}
+
+void Checks27() "Checks 28"
+{
+    // #271  ballistics: HighLaunchAngleForRange(10, 10, 9.8)
+    Result = HighLaunchAngleForRange((10 + Zero), (10 + Zero), (9.8 + Zero));
+    Check(AbsoluteValue(Result - 50.73917) <= 0.050739, 271, "ballistics: HighLaunchAngleForRange(10, 10, 9.8)");
+    // #272  ballistics: FlightTime(10, 30, 9.8)
+    Result = FlightTime((10 + Zero), (30 + Zero), (9.8 + Zero));
+    Check(AbsoluteValue(Result - 1.020408) <= 0.00102, 272, "ballistics: FlightTime(10, 30, 9.8)");
+    // #273  collisions: BouncedVelocity(Vector(3, -4, 0), Up(), 1)
+    Result = BouncedVelocity(Vector((3 + Zero), -(4 + Zero), (0 + Zero)), (Up() + ZeroVector), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(3, 4, 0)) <= 0.005, 273, "collisions: BouncedVelocity(Vector(3, -4, 0), Up(), 1)");
+    // #274  collisions: BouncedVelocity(Vector(3, -4, 0), Up(), 0.5)
+    Result = BouncedVelocity(Vector((3 + Zero), -(4 + Zero), (0 + Zero)), (Up() + ZeroVector), (0.5 + Zero));
+    Check(DistanceBetween(Result, Vector(3, 2, 0)) <= 0.003606, 274, "collisions: BouncedVelocity(Vector(3, -4, 0), Up(), 0.5)");
+    // #275  collisions: BouncedVelocityWithFriction(Vector(3, -4, 0), Up(), 0.5, 0.1)
+    Result = BouncedVelocityWithFriction(Vector((3 + Zero), -(4 + Zero), (0 + Zero)), (Up() + ZeroVector), (0.5 + Zero), (0.1 + Zero));
+    Check(DistanceBetween(Result, Vector(2.7, 2, 0)) <= 0.00336, 275, "collisions: BouncedVelocityWithFriction(Vector(3, -4, 0), Up(), 0.5...");
+    // #276  collisions: AreBallsTouching(Vector(0, 0, 0), Vector(3, 0, 0), 1, 2)
+    Result = AreBallsTouching(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((3 + Zero), (0 + Zero), (0 + Zero)), (1 + Zero), (2 + Zero));
+    Check(Result == true, 276, "collisions: AreBallsTouching(Vector(0, 0, 0), Vector(3, 0, 0), 1, 2)");
+    // #277  collisions: AreBallsTouching(Vector(0, 0, 0), Vector(3.1, 0, 0), 1, 2)
+    Result = AreBallsTouching(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((3.1 + Zero), (0 + Zero), (0 + Zero)), (1 + Zero), (2 + Zero));
+    Check(Result == false, 277, "collisions: AreBallsTouching(Vector(0, 0, 0), Vector(3.1, 0, 0), 1, 2)");
+    // #278  collisions: AreApproaching(Vector(0, 0, 0), Vector(1, 0, 0), Vector(5, 0, 0), Vector(0, 0, 0))
+    Result = AreApproaching(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((1 + Zero), (0 + Zero), (0 + Zero)), Vector((5 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)));
+    Check(Result == true, 278, "collisions: AreApproaching(Vector(0, 0, 0), Vector(1, 0, 0), Vector...");
+    // #279  collisions: VelocityAfterCollision(Vector(0, 0, 0), Vector(2, 0, 0), Vector(1, 0, 0), Vector(0, 0, 0), 1)
+    Result = VelocityAfterCollision(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((2 + Zero), (0 + Zero), (0 + Zero)), Vector((1 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 0, 0)) <= 0.001, 279, "collisions: VelocityAfterCollision(Vector(0, 0, 0), Vector(2, 0, 0)...");
+    // #280  collisions: PushedApartPosition(Vector(0, 0, 0), Vector(1, 0, 0), 1, 1)
+    Result = PushedApartPosition(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((1 + Zero), (0 + Zero), (0 + Zero)), (1 + Zero), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-0.5, 0, 0)) <= 0.001, 280, "collisions: PushedApartPosition(Vector(0, 0, 0), Vector(1, 0, 0), 1...");
+}
+
+void Checks28() "Checks 29"
+{
+    // #281  collisions: SideOfLine(Vector(0, 0, 0), Vector(0, 0, 1), Vector(1, 0, 0))
+    Result = SideOfLine(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (1 + Zero)), Vector((1 + Zero), (0 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - -1) <= 0.001, 281, "collisions: SideOfLine(Vector(0, 0, 0), Vector(0, 0, 1), Vector(1, ...");
+    // #282  collisions: HasCrossedLine(Vector(-1, 0, 0.5), Vector(1, 0, 0.5), Vector(0, 0, 0), Vector(0, 0, 1))
+    Result = HasCrossedLine(Vector(-(1 + Zero), (0 + Zero), (0.5 + Zero)), Vector((1 + Zero), (0 + Zero), (0.5 + Zero)), Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (0 + Zero), (1 + Zero)));
+    Check(Result == true, 282, "collisions: HasCrossedLine(Vector(-1, 0, 0.5), Vector(1, 0, 0.5), V...");
+    // #283  collisions: HasDroppedBelow(Vector(0, 3, 0), Vector(0, 1, 0), 2)
+    Result = HasDroppedBelow(Vector((0 + Zero), (3 + Zero), (0 + Zero)), Vector((0 + Zero), (1 + Zero), (0 + Zero)), (2 + Zero));
+    Check(Result == true, 283, "collisions: HasDroppedBelow(Vector(0, 3, 0), Vector(0, 1, 0), 2)");
+    // #284  collisions: HasGoneThroughHoop(Vector(0, 3, 0), Vector(0.2, 1.9, 0), Vector(0, 2, 0), 0.5)
+    Result = HasGoneThroughHoop(Vector((0 + Zero), (3 + Zero), (0 + Zero)), Vector((0.2 + Zero), (1.9 + Zero), (0 + Zero)), Vector((0 + Zero), (2 + Zero), (0 + Zero)), (0.5 + Zero));
+    Check(Result == true, 284, "collisions: HasGoneThroughHoop(Vector(0, 3, 0), Vector(0.2, 1.9, 0)...");
+    // #285  collisions: DeflectedVelocity(Vector(3, 4, 0), Left(), 2)
+    Result = DeflectedVelocity(Vector((3 + Zero), (4 + Zero), (0 + Zero)), (Left() + ZeroVector), (2 + Zero));
+    Check(DistanceBetween(Result, Vector(10, 0, 0)) <= 0.01, 285, "collisions: DeflectedVelocity(Vector(3, 4, 0), Left(), 2)");
+    // #286  filters: SmoothedValue(0, 10, 0.2)
+    Result = SmoothedValue((0 + Zero), (10 + Zero), (0.2 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 286, "filters: SmoothedValue(0, 10, 0.2)");
+    // #287  filters: SmoothedValueOverTime(0, 10, 1, 1)
+    Result = SmoothedValueOverTime((0 + Zero), (10 + Zero), (1 + Zero), (1 + Zero));
+    Check(AbsoluteValue(Result - 6.321206) <= 0.006321, 287, "filters: SmoothedValueOverTime(0, 10, 1, 1)");
+    // #288  filters: TrackPrediction([Vector(0, 0, 0), Vector(1, 0, 0), Vector(0, 2, 0)], 2)
+    Result = TrackPrediction([Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((1 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (2 + Zero), (0 + Zero))], (2 + Zero));
+    Check(DistanceBetween(Result, Vector(2, 4, 0)) <= 0.004472, 288, "filters: TrackPrediction([Vector(0, 0, 0), Vector(1, 0, 0), Vector(...");
+    // #289  filters: HysteresisState(false, 5, 6, 2)
+    Result = HysteresisState(false, (5 + Zero), (6 + Zero), (2 + Zero));
+    Check(Result == false, 289, "filters: HysteresisState(false, 5, 6, 2)");
+    // #290  filters: HysteresisState(true, 5, 6, 2)
+    Result = HysteresisState(true, (5 + Zero), (6 + Zero), (2 + Zero));
+    Check(Result == true, 290, "filters: HysteresisState(true, 5, 6, 2)");
+}
+
+void Checks29() "Checks 30"
+{
+    // #291  filters: WithDeadZone(0.05, 0.1)
+    Result = WithDeadZone((0.05 + Zero), (0.1 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 291, "filters: WithDeadZone(0.05, 0.1)");
+    // #292  filters: WithDeadZone(0.5, 0.1)
+    Result = WithDeadZone((0.5 + Zero), (0.1 + Zero));
+    Check(AbsoluteValue(Result - 0.5) <= 0.001, 292, "filters: WithDeadZone(0.5, 0.1)");
+    // #293  filters: MedianOf3(5, 1, 3)
+    Result = MedianOf3((5 + Zero), (1 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 293, "filters: MedianOf3(5, 1, 3)");
+    // #294  filters: RateLimitedValue(0, 10, 3)
+    Result = RateLimitedValue((0 + Zero), (10 + Zero), (3 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 294, "filters: RateLimitedValue(0, 10, 3)");
+    // #295  filters: AverageOfReadings([2, 4, 6])
+    Result = AverageOfReadings([(2 + Zero), (4 + Zero), (6 + Zero)]);
+    Check(AbsoluteValue(Result - 4) <= 0.004, 295, "filters: AverageOfReadings([2, 4, 6])");
+    // #296  inventory: InventoryHas([1, 2], 2)
+    Result = InventoryHas([(1 + Zero), (2 + Zero)], (2 + Zero));
+    Check(Result == true, 296, "inventory: InventoryHas([1, 2], 2)");
+    // #297  inventory: InventoryCountOf([1, 2, 1], 1)
+    Result = InventoryCountOf([(1 + Zero), (2 + Zero), (1 + Zero)], (1 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 297, "inventory: InventoryCountOf([1, 2, 1], 1)");
+    // #298  inventory: IsInventoryFull([1, 2, 3], 3)
+    Result = IsInventoryFull([(1 + Zero), (2 + Zero), (3 + Zero)], (3 + Zero));
+    Check(Result == true, 298, "inventory: IsInventoryFull([1, 2, 3], 3)");
+    // #299  inventory: InventorySpaceLeft([1], 4)
+    Result = InventorySpaceLeft([(1 + Zero)], (4 + Zero));
+    Check(AbsoluteValue(Result - 3) <= 0.003, 299, "inventory: InventorySpaceLeft([1], 4)");
+    // #300  inventory: NextInventorySlot([1, 2, 3], 2)
+    Result = NextInventorySlot([(1 + Zero), (2 + Zero), (3 + Zero)], (2 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 300, "inventory: NextInventorySlot([1, 2, 3], 2)");
+}
+
+void Checks30() "Checks 31"
+{
+    // #301  inventory: PreviousInventorySlot([1, 2, 3], 0)
+    Result = PreviousInventorySlot([(1 + Zero), (2 + Zero), (3 + Zero)], (0 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 301, "inventory: PreviousInventorySlot([1, 2, 3], 0)");
+    // #302  inventory: StackCount([1, 2, 3], [5, 2, 8], 2)
+    Result = StackCount([(1 + Zero), (2 + Zero), (3 + Zero)], [(5 + Zero), (2 + Zero), (8 + Zero)], (2 + Zero));
+    Check(AbsoluteValue(Result - 2) <= 0.002, 302, "inventory: StackCount([1, 2, 3], [5, 2, 8], 2)");
+    // #303  inventory: StackCount([1, 2, 3], [5, 2, 8], 9)
+    Result = StackCount([(1 + Zero), (2 + Zero), (3 + Zero)], [(5 + Zero), (2 + Zero), (8 + Zero)], (9 + Zero));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 303, "inventory: StackCount([1, 2, 3], [5, 2, 8], 9)");
+    // #304  projectiles: ArcPosition(Vector(0, 0, 0), Vector(0, 10, 0), Vector(0, -10, 0), 1)
+    Result = ArcPosition(Vector((0 + Zero), (0 + Zero), (0 + Zero)), Vector((0 + Zero), (10 + Zero), (0 + Zero)), Vector((0 + Zero), -(10 + Zero), (0 + Zero)), (1 + Zero));
+    Check(DistanceBetween(Result, Vector(0, 5, 0)) <= 0.005, 304, "projectiles: ArcPosition(Vector(0, 0, 0), Vector(0, 10, 0), Vector(...");
+    // #305  projectiles: NewArcProjectilePool(3)
+    Result = NewArcProjectilePool((3 + Zero));
+    Check(CountOf(Result) == 3 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [0, 0, 0][CurrentArrayIndex()]) <= 0.001), 305, "projectiles: NewArcProjectilePool(3)");
+    // #306  projectiles: FreeArcProjectileSlot([0, 0])
+    Result = FreeArcProjectileSlot([(0 + Zero), (0 + Zero)]);
+    Check(AbsoluteValue(Result - 0) <= 0.001, 306, "projectiles: FreeArcProjectileSlot([0, 0])");
+    // #307  projectiles: NumberOfActiveProjectiles(NewProjectilePool(4))
+    Result = NumberOfActiveProjectiles(NewProjectilePool((4 + Zero)));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 307, "projectiles: NumberOfActiveProjectiles(NewProjectilePool(4))");
+    // #308  projectiles: FreeProjectileSlot([[1], 0])
+    Result = FreeProjectileSlot([[(1 + Zero)], (0 + Zero)]);
+    Check(AbsoluteValue(Result - 1) <= 0.001, 308, "projectiles: FreeProjectileSlot([[1], 0])");
+    // #309  maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night)
+    Result = IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night);
+    Check(Result == true, 309, "maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Worksh...");
+    // #310  maps: MapNameOf(2)
+    Result = MapNameOf((2 + Zero));
+    Check(Result == "Black Forest", 310, "maps: MapNameOf(2)");
+}
+
+void Checks31() "Checks 32"
+{
+    // #311  maps: MapRadiusOf(2)
+    Result = MapRadiusOf((2 + Zero));
+    Check(AbsoluteValue(Result - 43.6) <= 0.0436, 311, "maps: MapRadiusOf(2)");
+    // #312  arrays: T0
+    SumArray(T0, T1, [(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)]);
+    Result = T0;
+    Check(AbsoluteValue(Result - 10) <= 0.01, 312, "arrays: T0");
+    // #313  arrays: T0
+    AverageArray(T0, T1, [(2 + Zero), (4 + Zero), (9 + Zero)]);
+    Result = T0;
+    Check(AbsoluteValue(Result - 5) <= 0.005, 313, "arrays: T0");
+    // #314  inventory: T1
+    T0 = [(1 + Zero)];
+    T1 = [(5 + Zero)];
+    AddToStack(T0, T1, (1 + Zero), (2 + Zero));
+    Result = T1;
+    Check(CountOf(Result) == 1 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [7][CurrentArrayIndex()]) <= 0.001), 314, "inventory: T1");
+    // #315  inventory: T0
+    T0 = [(1 + Zero)];
+    T1 = [(5 + Zero)];
+    AddToStack(T0, T1, (4 + Zero), (1 + Zero));
+    Result = T0;
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 4][CurrentArrayIndex()]) <= 0.001), 315, "inventory: T0");
+    // #316  inventory: T1
+    T0 = [(1 + Zero), (4 + Zero)];
+    T1 = [(2 + Zero), (3 + Zero)];
+    TakeFromStack(T0, T1, (1 + Zero), (5 + Zero));
+    Result = T1;
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [0, 3][CurrentArrayIndex()]) <= 0.001), 316, "inventory: T1");
+    // #317  inventory: CountOf(T0)
+    T0 = [(3 + Zero), (1 + Zero), (3 + Zero)];
+    RemoveOneFromInventory(T0, (3 + Zero));
+    Result = CountOf(T0);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 317, "inventory: CountOf(T0)");
+    // #318  quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
+    Result = AbsoluteValue(XOf(VectorRotatedBy(T0, (Forward() + ZeroVector))));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 318, "quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))");
+    // #319  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 0))
+    T0 = RotationFromYawPitchRoll((30 + Zero), (0 + Zero), (0 + Zero));
+    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 319, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
+    // #320  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 20))
+    T0 = RotationFromYawPitchRoll((30 + Zero), (20 + Zero), (0 + Zero));
+    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (20 + Zero)));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 320, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
+}
+
+void Checks32() "Checks 33"
+{
+    // #321  quaternions: RotationAngle(T0)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
+    Result = RotationAngle(T0);
+    Check(AbsoluteValue(Result - 90) <= 0.09, 321, "quaternions: RotationAngle(T0)");
+    // #322  quaternions: RotationAxis(T0)
+    T0 = RotationFromAxisAngle((Left() + ZeroVector), (60 + Zero));
+    Result = RotationAxis(T0);
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 322, "quaternions: RotationAxis(T0)");
+    // #323  quaternions: RotationAngle(T1)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (45 + Zero));
+    T1 = CombinedRotation(T0, T0);
+    Result = RotationAngle(T1);
+    Check(AbsoluteValue(Result - 90) <= 0.09, 323, "quaternions: RotationAngle(T1)");
+    // #324  quaternions: VectorRotatedBy(T2, T1)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (70 + Zero));
+    T1 = VectorRotatedBy(T0, Vector((1 + Zero), (2 + Zero), (3 + Zero)));
+    T2 = InverseRotation(T0);
+    Result = VectorRotatedBy(T2, T1);
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 324, "quaternions: VectorRotatedBy(T2, T1)");
+    // #325  quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)
+    T0 = RotationFromAxisAngle((Left() + ZeroVector), (30 + Zero));
+    T1 = LocalToWorldSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, Vector((1 + Zero), (2 + Zero), (3 + Zero)));
+    Result = WorldToLocalSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, T1);
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 325, "quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)");
+    // #326  quaternions: VectorRotatedBy(T0, Forward())
+    T1 = (Forward() + ZeroVector);
+    T2 = (Left() + ZeroVector);
+    T0 = RotationFromTo(T1, T2);
+    Result = VectorRotatedBy(T0, (Forward() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 326, "quaternions: VectorRotatedBy(T0, Forward())");
+    // #327  quaternions: RotationAngle(T2)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
+    T1 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
+    T2 = SlerpedRotation(T0, T1, (0.5 + Zero));
+    Result = RotationAngle(T2);
+    Check(AbsoluteValue(Result - 45) <= 0.045, 327, "quaternions: RotationAngle(T2)");
+    // #328  quaternions: RotationForward(T0)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
+    Result = RotationForward(T0);
+    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 328, "quaternions: RotationForward(T0)");
+    // #329  quaternions: RotationForward(T0)
+    T1 = (Left() + ZeroVector);
+    T0 = LookAtRotation(T1);
+    Result = RotationForward(T0);
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 329, "quaternions: RotationForward(T0)");
+    // #330  quaternions: RotationUp(T0)
+    T1 = (Left() + ZeroVector);
+    T0 = LookAtRotation(T1);
+    Result = RotationUp(T0);
+    Check(DistanceBetween(Result, Vector(0, 1, 0)) <= 0.001, 330, "quaternions: RotationUp(T0)");
+}
+
+void Checks33() "Checks 34"
+{
+    // #331  compression: NumberOfQuarterNumbers(["޼'޻ௌ޼ّ"])
+    Result = NumberOfQuarterNumbers(["޼'޻ௌ޼ّ"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 331, "compression: NumberOfQuarterNumbers(['޼'޻ௌ޼ّ'])");
+    // #332  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 0)
+    Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 332, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 0)");
+    // #333  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 1)
+    Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 333, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 1)");
+    // #334  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 2)
+    Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (2 + Zero));
+    Check(AbsoluteValue(Result - 100) <= 0.1, 334, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 2)");
+    // #335  compression: NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"])
+    Result = NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 335, "compression: NumberOfQuarterVectors(['޼࡜̆^޹੠؝୰'])");
+    // #336  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 0)
+    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 336, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 0)");
+    // #337  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 1)
+    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 337, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 1)");
+    // #338  compression: NumberOfTenthNumbers(["޼:޻ி޼஽"])
+    Result = NumberOfTenthNumbers(["޼:޻ி޼஽"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 338, "compression: NumberOfTenthNumbers(['޼:޻ி޼஽'])");
+    // #339  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 0)
+    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 339, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 0)");
+    // #340  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 1)
+    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.2) <= 0.0022, 340, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 1)");
+}
+
+void Checks34() "Checks 35"
+{
+    // #341  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 2)
+    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (2 + Zero));
+    Check(AbsoluteValue(Result - 100) <= 0.1, 341, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 2)");
+    // #342  compression: NumberOfTenthVectors(["޼̦&˾˶޻֯:˽঱"])
+    Result = NumberOfTenthVectors(["޼̦&˾˶޻֯:˽঱"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 342, "compression: NumberOfTenthVectors(['޼̦&˾˶޻֯:˽঱'])");
+    // #343  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 0)
+    Result = TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 343, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 0)");
+    // #344  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 1)
+    Result = TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.2)) <= 0.010397, 344, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 1)");
+    // #345  compression: NumberOfHundredthNumbers(["޼̔޻਺߰਀"])
+    Result = NumberOfHundredthNumbers(["޼̔޻਺߰਀"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 345, "compression: NumberOfHundredthNumbers(['޼̔޻਺߰਀'])");
+    // #346  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 0)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 346, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 0)");
+    // #347  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 1)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 347, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 1)");
+    // #348  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 2)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (2 + Zero));
+    Check(AbsoluteValue(Result - 100) <= 0.1, 348, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 2)");
+    // #349  compression: NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"])
+    Result = NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 349, "compression: NumberOfHundredthVectors(['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'])");
+    // #350  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 0)
+    Result = HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 350, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 0)");
+}
+
+void Checks35() "Checks 36"
+{
+    // #351  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 1)
+    Result = HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 351, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 1)");
+    // #352  compression: NumberOfThousandthNumbers([")!ܾ(௓ੑ)˘࣮"])
+    Result = NumberOfThousandthNumbers([")!ܾ(௓ੑ)˘࣮"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 352, "compression: NumberOfThousandthNumbers([')!ܾ(௓ੑ)˘࣮'])");
+    // #353  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 0)
+    Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 353, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 0)");
+    // #354  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 1)
+    Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 354, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 1)");
+    // #355  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 2)
+    Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (2 + Zero));
+    Check(AbsoluteValue(Result - 100) <= 0.1, 355, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 2)");
+    // #356  compression: NumberOfThousandthVectors(["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"])
+    Result = NumberOfThousandthVectors(["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 356, "compression: NumberOfThousandthVectors(['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'])");
+    // #357  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 0)
+    Result = ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 357, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 0)");
+    // #358  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 1)
+    Result = ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 358, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 1)");
+}
+
+rule: "Run every check, then show the results"
+{
+    Zero = 0;
+    ZeroVector = Vector(Zero, Zero, Zero);
+    Failures = [];
+    Table = Base1024Table();
+    CreateHudText(AllPlayers(Team.All), Finished ? <"Library self-test: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :
+        <"Library self-test: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :
+        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,
+        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    // Overwatch's own conventions, to read failures by. The library's math assumes the usual cross product (Left cross Forward
+    // is Down, which is also what OSTW computes) and a yaw of 0 for Forward.
+    CreateHudText(AllPlayers(Team.All), null, null, <"Overwatch: Left cross Forward = <0>, yaw of Forward = <1>", CrossProduct(Left() + ZeroVector,
+        Forward()), HorizontalAngleFromDirection(Forward() + ZeroVector)>, Location.Right, 0, Color.White, Color.White, Color.White,
+        HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 0 ? AllPlayers(Team.All) : null, null, null, Failures[0], Location.Left, 0, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 1 ? AllPlayers(Team.All) : null, null, null, Failures[1], Location.Left, 1, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 2 ? AllPlayers(Team.All) : null, null, null, Failures[2], Location.Left, 2, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 3 ? AllPlayers(Team.All) : null, null, null, Failures[3], Location.Left, 3, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 4 ? AllPlayers(Team.All) : null, null, null, Failures[4], Location.Left, 4, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 5 ? AllPlayers(Team.All) : null, null, null, Failures[5], Location.Left, 5, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 6 ? AllPlayers(Team.All) : null, null, null, Failures[6], Location.Left, 6, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 7 ? AllPlayers(Team.All) : null, null, null, Failures[7], Location.Left, 7, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    Checks0();
+    MinWait();
+    Checks1();
+    MinWait();
+    Checks2();
+    MinWait();
+    Checks3();
+    MinWait();
+    Checks4();
+    MinWait();
+    Checks5();
+    MinWait();
+    Checks6();
+    MinWait();
+    Checks7();
+    MinWait();
+    Checks8();
+    MinWait();
+    Checks9();
+    MinWait();
+    Checks10();
+    MinWait();
+    Checks11();
+    MinWait();
+    Checks12();
+    MinWait();
+    Checks13();
+    MinWait();
+    Checks14();
+    MinWait();
+    Checks15();
+    MinWait();
+    Checks16();
+    MinWait();
+    Checks17();
+    MinWait();
+    Checks18();
+    MinWait();
+    Checks19();
+    MinWait();
+    Checks20();
+    MinWait();
+    Checks21();
+    MinWait();
+    Checks22();
+    MinWait();
+    Checks23();
+    MinWait();
+    Checks24();
+    MinWait();
+    Checks25();
+    MinWait();
+    Checks26();
+    MinWait();
+    Checks27();
+    MinWait();
+    Checks28();
+    MinWait();
+    Checks29();
+    MinWait();
+    Checks30();
+    MinWait();
+    Checks31();
+    MinWait();
+    Checks32();
+    MinWait();
+    Checks33();
+    MinWait();
+    Checks34();
+    MinWait();
+    Checks35();
+    MinWait();
+    Finished = true;
+}

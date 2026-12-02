@@ -24,11 +24,10 @@ String[] LookNames: ["Sphere", "Grenade", "Text", "Tracer"];
 
 globalvar define shots;                  // every player's projectiles
 globalvar define clock;                  // the smooth clock the drawings fly by
-globalvar define showLoop;
-globalvar define stepLoop;
-globalvar define stepWork;
+globalvar define poolLoop;               // the loop and work variables of the pool calls (none of them waits, so drawing
+globalvar define poolWork;               // and stepping can share them)
 globalvar define ended;                  // the slot being handled
-globalvar define loopIndex;
+globalvar define loopIndex;              // the setup's own loop: it waits between bots, so it can't share poolLoop
 playervar define mySlot;                 // the slot of your last projectile
 playervar define myLook;
 playervar define lastHitPlayer;          // what your last projectile hit
@@ -43,9 +42,9 @@ rule: "Setup: the pool and its three drawings, the target bots and the controls"
     DisableBuiltInGameMode(true);
     shots = NewArcProjectilePool(16);
     StartArcProjectileClock(clock);
-    ShowArcProjectilePoolAsEffect(showLoop, shots, Effect.Sphere, Color.Red, 0.4, SphereLook, clock);
-    ShowArcProjectilePool(showLoop, shots, ProjectileType.BaptisteBioticLauncher, 0, GrenadeLook, clock);
-    ShowArcProjectilePoolAsText(showLoop, shots, "BMPW", Color.SkyBlue, 2, TextLook, clock);
+    ShowArcProjectilePoolAsEffect(poolLoop, shots, Effect.Sphere, Color.Red, 0.4, SphereLook, clock);
+    ShowArcProjectilePool(poolLoop, shots, ProjectileType.BaptisteBioticLauncher, 0, GrenadeLook, clock);
+    ShowArcProjectilePoolAsText(poolLoop, shots, "BMPW", Color.SkyBlue, 2, TextLook, clock);
     for (loopIndex = 0; loopIndex < 3; loopIndex++)
     {
         SpawnBot([Hero.Reinhardt, Hero.Winston, Hero.Roadhog][loopIndex], Team.Team2, [Vector(-6, 0, 15), Vector(5, 0, 25), Vector(0, 0, 35)][loopIndex],
@@ -149,7 +148,7 @@ if (ShooterOfArcProjectile(shots, mySlot) == EventPlayer())
 rule: "Check the flying projectiles for hits"
 if (NumberOfFlyingArcProjectiles(shots) > 0)
 {
-    StepArcProjectiles(shots, stepLoop, stepWork);
+    StepArcProjectiles(shots, poolLoop, poolWork);
     Wait(0.08, WaitBehavior.IgnoreCondition);
     LoopIfConditionIsTrue();
 }

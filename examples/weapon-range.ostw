@@ -30,19 +30,11 @@ Number Clip: 40;
 
 globalvar define rocketPool;             // custom projectiles drawn as rockets
 globalvar define orbPool;                // custom projectiles drawn as colored orbs
-globalvar define rocketShowLoop;
-globalvar define orbShowLoop;
-globalvar define rocketFlyLoop;
-globalvar define rocketFlyWork;
-globalvar define rocketLandLoop;
-globalvar define rocketLandWork;
-globalvar define orbFlyLoop;
-globalvar define orbFlyWork;
-globalvar define orbLandLoop;
-globalvar define orbLandWork;
+globalvar define poolLoop;               // the loop and work variables of every pool call: none of them waits, so
+globalvar define poolWork;               // both pools' drawing, stepping and bursting can share them
 globalvar define allyBot;
 globalvar define bracket;                // "<" for the rich-text key hints
-globalvar define loopIndex;
+globalvar define loopIndex;              // the setup's own loop: it waits between bots, so it can't share poolLoop
 globalvar define rawKind;
 playervar define weapon;
 playervar define lastShot;
@@ -55,7 +47,6 @@ playervar define home;                   // a target bot's spot on the range
 playervar define strafeSide;
 playervar define rawKindIndex;           // which raw projectile kind Melee fires next
 playervar define rawShot;
-playervar define burstWork;
 
 // ---------- Setup ----------
 
@@ -65,8 +56,8 @@ rule: "Setup: two pools of custom projectiles, the target bots and the HUD"
     SetUpRichText(bracket);
     rocketPool = NewProjectilePool(16);
     orbPool = NewProjectilePool(16);
-    ShowProjectilePool(rocketShowLoop, rocketPool, ProjectileType.PharahRocket);
-    ShowProjectilePoolAsOrbs(orbShowLoop, orbPool, 0.3);
+    ShowProjectilePool(poolLoop, rocketPool, ProjectileType.PharahRocket);
+    ShowProjectilePoolAsOrbs(poolLoop, orbPool, 0.3);
     for (loopIndex = 0; loopIndex < 6; loopIndex++)
     {
         SpawnBot([Hero.Soldier76, Hero.Reinhardt, Hero.Winston, Hero.Ashe, Hero.Roadhog, Hero.Tracer][loopIndex], Team.Team2, [Vector(-6, 0, 12),
@@ -241,7 +232,7 @@ if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
     {
         if (IsProjectileActive(orbPool, EventPlayer().rawShot) && ProjectileOwner(orbPool, EventPlayer().rawShot) == EventPlayer())
         {
-            BurstProjectile(orbPool, EventPlayer().rawShot, EventPlayer().burstWork);
+            BurstProjectile(orbPool, EventPlayer().rawShot, poolWork);
             Abort();
         }
     }
@@ -572,28 +563,28 @@ if (weapon != OwnWeapon)
 
 rule: "Custom rockets: flying"
 {
-    StepFlyingProjectiles(rocketPool, rocketFlyLoop, rocketFlyWork, 0.05);
+    StepFlyingProjectiles(rocketPool, poolLoop, poolWork, 0.05);
     Wait(0.05, WaitBehavior.IgnoreCondition);
     Loop();
 }
 
 rule: "Custom rockets: blasts and timers"
 {
-    StepLandedProjectiles(rocketPool, rocketLandLoop, rocketLandWork, 0.05);
+    StepLandedProjectiles(rocketPool, poolLoop, poolWork, 0.05);
     Wait(0.05, WaitBehavior.IgnoreCondition);
     Loop();
 }
 
 rule: "Custom orbs: flying"
 {
-    StepFlyingProjectiles(orbPool, orbFlyLoop, orbFlyWork, 0.05);
+    StepFlyingProjectiles(orbPool, poolLoop, poolWork, 0.05);
     Wait(0.05, WaitBehavior.IgnoreCondition);
     Loop();
 }
 
 rule: "Custom orbs: blasts, timers, orbiters and landed bombs"
 {
-    StepLandedProjectiles(orbPool, orbLandLoop, orbLandWork, 0.05);
+    StepLandedProjectiles(orbPool, poolLoop, poolWork, 0.05);
     Wait(0.05, WaitBehavior.IgnoreCondition);
     Loop();
 }
