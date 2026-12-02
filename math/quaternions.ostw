@@ -9,71 +9,71 @@ import "../vectors/vectors.ostw";
 // ============================================================================
 
 // No rotation.
-Any[] QuatIdentity(): [1, Vector(0, 0, 0)];
+Any[] IdentityRotation(): [1, Vector(0, 0, 0)];
 // A turn of degrees around axis.
-Any[] QuatFromAxisAngle(Vector axis, Number degrees): [CosineFromDegrees(degrees / 2), Normalize(axis) * SineFromDegrees(degrees / 2)];
+Any[] RotationFromAxisAngle(Vector axis, Number degrees): [CosineFromDegrees(degrees / 2), Normalize(axis) * SineFromDegrees(degrees / 2)];
 // Yaw around Up(), then pitch (positive looks down, like VerticalFacingAngleOf), then roll around the facing direction.
-// QuatFromYawPitchRoll(HorizontalFacingAngleOf(p), VerticalFacingAngleOf(p), 0) turns Forward() into p's facing.
-Any[] QuatFromYawPitchRoll(Number yaw, Number pitch, Number roll = 0): [CosineFromDegrees(yaw / 2) * CosineFromDegrees(pitch / 2) * CosineFromDegrees(roll / 2) +
+// RotationFromYawPitchRoll(HorizontalFacingAngleOf(p), VerticalFacingAngleOf(p), 0) turns Forward() into p's facing.
+Any[] RotationFromYawPitchRoll(Number yaw, Number pitch, Number roll = 0): [CosineFromDegrees(yaw / 2) * CosineFromDegrees(pitch / 2) * CosineFromDegrees(roll / 2) +
     SineFromDegrees(yaw / 2) * SineFromDegrees(pitch / 2) * SineFromDegrees(roll / 2), Vector(CosineFromDegrees(yaw / 2) * SineFromDegrees(pitch / 2) *
     CosineFromDegrees(roll / 2) + SineFromDegrees(yaw / 2) * CosineFromDegrees(pitch / 2) * SineFromDegrees(roll / 2), SineFromDegrees(yaw / 2) *
     CosineFromDegrees(pitch / 2) * CosineFromDegrees(roll / 2) - CosineFromDegrees(yaw / 2) * SineFromDegrees(pitch / 2) * SineFromDegrees(roll / 2),
     CosineFromDegrees(yaw / 2) * CosineFromDegrees(pitch / 2) * SineFromDegrees(roll / 2) - SineFromDegrees(yaw / 2) * SineFromDegrees(pitch / 2) *
     CosineFromDegrees(roll / 2))];
 // Rotation b followed by rotation a.
-Any[] QuatMultiply(Any[] a, Any[] b): [a[0] * b[0] - DotProduct(a[1], b[1]), b[1] * a[0] + a[1] * b[0] + CrossProduct(a[1], b[1])];
+Any[] CombinedRotation(Any[] a, Any[] b): [a[0] * b[0] - DotProduct(a[1], b[1]), b[1] * a[0] + a[1] * b[0] + CrossProduct(a[1], b[1])];
 // A position (or direction) turned by the rotation, around the origin.
-Vector QuatRotate(Any[] rotation, Vector v): v + CrossProduct(rotation[1], v) * (2 * rotation[0]) + CrossProduct(rotation[1], CrossProduct(rotation[1], v)) * 2;
+Vector VectorRotatedBy(Any[] rotation, Vector v): v + CrossProduct(rotation[1], v) * (2 * rotation[0]) + CrossProduct(rotation[1], CrossProduct(rotation[1], v)) * 2;
 // The opposite rotation.
-Any[] QuatInverse(Any[] rotation): [rotation[0], rotation[1] * -1];
+Any[] InverseRotation(Any[] rotation): [rotation[0], rotation[1] * -1];
 // The rotation scaled back to length 1 (do it now and then when you keep multiplying rotations).
-Any[] QuatNormalize(Any[] rotation): [rotation[0] / SquareRoot(rotation[0] * rotation[0] + DotProduct(rotation[1], rotation[1])),
+Any[] NormalizedRotation(Any[] rotation): [rotation[0] / SquareRoot(rotation[0] * rotation[0] + DotProduct(rotation[1], rotation[1])),
     rotation[1] / SquareRoot(rotation[0] * rotation[0] + DotProduct(rotation[1], rotation[1]))];
 // How alike two rotations are (1 or -1 = the same, 0 = 180 degrees apart).
-Number QuatDot(Any[] a, Any[] b): a[0] * b[0] + DotProduct(a[1], b[1]);
+Number RotationDot(Any[] a, Any[] b): a[0] * b[0] + DotProduct(a[1], b[1]);
 // How far the rotation turns, 0 to 360 degrees.
-Number QuatAngle(Any[] rotation): 2 * ArccosineInDegrees(MathClamp(rotation[0], -1, 1));
+Number RotationAngle(Any[] rotation): 2 * ArccosineInDegrees(Clamp(rotation[0], -1, 1));
 // The axis it turns around.
-Vector QuatAxis(Any[] rotation): Normalize(rotation[1]);
+Vector RotationAxis(Any[] rotation): Normalize(rotation[1]);
 // The rotation turned a little more around a world axis (spinning: call it every tick with a small angle).
-Any[] QuatTurn(Any[] rotation, Vector axis, Number degrees): QuatMultiply(QuatFromAxisAngle(axis, degrees), rotation);
+Any[] TurnedRotation(Any[] rotation, Vector axis, Number degrees): CombinedRotation(RotationFromAxisAngle(axis, degrees), rotation);
 
 // ---------- Blending ----------
 
 // Partway from a to b (t from 0 to 1), the short way round. Quick; speed varies a little through the turn.
-Any[] QuatBlend(Any[] a, Any[] b, Number t): QuatNormalize([a[0] + (b[0] * (QuatDot(a, b) < 0 ? -1 : 1) - a[0]) * t, a[1] + (b[1] *
-    (QuatDot(a, b) < 0 ? -1 : 1) - a[1]) * t]);
+Any[] BlendedRotation(Any[] a, Any[] b, Number t): NormalizedRotation([a[0] + (b[0] * (RotationDot(a, b) < 0 ? -1 : 1) - a[0]) * t, a[1] + (b[1] *
+    (RotationDot(a, b) < 0 ? -1 : 1) - a[1]) * t]);
 // Partway from a to b at an even speed (slerp), the short way round.
-Any[] QuatSlerp(Any[] a, Any[] b, Number t): AbsoluteValue(QuatDot(a, b)) > 0.9995 ? QuatBlend(a, b, t) : [(a[0] * SineFromRadians((1 - t) *
-    ArccosineInRadians(AbsoluteValue(QuatDot(a, b)))) + b[0] * (QuatDot(a, b) < 0 ? -1 : 1) * SineFromRadians(t * ArccosineInRadians(AbsoluteValue(QuatDot(a,
-    b))))) / SineFromRadians(ArccosineInRadians(AbsoluteValue(QuatDot(a, b)))), (a[1] * SineFromRadians((1 - t) * ArccosineInRadians(AbsoluteValue(QuatDot(a,
-    b)))) + b[1] * (QuatDot(a, b) < 0 ? -1 : 1) * SineFromRadians(t * ArccosineInRadians(AbsoluteValue(QuatDot(a, b))))) / SineFromRadians(
-    ArccosineInRadians(AbsoluteValue(QuatDot(a, b))))];
+Any[] SlerpedRotation(Any[] a, Any[] b, Number t): AbsoluteValue(RotationDot(a, b)) > 0.9995 ? BlendedRotation(a, b, t) : [(a[0] * SineFromRadians((1 - t) *
+    ArccosineInRadians(AbsoluteValue(RotationDot(a, b)))) + b[0] * (RotationDot(a, b) < 0 ? -1 : 1) * SineFromRadians(t * ArccosineInRadians(AbsoluteValue(RotationDot(a,
+    b))))) / SineFromRadians(ArccosineInRadians(AbsoluteValue(RotationDot(a, b)))), (a[1] * SineFromRadians((1 - t) * ArccosineInRadians(AbsoluteValue(RotationDot(a,
+    b)))) + b[1] * (RotationDot(a, b) < 0 ? -1 : 1) * SineFromRadians(t * ArccosineInRadians(AbsoluteValue(RotationDot(a, b))))) / SineFromRadians(
+    ArccosineInRadians(AbsoluteValue(RotationDot(a, b))))];
 
 // ---------- Aiming ----------
 
 // The shortest rotation that turns direction from into direction to.
-Any[] QuatFromTo(Vector from, Vector to): DotProduct(Normalize(from), Normalize(to)) < -0.9999 ? [0, Normalize(CrossProduct(Normalize(from),
-    AbsoluteValue(XOf(Normalize(from))) < 0.9 ? Left() : Up()))] : QuatNormalize([1 + DotProduct(Normalize(from), Normalize(to)), CrossProduct(Normalize(from),
+Any[] RotationFromTo(Vector from, Vector to): DotProduct(Normalize(from), Normalize(to)) < -0.9999 ? [0, Normalize(CrossProduct(Normalize(from),
+    AbsoluteValue(XOf(Normalize(from))) < 0.9 ? Left() : Up()))] : NormalizedRotation([1 + DotProduct(Normalize(from), Normalize(to)), CrossProduct(Normalize(from),
     Normalize(to))]);
 // The rotation for a frame of three directions at right angles (left, up and forward, like a player's view).
-Any[] QuatFromAxes(Vector left, Vector up, Vector forward): [SquareRoot(Max(0, 1 + XOf(left) + YOf(up) + ZOf(forward))) / 2,
+Any[] RotationFromAxes(Vector left, Vector up, Vector forward): [SquareRoot(Max(0, 1 + XOf(left) + YOf(up) + ZOf(forward))) / 2,
     Vector(SquareRoot(Max(0, 1 + XOf(left) - YOf(up) - ZOf(forward))) / 2 * (ZOf(up) - YOf(forward) < 0 ? -1 : 1),
     SquareRoot(Max(0, 1 - XOf(left) + YOf(up) - ZOf(forward))) / 2 * (XOf(forward) - ZOf(left) < 0 ? -1 : 1),
     SquareRoot(Max(0, 1 - XOf(left) - YOf(up) + ZOf(forward))) / 2 * (YOf(left) - XOf(up) < 0 ? -1 : 1))];
 // The rotation that points Forward() along forward, keeping Up() as close to up as it can (aiming objects and camera rigs).
-Any[] QuatLookAt(Vector forward, Vector up = Up()): QuatFromAxes(Normalize(CrossProduct(up, Normalize(forward))), CrossProduct(Normalize(forward),
+Any[] LookAtRotation(Vector forward, Vector up = Up()): RotationFromAxes(Normalize(CrossProduct(up, Normalize(forward))), CrossProduct(Normalize(forward),
     Normalize(CrossProduct(up, Normalize(forward)))), Normalize(forward));
 // A player's view as a rotation (Forward() becomes where they look).
-Any[] QuatOfPlayer(Player player): QuatFromYawPitchRoll(HorizontalFacingAngleOf(player), VerticalFacingAngleOf(player), 0);
+Any[] ViewRotationOf(Player player): RotationFromYawPitchRoll(HorizontalFacingAngleOf(player), VerticalFacingAngleOf(player), 0);
 // Where the rotation points Forward(), Up() and Left().
-Vector QuatForward(Any[] rotation): QuatRotate(rotation, Forward());
-Vector QuatUp(Any[] rotation): QuatRotate(rotation, Up());
-Vector QuatLeft(Any[] rotation): QuatRotate(rotation, Left());
+Vector RotationForward(Any[] rotation): VectorRotatedBy(rotation, Forward());
+Vector RotationUp(Any[] rotation): VectorRotatedBy(rotation, Up());
+Vector RotationLeft(Any[] rotation): VectorRotatedBy(rotation, Left());
 
 // ---------- Local and world positions ----------
 
 // A local offset (x left, y up, z forward) placed around origin with the rotation: build a shape once in local offsets, then turn it.
-Vector QuatToWorld(Vector origin, Any[] rotation, Vector local): origin + QuatRotate(rotation, local);
-// A world spot as a local offset from origin with the rotation (the opposite of QuatToWorld).
-Vector QuatToLocal(Vector origin, Any[] rotation, Vector world): QuatRotate(QuatInverse(rotation), world - origin);
+Vector LocalToWorldSpot(Vector origin, Any[] rotation, Vector local): origin + VectorRotatedBy(rotation, local);
+// A world spot as a local offset from origin with the rotation (the opposite of LocalToWorldSpot).
+Vector WorldToLocalSpot(Vector origin, Any[] rotation, Vector world): VectorRotatedBy(InverseRotation(rotation), world - origin);

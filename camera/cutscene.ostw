@@ -9,52 +9,52 @@ import "../time/time.ostw";
 // ---------- Shots ----------
 
 // Behind and to the side of a player's head.
-Vector CutsceneOverShoulder(Player player, Number side = 0.8, Number distance = 2.5): EyePosition(player) - FacingDirectionOf(player) * distance +
-    VectorRightOf(FacingDirectionOf(player)) * side + Vector(0, 0.3, 0);
+Vector OverShoulderShot(Player player, Number side = 0.8, Number distance = 2.5): EyePosition(player) - FacingDirectionOf(player) * distance +
+    RightOf(FacingDirectionOf(player)) * side + Vector(0, 0.3, 0);
 // In front of a player, looking back at their face.
-Vector CutsceneFaceShot(Player player, Number distance = 3): EyePosition(player) + VectorFlatFacing(player) * distance + Vector(0, 0.2, 0);
+Vector FaceShot(Player player, Number distance = 3): EyePosition(player) + FlatFacingDirectionOf(player) * distance + Vector(0, 0.2, 0);
 // Low in front of a player, looking up at them (heroic).
-Vector CutsceneLowAngle(Player player, Number distance = 4): PositionOf(player) + VectorFlatFacing(player) * distance + Vector(0, 0.3, 0);
+Vector LowAngleShot(Player player, Number distance = 4): PositionOf(player) + FlatFacingDirectionOf(player) * distance + Vector(0, 0.3, 0);
 // To the side of two players, seeing both (conversations, duels).
-Vector CutsceneTwoShotEye(Player first, Player second, Number distance = 6): VectorMidpoint(EyePosition(first), EyePosition(second)) +
-    VectorRightOf(DirectionTowards(EyePosition(first), EyePosition(second))) * distance + Vector(0, 1, 0);
+Vector TwoShotEye(Player first, Player second, Number distance = 6): MidpointBetween(EyePosition(first), EyePosition(second)) +
+    RightOf(DirectionTowards(EyePosition(first), EyePosition(second))) * distance + Vector(0, 1, 0);
 // Where a two-shot looks: between the two.
-Vector CutsceneTwoShotLook(Player first, Player second): VectorMidpoint(EyePosition(first), EyePosition(second));
+Vector TwoShotLookAt(Player first, Player second): MidpointBetween(EyePosition(first), EyePosition(second));
 
 // ---------- Moves (wait) ----------
 
 // Holds a still shot for seconds.
-void CutsceneShot(in Any viewer, in Vector eye, in Vector lookAt, in Number seconds = 2)
+void HoldShot(in Any viewer, in Vector eye, in Vector lookAt, in Number seconds = 2)
 {
     StartCamera(viewer, eye, lookAt, 0);
     Wait(seconds, WaitBehavior.IgnoreCondition);
 }
 
 // Moves the camera from one spot to another over seconds while looking at lookAt, easing in and out.
-void CutscenePan(in Any viewer, in Vector fromEye, in Vector toEye, in Vector lookAt, in Number seconds = 3)
+void PanCamera(in Any viewer, in Vector fromEye, in Vector toEye, in Vector lookAt, in Number seconds = 3)
 {
-    StartCamera(viewer, VectorLerp(fromEye, toEye, MathEaseInOut(TimeProgress01(EvaluateOnce(TotalTimeElapsed()), seconds))), lookAt, 0);
+    StartCamera(viewer, LerpVector(fromEye, toEye, EaseInOut(TimeProgress(EvaluateOnce(TotalTimeElapsed()), seconds))), lookAt, 0);
     Wait(seconds, WaitBehavior.IgnoreCondition);
 }
 
 // Keeps the camera still while its target slides from one spot to another (a slow look across a scene).
-void CutsceneLookAcross(in Any viewer, in Vector eye, in Vector fromLook, in Vector toLook, in Number seconds = 3)
+void LookAcross(in Any viewer, in Vector eye, in Vector fromLook, in Vector toLook, in Number seconds = 3)
 {
-    StartCamera(viewer, eye, VectorLerp(fromLook, toLook, MathEaseInOut(TimeProgress01(EvaluateOnce(TotalTimeElapsed()), seconds))), 0);
+    StartCamera(viewer, eye, LerpVector(fromLook, toLook, EaseInOut(TimeProgress(EvaluateOnce(TotalTimeElapsed()), seconds))), 0);
     Wait(seconds, WaitBehavior.IgnoreCondition);
 }
 
 // Circles around center by degrees over seconds, starting from startDegrees.
-void CutsceneOrbit(in Any viewer, in Vector center, in Number radius = 8, in Number height = 3, in Number seconds = 4, in Number degrees = 180,
+void CircleCameraAround(in Any viewer, in Vector center, in Number radius = 8, in Number height = 3, in Number seconds = 4, in Number degrees = 180,
     in Number startDegrees = 0)
 {
-    StartCamera(viewer, center + DirectionFromAngles(startDegrees + degrees * TimeProgress01(EvaluateOnce(TotalTimeElapsed()), seconds), 0) * radius +
+    StartCamera(viewer, center + DirectionFromAngles(startDegrees + degrees * TimeProgress(EvaluateOnce(TotalTimeElapsed()), seconds), 0) * radius +
         Vector(0, height, 0), center, 0);
     Wait(seconds, WaitBehavior.IgnoreCondition);
 }
 
 // A title card: big title, small subtitle, held for seconds.
-void CutsceneTitle(in Any viewer, in String title, in String subtitle, in Number seconds = 3)
+void ShowTitleCard(in Any viewer, in String title, in String subtitle, in Number seconds = 3)
 {
     BigMessage(viewer, title);
     SmallMessage(viewer, subtitle);
@@ -64,7 +64,7 @@ void CutsceneTitle(in Any viewer, in String title, in String subtitle, in Number
 // ---------- Locking players ----------
 
 // Freezes players for a scene: no moving or shooting, no HUD.
-void CutsceneBegin(in Any players)
+void BeginCutscene(in Any players)
 {
     SetStatus(players, null, Status.Rooted, 9999);
     SetPrimaryFireEnabled(players, false);
@@ -76,7 +76,7 @@ void CutsceneBegin(in Any players)
 }
 
 // Gives control back after a scene and returns the camera.
-void CutsceneEnd(in Any players)
+void EndCutscene(in Any players)
 {
     StopCamera(players);
     ClearStatus(players, Status.Rooted);

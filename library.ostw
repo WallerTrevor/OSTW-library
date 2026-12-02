@@ -3,13 +3,15 @@
 //      import "OSTW library/library.ostw";      (path from your .ostw/.del file, or an absolute path)
 //  Nothing here adds rules, and nothing adds variables unless you pass your own in (ref parameters).
 //  Unused macros and methods add nothing to the workshop output, so importing everything is free.
-//  Every name starts with its module's prefix (MathClamp, HudHeader, BotKitReinhardt...). See README.md for the full list.
+//  Names read like the workshop's own: values like values (FlatDistanceBetween, ClosestEnemyTo, IsLowHealth), actions
+//  starting with a verb (SetVelocity, CreateHeaderHudText, FightAsReinhardt). No name is a built-in's. See README.md for the full list.
 //
 //  Not included (import them yourself when you want them):
-//      game kits/library.ostw        the game kits: a separate library of pieces for specific kinds of games
+//      OSTW game kits/library.ostw   the game kits, a separate repository of pieces for specific kinds of games
 //                                    (tic-tac-toe and other board puzzles, cards, dice, turns, tag, capture the flag,
-//                                    minigames, racing, a sports ball, platformer moves, music). It brings this library with it.
-//      pathfinding/maps/<map>.ostw   dummy bot pathfinding, prefix Nav (adds the core's rules and variables)
+//                                    minigames, racing, a sports ball, platformer moves, music). Put its "OSTW game kits"
+//                                    folder next to this one; it brings this library with it.
+//      pathfinding/maps/<map>.ostw   dummy bot pathfinding (adds the core's rules and variables)
 //      compression/base100_overpy_original.ostw, compression/mappedarray.ostw, projectiles/projectiles.ostw
 //                                    your own example files (they contain rules and variables)
 // ============================================================================

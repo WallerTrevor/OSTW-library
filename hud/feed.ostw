@@ -3,24 +3,24 @@
 // ============================================================================
 
 // "[hero] Killer  >  [hero] Victim".
-String FeedKillText(Player killer, Player victim): <"<0>  >  <1>", <"<0> <1>", HeroIconString(HeroOf(killer)), killer>,
+String KillFeedText(Player killer, Player victim): <"<0>  >  <1>", <"<0> <1>", HeroIconString(HeroOf(killer)), killer>,
     <"<0> <1>", HeroIconString(HeroOf(victim)), victim>>;
 // "[hero] Killer [ability] [hero] Victim" (use EventAbility() in a final blow rule for the ability).
-String FeedKillWithAbilityText(Player killer, Player victim, Button ability): <"<0> <1> <2>", <"<0> <1>", HeroIconString(HeroOf(killer)), killer>,
+String KillFeedTextWithAbility(Player killer, Player victim, Button ability): <"<0> <1> <2>", <"<0> <1>", HeroIconString(HeroOf(killer)), killer>,
     AbilityIconString(HeroOf(killer), ability), <"<0> <1>", HeroIconString(HeroOf(victim)), victim>>;
 // "Headshot!" or "" (use EventWasCriticalHit() in a damage rule).
-String FeedHeadshotText(Boolean critical): critical ? "Headshot!" : "";
+String HeadshotText(Boolean critical): critical ? "Headshot!" : "";
 
 // Tells everyone about a kill.
-void FeedAnnounceKill(in Player killer, in Player victim)
+void AnnounceKill(in Player killer, in Player victim)
 {
-    SmallMessage(AllPlayers(Team.All), FeedKillText(killer, victim));
+    SmallMessage(AllPlayers(Team.All), KillFeedText(killer, victim));
 }
 
 // Shows the last kill at the top right for seconds. textId is a variable of yours. Waits.
-void FeedShowKill(ref Any textId, in Player killer, in Player victim, in Number seconds = 4)
+void ShowKillFeed(ref Any textId, in Player killer, in Player victim, in Number seconds = 4)
 {
-    CreateHudText(AllPlayers(Team.All), null, null, EvaluateOnce(FeedKillText(killer, victim)), Location.Right, -30, Color.White, Color.White, Color.White,
+    CreateHudText(AllPlayers(Team.All), null, null, EvaluateOnce(KillFeedText(killer, victim)), Location.Right, -30, Color.White, Color.White, Color.White,
         HudTextRev.VisibleTo, Spectators.DefaultVisibility);
     textId = LastTextID();
     Wait(seconds, WaitBehavior.IgnoreCondition);
@@ -28,7 +28,7 @@ void FeedShowKill(ref Any textId, in Player killer, in Player victim, in Number 
 }
 
 // Announces first blood once per match. announced is a variable of yours.
-void FeedFirstBlood(ref Boolean announced, in Player killer)
+void AnnounceFirstBlood(ref Boolean announced, in Player killer)
 {
     if (!announced)
     {

@@ -1,12 +1,12 @@
 """Trains a network for ai/neural.ostw outside the game and prints its weights as OSTW arrays to paste into your mode.
 The network is the library's: inputs -> hidden (tanh) -> outputs (tanh, -1 to 1), up to 8 inputs, hidden neurons and outputs,
-8 weight slots per neuron. Training is the same as NeuralTrain (one example at a time).
+8 weight slots per neuron. Training is the same as TrainNetwork (one example at a time).
 
     python3 tools/neural_train.py data.csv --inputs 3 --hidden 6 --outputs 2 [--epochs 2000] [--rate 0.2] [--seed 1]
     python3 tools/neural_train.py --demo          (learns XOR)
 
 data.csv: one example per line, the input numbers then the target numbers (targets -1 to 1), separated by commas.
-Lines starting with # are skipped. Scale inputs to about -1..1 first (NeuralScale does that in game).
+Lines starting with # are skipped. Scale inputs to about -1..1 first (ScaledInput does that in game).
 """
 import argparse, math, random, sys
 

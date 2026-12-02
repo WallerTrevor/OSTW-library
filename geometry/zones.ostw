@@ -8,66 +8,66 @@ import "../vectors/vectors.ostw";
 // ---------- Inside checks ----------
 
 // Inside a flat circle (height ignored).
-Boolean ZoneIsInsideCircle(Vector position, Vector center, Number radius): VectorFlatDistance(position, center) <= radius;
+Boolean IsInsideCircle(Vector position, Vector center, Number radius): FlatDistanceBetween(position, center) <= radius;
 // Between the inner and outer radius of a flat ring (height ignored).
-Boolean ZoneIsInsideRing(Vector position, Vector center, Number innerRadius, Number outerRadius): MathIsBetween(VectorFlatDistance(position, center), innerRadius, outerRadius);
+Boolean IsInsideRing(Vector position, Vector center, Number innerRadius, Number outerRadius): IsBetween(FlatDistanceBetween(position, center), innerRadius, outerRadius);
 // Inside a ball of radius around center.
-Boolean ZoneIsInsideSphere(Vector position, Vector center, Number radius): DistanceBetween(position, center) <= radius;
+Boolean IsInsideSphere(Vector position, Vector center, Number radius): DistanceBetween(position, center) <= radius;
 // Inside the box between two opposite corners (corners can be in any order).
-Boolean ZoneIsInsideBox(Vector position, Vector corner1, Vector corner2): MathIsBetween(XOf(position), Min(XOf(corner1), XOf(corner2)), Max(XOf(corner1), XOf(corner2))) &&
-    MathIsBetween(YOf(position), Min(YOf(corner1), YOf(corner2)), Max(YOf(corner1), YOf(corner2))) &&
-    MathIsBetween(ZOf(position), Min(ZOf(corner1), ZOf(corner2)), Max(ZOf(corner1), ZOf(corner2)));
+Boolean IsInsideBox(Vector position, Vector corner1, Vector corner2): IsBetween(XOf(position), Min(XOf(corner1), XOf(corner2)), Max(XOf(corner1), XOf(corner2))) &&
+    IsBetween(YOf(position), Min(YOf(corner1), YOf(corner2)), Max(YOf(corner1), YOf(corner2))) &&
+    IsBetween(ZOf(position), Min(ZOf(corner1), ZOf(corner2)), Max(ZOf(corner1), ZOf(corner2)));
 // Inside a standing cylinder (capture points, elevators): flat circle plus a height range above its base.
-Boolean ZoneIsInsideCylinder(Vector position, Vector baseCenter, Number radius, Number height): VectorFlatDistance(position, baseCenter) <= radius &&
-    MathIsBetween(YOf(position) - YOf(baseCenter), 0, height);
+Boolean IsInsideCylinder(Vector position, Vector baseCenter, Number radius, Number height): FlatDistanceBetween(position, baseCenter) <= radius &&
+    IsBetween(YOf(position) - YOf(baseCenter), 0, height);
 // Inside a flat corridor halfWidth wide running from a to b (lanes, bridges, laser walls).
-Boolean ZoneIsInsideCorridor(Vector position, Vector a, Vector b, Number halfWidth): VectorFlatDistance(position, ZoneClosestPointOnSegment(position, a, b)) <= halfWidth;
+Boolean IsInsideCorridor(Vector position, Vector a, Vector b, Number halfWidth): FlatDistanceBetween(position, ClosestPointOnSegment(position, a, b)) <= halfWidth;
 
 // ---------- Closest points ----------
 
 // The spot on the line from a to b that's closest to point.
-Vector ZoneClosestPointOnSegment(Vector point, Vector a, Vector b): a + (b - a) * MathClamp01(DotProduct(point - a, b - a) / DotProduct(b - a, b - a));
+Vector ClosestPointOnSegment(Vector point, Vector a, Vector b): a + (b - a) * Clamp01(DotProduct(point - a, b - a) / DotProduct(b - a, b - a));
 // How far point is from the line from a to b.
-Number ZoneDistanceToSegment(Vector point, Vector a, Vector b): DistanceBetween(point, ZoneClosestPointOnSegment(point, a, b));
+Number DistanceToSegment(Vector point, Vector a, Vector b): DistanceBetween(point, ClosestPointOnSegment(point, a, b));
 
 // ---------- Keeping spots inside ----------
 
 // position moved to the nearest spot inside the box.
-Vector ZoneClampInsideBox(Vector position, Vector corner1, Vector corner2): Vector(MathClamp(XOf(position), Min(XOf(corner1), XOf(corner2)), Max(XOf(corner1), XOf(corner2))),
-    MathClamp(YOf(position), Min(YOf(corner1), YOf(corner2)), Max(YOf(corner1), YOf(corner2))),
-    MathClamp(ZOf(position), Min(ZOf(corner1), ZOf(corner2)), Max(ZOf(corner1), ZOf(corner2))));
+Vector ClampedInsideBox(Vector position, Vector corner1, Vector corner2): Vector(Clamp(XOf(position), Min(XOf(corner1), XOf(corner2)), Max(XOf(corner1), XOf(corner2))),
+    Clamp(YOf(position), Min(YOf(corner1), YOf(corner2)), Max(YOf(corner1), YOf(corner2))),
+    Clamp(ZOf(position), Min(ZOf(corner1), ZOf(corner2)), Max(ZOf(corner1), ZOf(corner2))));
 // position moved to the nearest spot inside the flat circle (height unchanged).
-Vector ZoneClampInsideCircle(Vector position, Vector center, Number radius): VectorFlatDistance(position, center) <= radius ? position :
-    VectorWithY(center + VectorFlatDirectionTowards(center, position) * radius, YOf(position));
+Vector ClampedInsideCircle(Vector position, Vector center, Number radius): FlatDistanceBetween(position, center) <= radius ? position :
+    VectorWithY(center + FlatDirectionTowards(center, position) * radius, YOf(position));
 
 // ---------- Players in zones ----------
 
 // Living players of team inside a flat circle.
-Player[] ZoneLivingPlayersInCircle(Vector center, Number radius, Team team = Team.All): FilteredArray(AllLivingPlayers(team), VectorFlatDistance(PositionOf(ArrayElement()), center) <= radius);
+Player[] LivingPlayersInCircle(Vector center, Number radius, Team team = Team.All): FilteredArray(AllLivingPlayers(team), FlatDistanceBetween(PositionOf(ArrayElement()), center) <= radius);
 // Living players of team inside a box (corners in any order).
-Player[] ZoneLivingPlayersInBox(Vector corner1, Vector corner2, Team team = Team.All): FilteredArray(AllLivingPlayers(team), ZoneIsInsideBox(PositionOf(ArrayElement()), corner1, corner2));
+Player[] LivingPlayersInBox(Vector corner1, Vector corner2, Team team = Team.All): FilteredArray(AllLivingPlayers(team), IsInsideBox(PositionOf(ArrayElement()), corner1, corner2));
 // Living players of team inside a standing cylinder.
-Player[] ZoneLivingPlayersInCylinder(Vector baseCenter, Number radius, Number height, Team team = Team.All): FilteredArray(AllLivingPlayers(team),
-    ZoneIsInsideCylinder(PositionOf(ArrayElement()), baseCenter, radius, height));
+Player[] LivingPlayersInCylinder(Vector baseCenter, Number radius, Number height, Team team = Team.All): FilteredArray(AllLivingPlayers(team),
+    IsInsideCylinder(PositionOf(ArrayElement()), baseCenter, radius, height));
 
 // ---------- Shrinking storm (battle royale) ----------
 
 // The storm's radius: from startRadius at startTime down to endRadius over shrinkSeconds.
-Number ZoneStormRadius(Number startTime, Number startRadius, Number endRadius, Number shrinkSeconds): startRadius + (endRadius - startRadius) *
-    MathClamp01((TotalTimeElapsed() - startTime) / shrinkSeconds);
+Number StormRadius(Number startTime, Number startRadius, Number endRadius, Number shrinkSeconds): startRadius + (endRadius - startRadius) *
+    Clamp01((TotalTimeElapsed() - startTime) / shrinkSeconds);
 // The player is outside the safe circle.
-Boolean ZoneIsInStorm(Player player, Vector center, Number radius): VectorFlatDistance(PositionOf(player), center) > radius;
+Boolean IsInStorm(Player player, Vector center, Number radius): FlatDistanceBetween(PositionOf(player), center) > radius;
 // Every living player outside the safe circle.
-Player[] ZonePlayersInStorm(Vector center, Number radius): FilteredArray(AllLivingPlayers(Team.All), VectorFlatDistance(PositionOf(ArrayElement()), center) > radius);
+Player[] PlayersInStorm(Vector center, Number radius): FilteredArray(AllLivingPlayers(Team.All), FlatDistanceBetween(PositionOf(ArrayElement()), center) > radius);
 
 // Damages everyone outside the safe circle (call it every second).
-void ZoneStormDamage(in Vector center, in Number radius, in Number damage = 5)
+void DamagePlayersInStorm(in Vector center, in Number radius, in Number damage = 5)
 {
-    Damage(ZonePlayersInStorm(center, radius), null, damage);
+    Damage(PlayersInStorm(center, radius), null, damage);
 }
 
 // Shows the safe circle's edge, shrinking live with the radius you pass.
-void ZoneShowStorm(in Vector center, in Number radius, in Color color = Color.Purple)
+void ShowStorm(in Vector center, in Number radius, in Color color = Color.Purple)
 {
     CreateEffect(AllPlayers(Team.All), Effect.Ring, color, center, radius, EffectRev.VisibleToPositionRadiusAndColor);
 }

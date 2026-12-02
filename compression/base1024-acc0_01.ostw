@@ -10,26 +10,26 @@ import "base1024.ostw";
 // ============================================================================
 
 // The vector at index.
-Vector Base1024HundredthVector(String table, String[] data, Number index): Vector(
-    (Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 0) * 1024 + Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 1) - 524288) / 100,
-    (Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 2) * 1024 + Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 3) - 524288) / 100,
-    (Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 4) * 1024 + Base1024Digit(table, data[MathFloor(index / 21)], index % 21 * 6 + 5) - 524288) / 100);
+Vector HundredthVectorAt(String table, String[] data, Number index): Vector(
+    (Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 0) * 1024 + Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 1) - 524288) / 100,
+    (Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 2) * 1024 + Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 3) - 524288) / 100,
+    (Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 4) * 1024 + Base1024Digit(table, data[RoundDown(index / 21)], index % 21 * 6 + 5) - 524288) / 100);
 // How many vectors the data holds.
-Number Base1024HundredthVectorCount(String[] data): Base1024ItemCount(data, 21, 6);
+Number NumberOfHundredthVectors(String[] data): Base1024ItemCount(data, 21, 6);
 
 // The number at index.
-Number Base1024HundredthNumber(String table, String[] data, Number index): (Base1024Pair(table, data[MathFloor(index / 64)], index % 64 * 2) - 524288) / 100;
+Number HundredthNumberAt(String table, String[] data, Number index): (Base1024Pair(table, data[RoundDown(index / 64)], index % 64 * 2) - 524288) / 100;
 // How many numbers the data holds.
-Number Base1024HundredthNumberCount(String[] data): Base1024ItemCount(data, 64, 2);
+Number NumberOfHundredthNumbers(String[] data): Base1024ItemCount(data, 64, 2);
 
 // Decodes every vector into output (a variable you own), using counter (another variable) for the loop.
 // Pauses a tick every 25 vectors so big data doesn't spike the server.
-void Base1024DecodeHundredthVectors(ref Vector[] output, ref Number counter, in String table, in String[] data)
+void DecodeHundredthVectors(ref Vector[] output, ref Number counter, in String table, in String[] data)
 {
     output = [];
-    for (counter = 0; Base1024HundredthVectorCount(data); 1)
+    for (counter = 0; NumberOfHundredthVectors(data); 1)
     {
-        output[counter] = Base1024HundredthVector(table, data, counter);
+        output[counter] = HundredthVectorAt(table, data, counter);
         if (counter % 25 == 24)
         {
             MinWait();
@@ -38,12 +38,12 @@ void Base1024DecodeHundredthVectors(ref Vector[] output, ref Number counter, in 
 }
 
 // Decodes every number into output, the same way.
-void Base1024DecodeHundredthNumbers(ref Number[] output, ref Number counter, in String table, in String[] data)
+void DecodeHundredthNumbers(ref Number[] output, ref Number counter, in String table, in String[] data)
 {
     output = [];
-    for (counter = 0; Base1024HundredthNumberCount(data); 1)
+    for (counter = 0; NumberOfHundredthNumbers(data); 1)
     {
-        output[counter] = Base1024HundredthNumber(table, data, counter);
+        output[counter] = HundredthNumberAt(table, data, counter);
         if (counter % 25 == 24)
         {
             MinWait();

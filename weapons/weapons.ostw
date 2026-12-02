@@ -7,7 +7,7 @@ import "../projectiles/ballistics.ostw";
 //  Weapons: ready-made guns, launchers and beams. The projectile weapons use Overwatch's own projectiles (smooth,
 //  real hit detection, hero models); the beam and melee weapons use ray casts and hit at once. Call one when a player
 //  fires: on Primary Fire for single shots, or every 0.1 seconds while it's held for automatic weapons. Damage goes to
-//  the shooter's enemies (everyone else in free-for-all). WeaponTakeOverPrimaryFire stops a hero's own gun firing, so
+//  the shooter's enemies (everyone else in free-for-all). TakeOverPrimaryFire stops a hero's own gun firing, so
 //  a custom weapon can replace it. For projectiles that home in on new targets, stick, split, pierce or orbit, see
 //  projectiles/custom.ostw.
 // ============================================================================
@@ -15,60 +15,60 @@ import "../projectiles/ballistics.ostw";
 // ---------- Aiming ----------
 
 // A random direction within degrees of where the shooter aims (spread for shotguns and miniguns).
-Vector WeaponSpreadDirection(Player shooter, Number degrees): RandomDirectionNear(FacingDirectionOf(shooter), degrees);
+Vector SpreadDirection(Player shooter, Number degrees): RandomDirectionNear(FacingDirectionOf(shooter), degrees);
 // The shooter's aim pushed exactly degrees off center at angle around the crosshair (0 = right, going counterclockwise):
-// fixed spread patterns like shotgun rings and crosses, where WeaponSpreadDirection is random.
-Vector WeaponSpreadPatternDirection(Player shooter, Number degrees, Number angle): FacingDirectionOf(shooter) * CosineFromDegrees(degrees) +
+// fixed spread patterns like shotgun rings and crosses, where SpreadDirection is random.
+Vector SpreadPatternDirection(Player shooter, Number degrees, Number angle): FacingDirectionOf(shooter) * CosineFromDegrees(degrees) +
     SineFromDegrees(degrees) * (WorldVectorOf(Right(), shooter, LocalVector.Rotation) * CosineFromDegrees(angle) +
     CrossProduct(FacingDirectionOf(shooter), WorldVectorOf(Left(), shooter, LocalVector.Rotation)) * SineFromDegrees(angle));
 // Direction number index of count, fanned out evenly across fanDegrees around where the shooter aims (side to side).
-Vector WeaponFanDirection(Player shooter, Number index, Number count, Number fanDegrees): DirectionFromAngles(HorizontalFacingAngleOf(shooter) +
+Vector FanDirection(Player shooter, Number index, Number count, Number fanDegrees): DirectionFromAngles(HorizontalFacingAngleOf(shooter) +
     (index - (count - 1) / 2) * fanDegrees / Max(1, count - 1), VerticalFacingAngleOf(shooter));
 // The enemy closest to the shooter's crosshair within maxDegrees (lock-on and seeking weapons), or null.
-Player WeaponAimTarget(Player shooter, Number maxDegrees = 25): FirstOf(SortedArray(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))),
-    ArrayElement() != shooter && IsInViewAngle(shooter, EyePosition(ArrayElement()), maxDegrees)), VectorAngleBetween(FacingDirectionOf(shooter),
+Player EnemyNearestCrosshair(Player shooter, Number maxDegrees = 25): FirstOf(SortedArray(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))),
+    ArrayElement() != shooter && IsInViewAngle(shooter, EyePosition(ArrayElement()), maxDegrees)), AngleBetweenDirections(FacingDirectionOf(shooter),
     DirectionTowards(EyePosition(shooter), EyePosition(ArrayElement())))));
 // Where the shooter's aim meets a wall or a player, up to range meters.
-Vector WeaponAimPoint(Player shooter, Number range = 100): RayCastHitPosition(EyePosition(shooter), EyePosition(shooter) + FacingDirectionOf(shooter) * range,
+Vector ShooterAimPoint(Player shooter, Number range = 100): RayCastHitPosition(EyePosition(shooter), EyePosition(shooter) + FacingDirectionOf(shooter) * range,
     AllPlayers(Team.All), shooter, true);
 // The player under the shooter's crosshair within range, or null.
-Player WeaponAimedPlayer(Player shooter, Number range = 100): RayCastHitPlayer(EyePosition(shooter), EyePosition(shooter) + FacingDirectionOf(shooter) * range,
+Player ShooterAimedPlayer(Player shooter, Number range = 100): RayCastHitPlayer(EyePosition(shooter), EyePosition(shooter) + FacingDirectionOf(shooter) * range,
     AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), shooter, true);
 
 // ---------- Fire rate and ammo ----------
 
 // Enough time has passed since lastShotTime to fire again at shotsPerSecond.
-Boolean WeaponCanFire(Number lastShotTime, Number shotsPerSecond): TotalTimeElapsed() - lastShotTime >= 1 / shotsPerSecond;
+Boolean CanFireWeapon(Number lastShotTime, Number shotsPerSecond): TotalTimeElapsed() - lastShotTime >= 1 / shotsPerSecond;
 // Uses one round: ammo goes down by one and lastShotTime becomes now (both variables of yours).
-void WeaponUseAmmo(ref Number ammo, ref Number lastShotTime)
+void UseAmmo(ref Number ammo, ref Number lastShotTime)
 {
     ammo = Max(0, ammo - 1);
     lastShotTime = TotalTimeElapsed();
 }
 // Reloads after seconds: tells the player, waits, then fills ammo back to clipSize. Waits.
-void WeaponReload(ref Number ammo, in Player player, in Number clipSize, in Number seconds = 1.5)
+void ReloadWeapon(ref Number ammo, in Player player, in Number clipSize, in Number seconds = 1.5)
 {
     SmallMessage(player, "Reloading...");
     Wait(seconds, WaitBehavior.IgnoreCondition);
     ammo = clipSize;
 }
 // Stops the hero's own gun from firing (Is Button Held still sees Primary Fire, so a custom weapon can use it).
-void WeaponTakeOverPrimaryFire(in Player player)
+void TakeOverPrimaryFire(in Player player)
 {
     DisallowButton(player, Button.PrimaryFire);
 }
 // Gives the hero's own gun back.
-void WeaponGiveBackPrimaryFire(in Player player)
+void GiveBackPrimaryFire(in Player player)
 {
     AllowButton(player, Button.PrimaryFire);
 }
 // Kicks the shooter's view up by degrees (recoil).
-void WeaponRecoil(in Player shooter, in Number degrees = 1.5)
+void ApplyRecoil(in Player shooter, in Number degrees = 1.5)
 {
     SetFacing(shooter, DirectionFromAngles(HorizontalFacingAngleOf(shooter), VerticalFacingAngleOf(shooter) - degrees), Relative.ToWorld);
 }
 // A flash at the muzzle, for everyone but the shooter (in front of the shooter's own camera it would cover their screen).
-void WeaponMuzzleFlash(in Player shooter, in Color color = Color.Yellow)
+void PlayMuzzleFlash(in Player shooter, in Color color = Color.Yellow)
 {
     PlayEffect(RemoveFromArray(AllPlayers(Team.All), shooter), PlayEffect.GoodPickupEffect, color, EyePosition(shooter) + FacingDirectionOf(shooter) * 1.2 -
         Vector(0, 0.3, 0), 0.3);
@@ -77,86 +77,86 @@ void WeaponMuzzleFlash(in Player shooter, in Color color = Color.Yellow)
 // ---------- Guns ----------
 
 // One quick shot.
-void WeaponBlaster(in Player shooter, in Number damage = 25, in Number speed = 40)
+void FireBlaster(in Player shooter, in Number damage = 25, in Number speed = 40)
 {
     CreateProjectile(ProjectileType.OrbProjectile, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
 }
 // A spray of pellets in a cone (up to 12 pellets).
-void WeaponShotgun(in Player shooter, in Number pellets = 8, in Number damagePerPellet = 9, in Number spreadDegrees = 7, in Number speed = 45)
+void FireShotgun(in Player shooter, in Number pellets = 8, in Number damagePerPellet = 9, in Number spreadDegrees = 7, in Number speed = 45)
 {
-    CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+    CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
         0.6, 0, 0, 0);
     if (pellets > 1)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 2)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 3)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 4)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 5)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 6)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 7)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 8)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 9)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 10)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
     if (pellets > 11)
     {
-        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.RoadhogScrap, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damagePerPellet, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed,
             0.6, 0, 0, 0);
     }
 }
 // A burst of shots in a row (up to 5). Waits between shots.
-void WeaponBurst(in Player shooter, in Number shots = 3, in Number damage = 22, in Number delaySeconds = 0.07, in Number speed = 50)
+void FireBurst(in Player shooter, in Number shots = 3, in Number damage = 22, in Number delaySeconds = 0.07, in Number speed = 50)
 {
     CreateProjectile(ProjectileType.MercyCaduceusBlaster, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
@@ -186,78 +186,78 @@ void WeaponBurst(in Player shooter, in Number shots = 3, in Number damage = 22, 
     }
 }
 // One shot of a minigun: a little spread each shot. Call it every 0.05 to 0.1 seconds while Primary Fire is held.
-void WeaponMinigun(in Player shooter, in Number damage = 8, in Number spreadDegrees = 3, in Number speed = 50)
+void FireMinigun(in Player shooter, in Number damage = 8, in Number spreadDegrees = 3, in Number speed = 50)
 {
-    CreateProjectile(ProjectileType.OrbProjectile, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+    CreateProjectile(ProjectileType.OrbProjectile, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 1.5, 0, 0, 0);
 }
 // A fast, hard-hitting shot (icicle) for long range.
-void WeaponSniper(in Player shooter, in Number damage = 110, in Number speed = 90)
+void FireSniper(in Player shooter, in Number damage = 110, in Number speed = 90)
 {
     CreateProjectile(ProjectileType.MeiIcicle, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 1, 0, 0, 0);
 }
 // A throwing star that bounces off walls up to bounces times.
-void WeaponRicochet(in Player shooter, in Number damage = 35, in Number bounces = 4, in Number speed = 35)
+void FireRicochet(in Player shooter, in Number damage = 35, in Number bounces = 4, in Number speed = 35)
 {
     CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 3, 0, bounces, 0);
 }
 // Shots fanned out side to side (up to 9), like a throwing-star fan.
-void WeaponFan(in Player shooter, in Number count = 5, in Number damage = 25, in Number fanDegrees = 30, in Number speed = 35)
+void FireFan(in Player shooter, in Number count = 5, in Number damage = 25, in Number fanDegrees = 30, in Number speed = 35)
 {
-    CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 0, count, fanDegrees), Relative.ToWorld,
+    CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 0, count, fanDegrees), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     if (count > 1)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 1, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 1, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 2)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 2, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 2, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 3)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 3, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 3, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 4)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 4, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 4, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 5)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 5, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 5, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 6)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 6, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 6, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 7)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 7, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 7, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
     if (count > 8)
     {
-        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), WeaponFanDirection(shooter, 8, count, fanDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.GenjiShuriken, shooter, EyePosition(shooter), FanDirection(shooter, 8, count, fanDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 2, 0, 0, 0);
     }
 }
 // A slow, big glowing orb (size makes its hit area bigger).
-void WeaponPlasmaOrb(in Player shooter, in Number damage = 60, in Number radius = 2.5, in Number speed = 14, in Number size = 0.5)
+void FirePlasmaOrb(in Player shooter, in Number damage = 60, in Number radius = 2.5, in Number speed = 14, in Number size = 0.5)
 {
     CreateProjectile(ProjectileType.SymmetraPhotonProjector, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.ZaryaParticleCannonExplosionEffect, PlayEffect.ZaryaParticleCannonExplosionSound, size,
         speed, 4, 0, 0, 0);
 }
 // A shot that blasts whoever it hits away (knockback in meters per second).
-void WeaponKnockback(in Player shooter, in Number damage = 15, in Number knockback = 20, in Number speed = 30)
+void FireKnockbackCannon(in Player shooter, in Number damage = 15, in Number knockback = 20, in Number speed = 30)
 {
     CreateProjectile(ProjectileType.LucioSonicAmplifier, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, 1.5, PlayEffect.RingExplosion, PlayEffect.RingExplosionSound, 0.3, speed, 2, knockback, 0, 0);
@@ -266,102 +266,102 @@ void WeaponKnockback(in Player shooter, in Number damage = 15, in Number knockba
 // ---------- Explosives ----------
 
 // A rocket that explodes, knocking enemies back.
-void WeaponRocket(in Player shooter, in Number damage = 90, in Number radius = 3, in Number speed = 30, in Number knockback = 8)
+void FireRocketLauncher(in Player shooter, in Number damage = 90, in Number radius = 3, in Number speed = 30, in Number knockback = 8)
 {
     CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahRocketLauncherExplosionEffect, PlayEffect.PharahRocketLauncherExplosionSound, 0,
         speed, 5, knockback, 0, 0);
 }
 // A volley of rockets with a little spread (up to 8). Waits between rockets.
-void WeaponRocketBarrage(in Player shooter, in Number rockets = 6, in Number damage = 35, in Number radius = 2, in Number delaySeconds = 0.12,
+void FireRocketBarrage(in Player shooter, in Number rockets = 6, in Number damage = 35, in Number radius = 2, in Number delaySeconds = 0.12,
     in Number spreadDegrees = 6)
 {
-    CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+    CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect, PlayEffect.PharahBarrageExplosionSound,
         0, 30, 5, 0, 0, 0);
     if (rockets > 1)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 2)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 3)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 4)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 5)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 6)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
     if (rockets > 7)
     {
         Wait(delaySeconds, WaitBehavior.IgnoreCondition);
-        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), WeaponSpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
+        CreateProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), SpreadDirection(shooter, spreadDegrees), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahBarrageExplosionEffect,
             PlayEffect.PharahBarrageExplosionSound, 0, 30, 5, 0, 0, 0);
     }
 }
 // A grenade that arcs and bounces off walls up to bounces times before it explodes.
-void WeaponGrenadeLauncher(in Player shooter, in Number damage = 70, in Number radius = 3, in Number speed = 22, in Number bounces = 2)
+void FireGrenadeLauncher(in Player shooter, in Number damage = 70, in Number radius = 3, in Number speed = 22, in Number bounces = 2)
 {
     CreateProjectile(ProjectileType.BastionA36TacticalGrenade, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.JunkratFragLauncherExplosionEffect,
         PlayEffect.JunkratFragLauncherExplosionSound, 0, speed, 4, 4, bounces, 15);
 }
-// A shell lobbed high at 45 degrees to land on a spot (artillery). Aim it with a spot, for example WeaponAimPoint(shooter).
-void WeaponMortar(in Player shooter, in Vector spot, in Number damage = 80, in Number radius = 4)
+// A shell lobbed high at 45 degrees to land on a spot (artillery). Aim it with a spot, for example ShooterAimPoint(shooter).
+void FireMortar(in Player shooter, in Vector spot, in Number damage = 80, in Number radius = 4)
 {
-    CreateProjectile(ProjectileType.RoadhogScrapBall, shooter, EyePosition(shooter), VectorFlatDirectionTowards(EyePosition(shooter), spot) * 0.7071 +
+    CreateProjectile(ProjectileType.RoadhogScrapBall, shooter, EyePosition(shooter), FlatDirectionTowards(EyePosition(shooter), spot) * 0.7071 +
         Up() * 0.7071, Relative.ToWorld, ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius,
-        PlayEffect.BastionTankCannonExplosionEffect, PlayEffect.BastionTankCannonExplosionSound, 0, BallisticSpeedForRange(VectorFlatDistance(
+        PlayEffect.BastionTankCannonExplosionEffect, PlayEffect.BastionTankCannonExplosionSound, 0, LaunchSpeedForRange(FlatDistanceBetween(
         EyePosition(shooter), spot), 9.8, 45), 10, 6, 0, 9.8);
 }
 // A heavy orb that falls in an arc and bursts where it lands.
-void WeaponVortex(in Player shooter, in Number damage = 50, in Number radius = 4, in Number speed = 16)
+void FireVortex(in Player shooter, in Number damage = 50, in Number radius = 4, in Number speed = 16)
 {
     CreateProjectile(ProjectileType.RamattraRavenousVortexSphere, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.EchoStickyBombExplosionEffect, PlayEffect.EchoStickyBombExplosionSound, 0,
         speed, 5, 0, 0, 12);
 }
 // A graviton orb that implodes on impact.
-void WeaponGraviton(in Player shooter, in Number damage = 40, in Number radius = 5, in Number speed = 25)
+void FireGraviton(in Player shooter, in Number damage = 40, in Number radius = 5, in Number speed = 25)
 {
     CreateProjectile(ProjectileType.ZaryaGraviton, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.ZaryaParticleCannonExplosionEffect, PlayEffect.ZaryaParticleCannonExplosionSound, 0, speed, 5,
         -10, 0, 0);
 }
 // A wave of fire that flies straight and explodes (fire strike).
-void WeaponFireWave(in Player shooter, in Number damage = 90, in Number speed = 25)
+void FireFlameWave(in Player shooter, in Number damage = 90, in Number speed = 25)
 {
-    CreateProjectile(ProjectileType.ReinhardtFireStrike, shooter, EyePosition(shooter) - Vector(0, 0.5, 0), VectorFlat(FacingDirectionOf(shooter)),
+    CreateProjectile(ProjectileType.ReinhardtFireStrike, shooter, EyePosition(shooter) - Vector(0, 0.5, 0), FlatVector(FacingDirectionOf(shooter)),
         Relative.ToWorld, ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, 2, PlayEffect.AsheDynamiteExplosionEffect,
         PlayEffect.AsheDynamiteExplosionSound, 1, speed, 3, 5, 0, 0);
 }
@@ -369,20 +369,20 @@ void WeaponFireWave(in Player shooter, in Number damage = 90, in Number speed = 
 // ---------- Homing ----------
 
 // A rocket that homes in on target (homing 0 to 1: how hard it turns).
-void WeaponHomingMissile(in Player shooter, in Player target, in Number damage = 60, in Number radius = 2, in Number speed = 18, in Number homing = 0.6)
+void FireHomingMissile(in Player shooter, in Player target, in Number damage = 60, in Number radius = 2, in Number speed = 18, in Number homing = 0.6)
 {
     CreateHomingProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahRocketLauncherExplosionEffect, PlayEffect.PharahRocketLauncherExplosionSound, 0,
         speed, 6, 0, target, homing);
 }
 // A rocket that locks onto the enemy nearest the crosshair (within maxDegrees); flies straight when there's nobody.
-void WeaponSeeker(in Player shooter, in Number damage = 60, in Number radius = 2, in Number speed = 20, in Number homing = 0.7, in Number maxDegrees = 25)
+void FireSeeker(in Player shooter, in Number damage = 60, in Number radius = 2, in Number speed = 20, in Number homing = 0.7, in Number maxDegrees = 25)
 {
-    if (WeaponAimTarget(shooter, maxDegrees) != null)
+    if (EnemyNearestCrosshair(shooter, maxDegrees) != null)
     {
         CreateHomingProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld,
             ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.PharahRocketLauncherExplosionEffect,
-            PlayEffect.PharahRocketLauncherExplosionSound, 0, speed, 6, 0, WeaponAimTarget(shooter, maxDegrees), homing);
+            PlayEffect.PharahRocketLauncherExplosionSound, 0, speed, 6, 0, EnemyNearestCrosshair(shooter, maxDegrees), homing);
     }
     else
     {
@@ -392,7 +392,7 @@ void WeaponSeeker(in Player shooter, in Number damage = 60, in Number radius = 2
     }
 }
 // A swarm of homing missiles (up to 8) launched up and outward, curving in on target. Waits between missiles.
-void WeaponSwarm(in Player shooter, in Player target, in Number missiles = 6, in Number damage = 25, in Number radius = 1.5, in Number delaySeconds = 0.08)
+void FireMissileSwarm(in Player shooter, in Player target, in Number missiles = 6, in Number damage = 25, in Number radius = 1.5, in Number delaySeconds = 0.08)
 {
     CreateHomingProjectile(ProjectileType.PharahRocket, shooter, EyePosition(shooter), RandomDirectionNear(FacingDirectionOf(shooter) + Up(), 45),
         Relative.ToWorld, ModifyHealthType.Damage, OppositeTeamOf(TeamOf(shooter)), damage, 1, radius, PlayEffect.DvaMicroMissilesExplosionEffect,
@@ -451,14 +451,14 @@ void WeaponSwarm(in Player shooter, in Player target, in Number missiles = 6, in
 // ---------- Healing ----------
 
 // A grenade that heals allies where it bursts.
-void WeaponHealingLauncher(in Player shooter, in Number healing = 60, in Number radius = 3, in Number speed = 25)
+void FireHealingLauncher(in Player shooter, in Number healing = 60, in Number radius = 3, in Number speed = 25)
 {
     CreateProjectile(ProjectileType.BaptisteBioticLauncher, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Heal,
         TeamOf(shooter), healing, 1, radius, PlayEffect.BaptisteBioticLauncherExplosionEffect, PlayEffect.BaptisteBioticLauncherExplosionSound, 0, speed, 5, 0,
         0, 12);
 }
 // A healing orb that homes in on ally.
-void WeaponHealingSeeker(in Player shooter, in Player ally, in Number healing = 40, in Number speed = 20)
+void FireHealingSeeker(in Player shooter, in Player ally, in Number healing = 40, in Number speed = 20)
 {
     CreateHomingProjectile(ProjectileType.MoiraHealOrb, shooter, EyePosition(shooter), FacingDirectionOf(shooter), Relative.ToWorld, ModifyHealthType.Heal,
         TeamOf(shooter), healing, 1, 1.5, PlayEffect.GoodExplosion, PlayEffect.BuffExplosionSound, 0, speed, 6, 0, ally, 0.8);
@@ -467,7 +467,7 @@ void WeaponHealingSeeker(in Player shooter, in Player ally, in Number healing = 
 // ---------- Patterns (bosses, turrets, bullet hell) ----------
 
 // count shots in a flat ring around center, all at once (up to 16).
-void WeaponNova(in Player owner, in Vector center, in Number count = 12, in Number damage = 20, in Number speed = 15)
+void FireNova(in Player owner, in Vector center, in Number count = 12, in Number damage = 20, in Number speed = 15)
 {
     CreateProjectile(ProjectileType.MoiraDamageOrb, owner, center, DirectionFromAngles(0, 0), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(owner)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 4, 0, 0, 0);
@@ -549,7 +549,7 @@ void WeaponNova(in Player owner, in Vector center, in Number count = 12, in Numb
 }
 // One turn of a spinning spiral: arms shots (up to 6) at angles that turn degreesPerSecond as time passes.
 // Call it every 0.1 to 0.2 seconds for a bullet-hell spiral.
-void WeaponSpiral(in Player owner, in Vector center, in Number arms = 4, in Number damage = 15, in Number speed = 12, in Number degreesPerSecond = 90)
+void FireSpiral(in Player owner, in Vector center, in Number arms = 4, in Number damage = 15, in Number speed = 12, in Number degreesPerSecond = 90)
 {
     CreateProjectile(ProjectileType.MoiraDamageOrb, owner, center, DirectionFromAngles(TotalTimeElapsed() * degreesPerSecond, 0), Relative.ToWorld,
         ModifyHealthType.Damage, OppositeTeamOf(TeamOf(owner)), damage, 1, 0, PlayEffect.BadExplosion, PlayEffect.ExplosionSound, 0, speed, 5, 0, 0, 0);
@@ -585,7 +585,7 @@ void WeaponSpiral(in Player owner, in Vector center, in Number arms = 4, in Numb
     }
 }
 // Shells falling from height onto random spots within spread of a spot (an airstrike; up to 10). Waits a little between shells.
-void WeaponAirstrike(in Player owner, in Vector spot, in Number shells = 8, in Number damage = 40, in Number radius = 3, in Number spread = 5,
+void CallAirstrike(in Player owner, in Vector spot, in Number shells = 8, in Number damage = 40, in Number radius = 3, in Number spread = 5,
     in Number height = 18)
 {
     CreateProjectile(ProjectileType.PharahRocket, owner, RandomPointInCircle(spot, spread) + Vector(0, height, 0), Down(), Relative.ToWorld,
@@ -656,7 +656,7 @@ void WeaponAirstrike(in Player owner, in Vector spot, in Number shells = 8, in N
     }
 }
 // One huge orb dropped from height straight onto a spot (a meteor).
-void WeaponMeteor(in Player owner, in Vector spot, in Number damage = 150, in Number radius = 6, in Number height = 25)
+void CallMeteor(in Player owner, in Vector spot, in Number damage = 150, in Number radius = 6, in Number height = 25)
 {
     CreateProjectile(ProjectileType.SigmaHypersphere, owner, spot + Vector(0, height, 0), Down(), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(owner)), damage, 1, radius, PlayEffect.DvaSelfDestructExplosionEffect, PlayEffect.DvaSelfDestructExplosionSound, 1, 30, 3,
@@ -666,16 +666,16 @@ void WeaponMeteor(in Player owner, in Vector spot, in Number damage = 150, in Nu
 // ---------- Beams and melee (hit at once) ----------
 
 // An instant shot at whoever is under the crosshair (hitscan), with a spark where it lands.
-void WeaponHitscan(in Player shooter, in Number damage = 30, in Number range = 100)
+void FireHitscan(in Player shooter, in Number damage = 30, in Number range = 100)
 {
-    Damage(WeaponAimedPlayer(shooter, range), shooter, damage);
-    PlayEffect(AllPlayers(Team.All), PlayEffect.BadPickupEffect, Color.Orange, WeaponAimPoint(shooter, range), 0.3);
+    Damage(ShooterAimedPlayer(shooter, range), shooter, damage);
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BadPickupEffect, Color.Orange, ShooterAimPoint(shooter, range), 0.3);
 }
 // A piercing shot that hits every enemy within width of the aim line up to the first wall, with a beam that fades. beamId is a
 // variable of yours. Waits 0.25 seconds (for the beam).
-void WeaponRailgun(ref Any beamId, in Player shooter, in Number damage = 120, in Number range = 60, in Number width = 0.7)
+void FireRailgun(ref Any beamId, in Player shooter, in Number damage = 120, in Number range = 60, in Number width = 0.7)
 {
-    Damage(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && ZoneDistanceToSegment(EyePosition(ArrayElement()) -
+    Damage(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && DistanceToSegment(EyePosition(ArrayElement()) -
         Vector(0, 0.4, 0), EyePosition(shooter), RayCastHitPosition(EyePosition(shooter), EyePosition(shooter) + FacingDirectionOf(shooter) * range, null,
         AllPlayers(Team.All), false)) <= width), shooter, damage);
     CreateBeamEffect(AllPlayers(Team.All), BeamType.OmnicSlicerBeam, EvaluateOnce(EyePosition(shooter) - Vector(0, 0.2, 0)), EvaluateOnce(RayCastHitPosition(
@@ -686,39 +686,39 @@ void WeaponRailgun(ref Any beamId, in Player shooter, in Number damage = 120, in
     DestroyEffect(beamId);
 }
 // A continuous laser: damages whoever it touches by damagePerSecond. Call it every stepSeconds while the trigger is held, and
-// WeaponLaserStop when it's let go. beamId is a variable of yours (start it at 0).
-void WeaponLaser(ref Any beamId, in Player shooter, in Number damagePerSecond = 150, in Number range = 30, in Number stepSeconds = 0.1)
+// StopLaser when it's let go. beamId is a variable of yours (start it at 0).
+void FireLaser(ref Any beamId, in Player shooter, in Number damagePerSecond = 150, in Number range = 30, in Number stepSeconds = 0.1)
 {
     if (beamId == 0)
     {
-        CreateBeamEffect(AllPlayers(Team.All), BeamType.ZaryaParticleBeam, shooter, WeaponAimPoint(shooter, range), Color.Aqua,
+        CreateBeamEffect(AllPlayers(Team.All), BeamType.ZaryaParticleBeam, shooter, ShooterAimPoint(shooter, range), Color.Aqua,
             EffectRev.VisibleToPositionRadiusAndColor);
         beamId = LastCreatedEntity();
     }
-    Damage(WeaponAimedPlayer(shooter, range), shooter, damagePerSecond * stepSeconds);
+    Damage(ShooterAimedPlayer(shooter, range), shooter, damagePerSecond * stepSeconds);
 }
 // Turns the laser off.
-void WeaponLaserStop(ref Any beamId)
+void StopLaser(ref Any beamId)
 {
     DestroyEffect(beamId);
     beamId = 0;
 }
 // A flamethrower: burns enemies in a cone in front (coneDegrees wide each side) up to range. Call it every stepSeconds while held.
-void WeaponFlamethrower(in Player shooter, in Number damagePerSecond = 120, in Number range = 7, in Number coneDegrees = 25, in Number stepSeconds = 0.1)
+void FireFlamethrower(in Player shooter, in Number damagePerSecond = 120, in Number range = 7, in Number coneDegrees = 25, in Number stepSeconds = 0.1)
 {
     Damage(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && DistanceBetween(shooter, ArrayElement()) <= range &&
         IsInViewAngle(shooter, EyePosition(ArrayElement()), coneDegrees) && IsInLineOfSight(EyePosition(shooter), EyePosition(ArrayElement()),
         BarrierLOS.NoBarriersBlock)), shooter, damagePerSecond * stepSeconds);
-    PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Orange, EyePosition(shooter) + WeaponSpreadDirection(shooter, coneDegrees * 0.6) *
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Orange, EyePosition(shooter) + SpreadDirection(shooter, coneDegrees * 0.6) *
         RandomReal(2.5, range), 0.8);
-    PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Red, EyePosition(shooter) + WeaponSpreadDirection(shooter, coneDegrees * 0.6) *
+    PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Red, EyePosition(shooter) + SpreadDirection(shooter, coneDegrees * 0.6) *
         RandomReal(2, Max(2.5, range * 0.6)), 0.6);
 }
 // Lightning that hits the enemy under the crosshair, then jumps to the nearest enemy it hasn't hit, up to jumps times (up to 4),
 // each within jumpRange. chain and beams are variables of yours. Waits 0.3 seconds (for the beams).
-void WeaponChainLightning(ref Any[] chain, ref Any[] beams, in Player shooter, in Number damage = 40, in Number jumps = 3, in Number jumpRange = 8)
+void FireChainLightning(ref Any[] chain, ref Any[] beams, in Player shooter, in Number damage = 40, in Number jumps = 3, in Number jumpRange = 8)
 {
-    chain = FilteredArray([WeaponAimedPlayer(shooter, 40)], ArrayElement() != null);
+    chain = FilteredArray([ShooterAimedPlayer(shooter, 40)], ArrayElement() != null);
     if (CountOf(chain) == 0)
     {
         return;
@@ -782,18 +782,18 @@ void WeaponChainLightning(ref Any[] chain, ref Any[] beams, in Player shooter, i
     DestroyEffect(beams[4]);
 }
 // A melee swing: hits every enemy in front within reach (coneDegrees each side) and knocks them the way the swing faces.
-void WeaponMeleeSwing(in Player shooter, in Number damage = 60, in Number reach = 3, in Number coneDegrees = 70, in Number knockback = 6)
+void SwingMelee(in Player shooter, in Number damage = 60, in Number reach = 3, in Number coneDegrees = 70, in Number knockback = 6)
 {
     Damage(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && DistanceBetween(shooter, ArrayElement()) <= reach &&
         IsInViewAngle(shooter, EyePosition(ArrayElement()), coneDegrees)), shooter, damage);
     ApplyImpulse(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && DistanceBetween(shooter, ArrayElement()) <= reach &&
-        IsInViewAngle(shooter, EyePosition(ArrayElement()), coneDegrees)), VectorFlat(FacingDirectionOf(shooter)) + Up() * 0.3, knockback, Relative.ToWorld,
+        IsInViewAngle(shooter, EyePosition(ArrayElement()), coneDegrees)), FlatVector(FacingDirectionOf(shooter)) + Up() * 0.3, knockback, Relative.ToWorld,
         ContraryMotion.CancelXYZ);
     PlayEffect(RemoveFromArray(AllPlayers(Team.All), shooter), PlayEffect.GoodPickupEffect, Color.White, EyePosition(shooter) + FacingDirectionOf(shooter) *
         reach * 0.7, 1);
 }
 // A ground slam: damages enemies within radius and launches them into the air.
-void WeaponShockwave(in Player shooter, in Number damage = 40, in Number radius = 7, in Number launch = 12)
+void FireShockwave(in Player shooter, in Number damage = 40, in Number radius = 7, in Number launch = 12)
 {
     Damage(FilteredArray(AllLivingPlayers(OppositeTeamOf(TeamOf(shooter))), ArrayElement() != shooter && DistanceBetween(shooter, ArrayElement()) <= radius),
         shooter, damage);

@@ -10,26 +10,26 @@ import "base1024.ostw";
 // ============================================================================
 
 // The vector at index.
-Vector Base1024TenthVector(String table, String[] data, Number index): Vector(
-    (Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 0) * 64 + MathFloor(Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 1) / 16) - 32768) / 10,
-    ((Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 1) % 16) * 4096 + Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 2) * 4 + MathFloor(Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 3) / 256) - 32768) / 10,
-    ((Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 3) % 256) * 256 + MathFloor(Base1024Digit(table, data[MathFloor(index / 25)], index % 25 * 5 + 4) / 4) - 32768) / 10);
+Vector TenthVectorAt(String table, String[] data, Number index): Vector(
+    (Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 0) * 64 + RoundDown(Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 1) / 16) - 32768) / 10,
+    ((Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 1) % 16) * 4096 + Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 2) * 4 + RoundDown(Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 3) / 256) - 32768) / 10,
+    ((Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 3) % 256) * 256 + RoundDown(Base1024Digit(table, data[RoundDown(index / 25)], index % 25 * 5 + 4) / 4) - 32768) / 10);
 // How many vectors the data holds.
-Number Base1024TenthVectorCount(String[] data): Base1024ItemCount(data, 25, 5);
+Number NumberOfTenthVectors(String[] data): Base1024ItemCount(data, 25, 5);
 
 // The number at index.
-Number Base1024TenthNumber(String table, String[] data, Number index): (Base1024Pair(table, data[MathFloor(index / 64)], index % 64 * 2) - 524288) / 10;
+Number TenthNumberAt(String table, String[] data, Number index): (Base1024Pair(table, data[RoundDown(index / 64)], index % 64 * 2) - 524288) / 10;
 // How many numbers the data holds.
-Number Base1024TenthNumberCount(String[] data): Base1024ItemCount(data, 64, 2);
+Number NumberOfTenthNumbers(String[] data): Base1024ItemCount(data, 64, 2);
 
 // Decodes every vector into output (a variable you own), using counter (another variable) for the loop.
 // Pauses a tick every 25 vectors so big data doesn't spike the server.
-void Base1024DecodeTenthVectors(ref Vector[] output, ref Number counter, in String table, in String[] data)
+void DecodeTenthVectors(ref Vector[] output, ref Number counter, in String table, in String[] data)
 {
     output = [];
-    for (counter = 0; Base1024TenthVectorCount(data); 1)
+    for (counter = 0; NumberOfTenthVectors(data); 1)
     {
-        output[counter] = Base1024TenthVector(table, data, counter);
+        output[counter] = TenthVectorAt(table, data, counter);
         if (counter % 25 == 24)
         {
             MinWait();
@@ -38,12 +38,12 @@ void Base1024DecodeTenthVectors(ref Vector[] output, ref Number counter, in Stri
 }
 
 // Decodes every number into output, the same way.
-void Base1024DecodeTenthNumbers(ref Number[] output, ref Number counter, in String table, in String[] data)
+void DecodeTenthNumbers(ref Number[] output, ref Number counter, in String table, in String[] data)
 {
     output = [];
-    for (counter = 0; Base1024TenthNumberCount(data); 1)
+    for (counter = 0; NumberOfTenthNumbers(data); 1)
     {
-        output[counter] = Base1024TenthNumber(table, data, counter);
+        output[counter] = TenthNumberAt(table, data, counter);
         if (counter % 25 == 24)
         {
             MinWait();

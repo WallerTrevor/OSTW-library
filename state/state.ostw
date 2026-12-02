@@ -7,31 +7,31 @@ import "../math/math.ostw";
 // ============================================================================
 
 // Seconds since the current state started.
-Number StateTime(Number stateStart): TotalTimeElapsed() - stateStart;
+Number TimeInState(Number stateStart): TotalTimeElapsed() - stateStart;
 // The current state has lasted at least seconds (a rule condition for timed changes).
-Boolean StateHasLasted(Number stateStart, Number seconds): TotalTimeElapsed() - stateStart >= seconds;
+Boolean HasStateLasted(Number stateStart, Number seconds): TotalTimeElapsed() - stateStart >= seconds;
 // How far through a state that lasts duration seconds, 0 to 1.
-Number StateProgress(Number stateStart, Number duration): MathClamp01((TotalTimeElapsed() - stateStart) / duration);
+Number StateProgress(Number stateStart, Number duration): Clamp01((TotalTimeElapsed() - stateStart) / duration);
 // Seconds left in a state that lasts duration seconds.
 Number StateTimeLeft(Number stateStart, Number duration): Max(0, stateStart + duration - TotalTimeElapsed());
 // The state started within the last window seconds (one-time "on enter" effects inside looping rules).
-Boolean StateJustEntered(Number stateStart, Number window = 0.1): TotalTimeElapsed() - stateStart < window;
+Boolean HasJustEnteredState(Number stateStart, Number window = 0.1): TotalTimeElapsed() - stateStart < window;
 // The state is one of these.
-Boolean StateIsOneOf(Any state, Any[] states): ArrayContains(states, state);
+Boolean IsStateOneOf(Any state, Any[] states): ArrayContains(states, state);
 // The state's name from a list of names (HUD, debugging).
 String StateName(Number state, String[] names): names[state];
 // The state after state when cycling through count states.
-Number StateNext(Number state, Number count): (state + 1) % count;
+Number NextState(Number state, Number count): (state + 1) % count;
 
 // Switches to newState and restarts the state timer.
-void StateSet(ref Any state, ref Number stateStart, in Any newState)
+void SetState(ref Any state, ref Number stateStart, in Any newState)
 {
     state = newState;
     stateStart = TotalTimeElapsed();
 }
 
 // Switches to newState only if it's not already in it (so the timer doesn't restart).
-void StateSetIfDifferent(ref Any state, ref Number stateStart, in Any newState)
+void SetStateIfDifferent(ref Any state, ref Number stateStart, in Any newState)
 {
     if (state != newState)
     {
@@ -41,14 +41,14 @@ void StateSetIfDifferent(ref Any state, ref Number stateStart, in Any newState)
 }
 
 // Moves on to the next of count states.
-void StateAdvance(ref Number state, ref Number stateStart, in Number count)
+void AdvanceState(ref Number state, ref Number stateStart, in Number count)
 {
     state = (state + 1) % count;
     stateStart = TotalTimeElapsed();
 }
 
 // Switches to newState once the current state has lasted seconds (call it in a loop).
-void StateSetAfter(ref Any state, ref Number stateStart, in Number seconds, in Any newState)
+void SetStateAfter(ref Any state, ref Number stateStart, in Number seconds, in Any newState)
 {
     if (TotalTimeElapsed() - stateStart >= seconds)
     {
@@ -58,7 +58,7 @@ void StateSetAfter(ref Any state, ref Number stateStart, in Number seconds, in A
 }
 
 // Waits seconds, then switches to newState. Waits.
-void StateWaitThenSet(ref Any state, ref Number stateStart, in Number seconds, in Any newState)
+void WaitThenSetState(ref Any state, ref Number stateStart, in Number seconds, in Any newState)
 {
     Wait(seconds, WaitBehavior.IgnoreCondition);
     state = newState;
@@ -66,8 +66,8 @@ void StateWaitThenSet(ref Any state, ref Number stateStart, in Number seconds, i
 }
 
 // Shows the state's name and how long it has lasted on screen (debugging state machines).
-void StateDebugHud(in Any viewer, in Number state, in Number stateStart, in String[] names)
+void ShowStateDebugHud(in Any viewer, in Number state, in Number stateStart, in String[] names)
 {
-    CreateHudText(viewer, null, <"State: <0>  (<1>s)", names[state], MathRoundDecimals(TotalTimeElapsed() - stateStart, 1)>, null, Location.Left, -50,
+    CreateHudText(viewer, null, <"State: <0>  (<1>s)", names[state], RoundToDecimals(TotalTimeElapsed() - stateStart, 1)>, null, Location.Left, -50,
         Color.White, Color.Orange, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }

@@ -9,14 +9,14 @@ import "../math/random.ostw";
 // ---------- One-shot (PlayEffect) ----------
 
 // A colored explosion with a boom.
-void FxExplosion(in Vector position, in Number radius = 4, in Color color = Color.Orange, in Any visibleTo = AllPlayers(Team.All))
+void PlayExplosion(in Vector position, in Number radius = 4, in Color color = Color.Orange, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.BadExplosion, color, position, radius);
     PlayEffect(visibleTo, PlayEffect.ExplosionSound, Color.White, position, 100);
 }
 
 // A huge explosion (D.Va self-destruct blast, shockwave and boom) for bosses and buildings.
-void FxBigExplosion(in Vector position, in Number radius = 15, in Any visibleTo = AllPlayers(Team.All))
+void PlayBigExplosion(in Vector position, in Number radius = 15, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.DvaSelfDestructExplosionEffect, Color.White, position, radius);
     PlayEffect(visibleTo, PlayEffect.RingExplosion, Color.Orange, position, radius);
@@ -25,40 +25,40 @@ void FxBigExplosion(in Vector position, in Number radius = 15, in Any visibleTo 
 }
 
 // A flat ring blasting outward (landings, stomps, area attacks).
-void FxShockwave(in Vector position, in Number radius = 8, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
+void PlayShockwave(in Vector position, in Number radius = 8, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.RingExplosion, color, position, radius);
     PlayEffect(visibleTo, PlayEffect.RingExplosionSound, Color.White, position, 100);
 }
 
 // A sparkly flash with a happy sound (pickups, points, checkpoints).
-void FxPickupFlash(in Vector position, in Color color = Color.Yellow, in Any visibleTo = AllPlayers(Team.All))
+void PlayPickupFlash(in Vector position, in Color color = Color.Yellow, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.GoodPickupEffect, color, position, 1);
     PlayEffect(visibleTo, PlayEffect.BuffImpactSound, Color.White, position, 100);
 }
 
 // A dark flash with a bad sound (traps, losing a life).
-void FxBadFlash(in Vector position, in Color color = Color.Purple, in Any visibleTo = AllPlayers(Team.All))
+void PlayBadFlash(in Vector position, in Color color = Color.Purple, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.BadPickupEffect, color, position, 1);
     PlayEffect(visibleTo, PlayEffect.DebuffImpactSound, Color.White, position, 100);
 }
 
 // A hit-marker sound only this player hears.
-void FxHitSound(in Player player = EventPlayer())
+void PlayHitSound(in Player player = EventPlayer())
 {
     PlayEffect(player, PlayEffect.DebuffImpactSound, Color.White, player, 100);
 }
 
 // A "ding" only this player hears (perfect timing, combo, score).
-void FxDingSound(in Player player = EventPlayer())
+void PlayDingSound(in Player player = EventPlayer())
 {
     PlayEffect(player, PlayEffect.BuffImpactSound, Color.White, player, 100);
 }
 
 // Five colorful bursts above a spot over about 1.5 seconds (wins, records). Waits, so call it in a rule that can wait.
-void FxFireworks(in Vector position, in Any visibleTo = AllPlayers(Team.All))
+void PlayFireworks(in Vector position, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.GoodExplosion, Color.Red, RandomPointInSphere(position + Vector(0, 6, 0), 3), 3);
     PlayEffect(visibleTo, PlayEffect.RingExplosionSound, Color.White, position, 100);
@@ -75,7 +75,7 @@ void FxFireworks(in Vector position, in Any visibleTo = AllPlayers(Team.All))
 }
 
 // Teleports a player with a vanish effect where they were and a reappear effect where they land.
-void FxTeleport(in Player player, in Vector position)
+void TeleportWithEffects(in Player player, in Vector position)
 {
     PlayEffect(AllPlayers(Team.All), PlayEffect.SombraTranslocatorDisappearEffect, Color.White, PositionOf(player), 1);
     Teleport(player, position);
@@ -86,37 +86,37 @@ void FxTeleport(in Player player, in Vector position)
 // ---------- Lasting (CreateEffect): everything you pass stays live ----------
 
 // A ring on the ground (zones, capture points, arena edges).
-void FxRingAt(in Vector position, in Number radius, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
+void CreateRingEffect(in Vector position, in Number radius, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
 {
     CreateEffect(visibleTo, Effect.Ring, color, position, radius, EffectRev.VisibleToPositionRadiusAndColor);
 }
 
 // A see-through sphere (bubbles, danger zones).
-void FxSphereAt(in Vector position, in Number radius, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
+void CreateSphereEffect(in Vector position, in Number radius, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
 {
     CreateEffect(visibleTo, Effect.Sphere, color, position, radius, EffectRev.VisibleToPositionRadiusAndColor);
 }
 
 // A tall beam of light (objectives, goals, holes in golf).
-void FxLightPillarAt(in Vector position, in Number radius = 1, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
+void CreateLightPillar(in Vector position, in Number radius = 1, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
 {
     CreateEffect(visibleTo, Effect.LightShaft, color, position, radius, EffectRev.VisibleToPositionRadiusAndColor);
 }
 
 // A glowing aura that follows a player (power-ups, "it" player, boss).
-void FxAuraOn(in Player player, in Color color = Color.Yellow, in Number radius = 1, in Any visibleTo = AllPlayers(Team.All))
+void CreateAura(in Player player, in Color color = Color.Yellow, in Number radius = 1, in Any visibleTo = AllPlayers(Team.All))
 {
     CreateEffect(visibleTo, Effect.GoodAura, color, player, radius, EffectRev.VisibleToPositionRadiusAndColor);
 }
 
 // A beam between two spots or players (links, tethers, lasers).
-void FxBeamBetween(in Any from, in Any to, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
+void CreateBeamBetween(in Any from, in Any to, in Color color = Color.White, in Any visibleTo = AllPlayers(Team.All))
 {
     CreateBeamEffect(visibleTo, BeamType.GoodBeam, from, to, color, EffectRev.VisibleToPositionRadiusAndColor);
 }
 
 // Outlines players through walls for viewers (seekers, bosses, teammates in a dark map).
-void FxOutlinePlayers(in Any players, in Any viewers, in Color color = Color.Red)
+void OutlinePlayers(in Any players, in Any viewers, in Color color = Color.Red)
 {
     StartForcingPlayerOutlines(players, viewers, true, color, OutlineType.Always);
 }
@@ -124,7 +124,7 @@ void FxOutlinePlayers(in Any players, in Any viewers, in Color color = Color.Red
 // ---------- More one-shots ----------
 
 // A burst of colored confetti (wins, birthdays, records).
-void FxConfetti(in Vector position, in Any visibleTo = AllPlayers(Team.All))
+void PlayConfetti(in Vector position, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.GoodPickupEffect, Color.Red, position + Vector(0.4, 0.3, 0), 1);
     PlayEffect(visibleTo, PlayEffect.GoodPickupEffect, Color.Yellow, position + Vector(-0.4, 0.5, 0.2), 1);
@@ -135,20 +135,20 @@ void FxConfetti(in Vector position, in Any visibleTo = AllPlayers(Team.All))
 }
 
 // A puff of dust (landings, things hitting the ground).
-void FxDust(in Vector position, in Number radius = 1.5, in Any visibleTo = AllPlayers(Team.All))
+void PlayDust(in Vector position, in Number radius = 1.5, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.RingExplosion, Color.Gray, position, radius);
 }
 
 // Sparks with a hit sound (metal hits, ricochets).
-void FxSparks(in Vector position, in Color color = Color.Orange, in Any visibleTo = AllPlayers(Team.All))
+void PlaySparks(in Vector position, in Color color = Color.Orange, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.BadPickupEffect, color, position, 0.5);
     PlayEffect(visibleTo, PlayEffect.DebuffImpactSound, Color.White, position, 60);
 }
 
 // A shield or armor breaking on a player.
-void FxShieldBreak(in Player player, in Any visibleTo = AllPlayers(Team.All))
+void PlayShieldBreak(in Player player, in Any visibleTo = AllPlayers(Team.All))
 {
     PlayEffect(visibleTo, PlayEffect.BadExplosion, Color.SkyBlue, EyePosition(player), 1.2);
     PlayEffect(visibleTo, PlayEffect.DebuffImpactSound, Color.White, player, 100);

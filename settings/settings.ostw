@@ -7,60 +7,60 @@
 // ---------- Your own settings ----------
 
 // A number setting with decimals.
-Number SettingNumber(String category, String name, Number defaultValue, Number minimum, Number maximum, Number sortOrder = 0): WorkshopSettingReal(category,
+Number NumberSetting(String category, String name, Number defaultValue, Number minimum, Number maximum, Number sortOrder = 0): WorkshopSettingReal(category,
     name, defaultValue, minimum, maximum, sortOrder);
 // A whole-number setting.
-Number SettingWholeNumber(String category, String name, Number defaultValue, Number minimum, Number maximum, Number sortOrder = 0): WorkshopSettingInteger(
+Number WholeNumberSetting(String category, String name, Number defaultValue, Number minimum, Number maximum, Number sortOrder = 0): WorkshopSettingInteger(
     category, name, defaultValue, minimum, maximum, sortOrder);
 // An on/off setting.
-Boolean SettingSwitch(String category, String name, Boolean defaultValue, Number sortOrder = 0): WorkshopSettingToggle(category, name, defaultValue, sortOrder);
+Boolean SwitchSetting(String category, String name, Boolean defaultValue, Number sortOrder = 0): WorkshopSettingToggle(category, name, defaultValue, sortOrder);
 
 // ---------- Ready-made ----------
 
 // "Easy", "Normal", "Hard" or "Insane": 0 to 3.
-Number SettingDifficulty(): WorkshopSettingCombo("Game", "Difficulty", 1, ["Easy", "Normal", "Hard", "Insane"], 0);
+Number DifficultySetting(): WorkshopSettingCombo("Game", "Difficulty", 1, ["Easy", "Normal", "Hard", "Insane"], 0);
 // Bot damage percent for a difficulty.
-Number SettingDifficultyDamagePercent(Number difficulty): [60, 100, 140, 200][difficulty];
+Number DifficultyDamagePercent(Number difficulty): [60, 100, 140, 200][difficulty];
 // Bot health percent for a difficulty.
-Number SettingDifficultyHealthPercent(Number difficulty): [60, 100, 150, 250][difficulty];
+Number DifficultyHealthPercent(Number difficulty): [60, 100, 150, 250][difficulty];
 // Bot aim speed percent for a difficulty.
-Number SettingDifficultyAimPercent(Number difficulty): [40, 70, 100, 130][difficulty];
+Number DifficultyAimPercent(Number difficulty): [40, 70, 100, 130][difficulty];
 // Points needed to win.
-Number SettingScoreToWin(Number defaultValue = 10): WorkshopSettingInteger("Game", "Score to win", defaultValue, 1, 100, 1);
+Number ScoreToWinSetting(Number defaultValue = 10): WorkshopSettingInteger("Game", "Score to win", defaultValue, 1, 100, 1);
 // Round length in minutes.
-Number SettingRoundMinutes(Number defaultValue = 5): WorkshopSettingInteger("Game", "Round length (minutes)", defaultValue, 1, 30, 2);
+Number RoundMinutesSetting(Number defaultValue = 5): WorkshopSettingInteger("Game", "Round length (minutes)", defaultValue, 1, 30, 2);
 // How many rounds.
-Number SettingRounds(Number defaultValue = 3): WorkshopSettingInteger("Game", "Rounds", defaultValue, 1, 15, 3);
+Number RoundsSetting(Number defaultValue = 3): WorkshopSettingInteger("Game", "Rounds", defaultValue, 1, 15, 3);
 // Respawn time in seconds.
-Number SettingRespawnSeconds(Number defaultValue = 5): WorkshopSettingReal("Game", "Respawn time (seconds)", defaultValue, 0, 30, 4);
+Number RespawnSecondsSetting(Number defaultValue = 5): WorkshopSettingReal("Game", "Respawn time (seconds)", defaultValue, 0, 30, 4);
 // Show tips on screen.
-Boolean SettingShowHints(): WorkshopSettingToggle("Game", "Show hints", true, 5);
+Boolean ShowHintsSetting(): WorkshopSettingToggle("Game", "Show hints", true, 5);
 // How many bots to add (the lobby fits 23).
-Number SettingBotCount(Number defaultValue = 4): WorkshopSettingInteger("Bots", "Bots", defaultValue, 0, 23, 0);
+Number BotCountSetting(Number defaultValue = 4): WorkshopSettingInteger("Bots", "Bots", defaultValue, 0, 23, 0);
 // Player move speed percent.
-Number SettingMoveSpeedPercent(Number defaultValue = 100): WorkshopSettingInteger("Players", "Move speed %", defaultValue, 50, 300, 0);
+Number MoveSpeedSetting(Number defaultValue = 100): WorkshopSettingInteger("Players", "Move speed %", defaultValue, 50, 300, 0);
 // Player gravity percent.
-Number SettingGravityPercent(Number defaultValue = 100): WorkshopSettingInteger("Players", "Gravity %", defaultValue, 10, 300, 1);
+Number GravitySetting(Number defaultValue = 100): WorkshopSettingInteger("Players", "Gravity %", defaultValue, 10, 300, 1);
 // Player damage percent.
-Number SettingDamagePercent(Number defaultValue = 100): WorkshopSettingInteger("Players", "Damage %", defaultValue, 10, 500, 2);
+Number DamageSetting(Number defaultValue = 100): WorkshopSettingInteger("Players", "Damage %", defaultValue, 10, 500, 2);
 // Player health percent.
-Number SettingHealthPercent(Number defaultValue = 100): WorkshopSettingInteger("Players", "Health %", defaultValue, 10, 500, 3);
+Number HealthSetting(Number defaultValue = 100): WorkshopSettingInteger("Players", "Health %", defaultValue, 10, 500, 3);
 // Debug mode (show dev tools).
-Boolean SettingDebug(): WorkshopSettingToggle("Debug", "Debug mode", false, 0);
+Boolean DebugSetting(): WorkshopSettingToggle("Debug", "Debug mode", false, 0);
 
 // Applies the Players settings (speed, gravity, damage, health) to players.
-void SettingApplyPlayerStats(in Any players)
+void ApplyPlayerSettings(in Any players)
 {
-    SetMoveSpeed(players, SettingMoveSpeedPercent());
-    SetGravity(players, SettingGravityPercent());
-    SetDamageDealt(players, SettingDamagePercent());
-    SetMaxHealth(players, SettingHealthPercent());
+    SetMoveSpeed(players, MoveSpeedSetting());
+    SetGravity(players, GravitySetting());
+    SetDamageDealt(players, DamageSetting());
+    SetMaxHealth(players, HealthSetting());
 }
 
 // Applies the Difficulty setting to bots (damage, health, aim speed).
-void SettingApplyDifficulty(in Any bots)
+void ApplyDifficultySetting(in Any bots)
 {
-    SetDamageDealt(bots, SettingDifficultyDamagePercent(SettingDifficulty()));
-    SetMaxHealth(bots, SettingDifficultyHealthPercent(SettingDifficulty()));
-    SetAimSpeed(bots, SettingDifficultyAimPercent(SettingDifficulty()));
+    SetDamageDealt(bots, DifficultyDamagePercent(DifficultySetting()));
+    SetMaxHealth(bots, DifficultyHealthPercent(DifficultySetting()));
+    SetAimSpeed(bots, DifficultyAimPercent(DifficultySetting()));
 }

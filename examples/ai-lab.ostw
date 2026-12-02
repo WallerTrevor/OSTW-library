@@ -27,7 +27,7 @@ Vector SteeringSpot: Vector(-26, 0, 15);
 // The humans standing at a station (they see its readouts).
 Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
 // The closest living human to a spot.
-Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(PlayerLivingHumansOn(Team.All), DistanceBetween(ArrayElement(), spot)));
+Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(LivingHumansOnTeam(Team.All), DistanceBetween(ArrayElement(), spot)));
 
 // XOR (and AND) on inputs of -1 and 1, with targets of -1 and 1.
 Number[][] XorInputs: [[-1, -1], [-1, 1], [1, -1], [1, 1]];
@@ -91,7 +91,7 @@ playervar define steerDirection;
 
 rule: "Hub: an icon and a sign for each station"
 {
-    MatchDisableDefaults();
+    DisableBuiltInGameMode();
     CreateInWorldText(AllPlayers(Team.All), "AI LAB: six stations in a ring 30 m out. Follow the icons.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateIcon(AllPlayers(Team.All), NeuronsSpot + Vector(0, 6, 0), Icon.Bolt, IconRev.VisibleTo, Color.Yellow, true);
@@ -132,27 +132,27 @@ Number SweepX: 3 * SineFromDegrees(TotalTimeElapsed() * 40);
 
 rule: "Neurons: the activation curves and the readouts"
 {
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + NeuralSigmoid(SweepX), -2)), 0.25,
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + Sigmoid(SweepX), -2)), 0.25,
         EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + NeuralTanh(SweepX), -1)), 0.25,
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Orange, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + Tanh(SweepX), -1)), 0.25,
         EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + NeuralRelu(SweepX), 0)), 0.25,
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + Relu(SweepX), 0)), 0.25,
         EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + NeuralLeakyRelu(SweepX, 0.1), 1)), 0.25,
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + LeakyRelu(SweepX, 0.1), 1)), 0.25,
         EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + NeuralSoftsign(SweepX), 2)), 0.25,
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, UpdateEveryFrame(NeuronsSpot + Vector(SweepX, 1.5 + Softsign(SweepX), 2)), 0.25,
         EffectRev.VisibleToPositionAndRadius);
     CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, NeuronsSpot + Vector(3, 1.5, -2.5), NeuronsSpot + Vector(-3, 1.5, -2.5), Color.Gray, EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "red: sigmoid   orange: tanh   yellow: ReLU   green: leaky ReLU   blue: softsign (the gray line is 0)",
         NeuronsSpot + Vector(0, 4, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(NeuronsSpot), <"NEURONS   x = <0>", MathRoundDecimals(SweepX, 2)>,
-        <"Sigmoid <0>   tanh <1>   ReLU <2>", MathRoundDecimals(NeuralSigmoid(SweepX), 2), MathRoundDecimals(NeuralTanh(SweepX), 2), MathRoundDecimals(NeuralRelu(SweepX), 2)>,
-        <"Leaky ReLU <0>   softsign <1>", MathRoundDecimals(NeuralLeakyRelu(SweepX, 0.1), 2), MathRoundDecimals(NeuralSoftsign(SweepX), 2)>,
+    CreateHudText(PlayersAt(NeuronsSpot), <"NEURONS   x = <0>", RoundToDecimals(SweepX, 2)>,
+        <"Sigmoid <0>   tanh <1>   ReLU <2>", RoundToDecimals(Sigmoid(SweepX), 2), RoundToDecimals(Tanh(SweepX), 2), RoundToDecimals(Relu(SweepX), 2)>,
+        <"Leaky ReLU <0>   softsign <1>", RoundToDecimals(LeakyRelu(SweepX, 0.1), 2), RoundToDecimals(Softsign(SweepX), 2)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
     CreateHudText(PlayersAt(NeuronsSpot), null,
-        <"Slopes there: sigmoid <0>   tanh <1>   ReLU <2>", MathRoundDecimals(NeuralSigmoidSlope(NeuralSigmoid(SweepX)), 2),
-        MathRoundDecimals(NeuralTanhSlope(NeuralTanh(SweepX)), 2), NeuralReluSlope(NeuralRelu(SweepX))>,
-        <"Your distance squeezed into -1 to 1 (0 to 20 m): <0>", MathRoundDecimals(NeuralScale(DistanceBetween(LocalPlayer(), NeuronsSpot), 0, 20), 2)>,
+        <"Slopes there: sigmoid <0>   tanh <1>   ReLU <2>", RoundToDecimals(SigmoidSlope(Sigmoid(SweepX)), 2),
+        RoundToDecimals(TanhSlope(Tanh(SweepX)), 2), ReluSlope(Relu(SweepX))>,
+        <"Your distance squeezed into -1 to 1 (0 to 20 m): <0>", RoundToDecimals(ScaledInput(DistanceBetween(LocalPlayer(), NeuronsSpot), 0, 20), 2)>,
         Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -160,13 +160,13 @@ rule: "Neurons: the activation curves and the readouts"
 
 rule: "Network: random weights (again whenever someone presses Interact here)"
 {
-    hiddenWeights = NeuralRandomWeights(4);
-    hiddenBiases = NeuralZeros(4);
-    outputWeights = NeuralRandomWeights(1);
-    outputBiases = NeuralZeros(1);
+    hiddenWeights = RandomWeights(4);
+    hiddenBiases = ZerosArray(4);
+    outputWeights = RandomWeights(1);
+    outputBiases = ZerosArray(1);
     startWeights = hiddenWeights;
-    andWeights = NeuralRandomWeights(1);
-    andBiases = NeuralZeros(1);
+    andWeights = RandomWeights(1);
+    andBiases = ZerosArray(1);
     trainSteps = 0;
 }
 
@@ -175,8 +175,8 @@ Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (DistanceBetween(EventPlayer(), NetworkSpot) < 9)
 {
-    hiddenWeights = NeuralRandomWeights(4);
-    outputWeights = NeuralRandomWeights(1);
+    hiddenWeights = RandomWeights(4);
+    outputWeights = RandomWeights(1);
     startWeights = hiddenWeights;
     trainSteps = 0;
     SmallMessage(AllPlayers(Team.All), "The network forgot everything");
@@ -189,16 +189,16 @@ rule: "Network: train on one example 20 times a second"
         example = trainSteps % 4;
         exampleInputs = XorInputs[example];
         exampleTargets = [XorTargets[example]];
-        NeuralTrain(hidden, outputs, hiddenErrors, outputErrors, hiddenWeights, hiddenBiases, outputWeights, outputBiases, exampleInputs, exampleTargets, 0.3);
-        NeuralTrainLayer(andOutputs, andErrors, andWeights, andBiases, exampleInputs, [AndTargets[example]], 0.3);
+        TrainNetwork(hidden, outputs, hiddenErrors, outputErrors, hiddenWeights, hiddenBiases, outputWeights, outputBiases, exampleInputs, exampleTargets, 0.3);
+        TrainLayer(andOutputs, andErrors, andWeights, andBiases, exampleInputs, [AndTargets[example]], 0.3);
         // What the network says now for this example (shown as a pillar), and how far off it is.
-        caseHidden = NeuralLayerTanh(exampleInputs, hiddenWeights, hiddenBiases);
-        caseOutputs[example] = FirstOf(NeuralLayerTanh(caseHidden, outputWeights, outputBiases));
-        caseErrors[example] = NeuralError([caseOutputs[example]], exampleTargets);
+        caseHidden = TanhLayer(exampleInputs, hiddenWeights, hiddenBiases);
+        caseOutputs[example] = FirstOf(TanhLayer(caseHidden, outputWeights, outputBiases));
+        caseErrors[example] = NetworkError([caseOutputs[example]], exampleTargets);
         // Halfway between the starting hidden weights and today's.
-        blendWeights = NeuralBlend(startWeights, hiddenWeights, 0.5);
-        caseHidden = NeuralLayerTanh(XorInputs[1], blendWeights, hiddenBiases);
-        blendOutput = FirstOf(NeuralLayerTanh(caseHidden, outputWeights, outputBiases));
+        blendWeights = BlendedWeights(startWeights, hiddenWeights, 0.5);
+        caseHidden = TanhLayer(XorInputs[1], blendWeights, hiddenBiases);
+        blendOutput = FirstOf(TanhLayer(caseHidden, outputWeights, outputBiases));
         trainSteps += 1;
         Wait(0.05, WaitBehavior.IgnoreCondition);
     }
@@ -215,17 +215,17 @@ rule: "Network: four pillars (the XOR cases) and the readouts"
     }
     CreateInWorldText(AllPlayers(Team.All), "XOR: (-1,-1) (-1,1) (1,-1) (1,1). Green pillars should rise to +1, red ones sink to -1. Interact: forget",
         NetworkSpot + Vector(0, 4.2, 4), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(NetworkSpot), <"NETWORK   <0> training steps   average error <1>", trainSteps, MathRoundDecimals((caseErrors[0] + caseErrors[1] + caseErrors[2] +
+    CreateHudText(PlayersAt(NetworkSpot), <"NETWORK   <0> training steps   average error <1>", trainSteps, RoundToDecimals((caseErrors[0] + caseErrors[1] + caseErrors[2] +
         caseErrors[3]) / 4, 3)>,
-        <"Now on case <0>: hidden neuron 1 sums to <1>, blamed for <2>", example + 1, MathRoundDecimals(NeuralWeightedSum(exampleInputs, hiddenWeights, 0,
-        hiddenBiases[0]), 2), MathRoundDecimals(NeuralBackSum(outputWeights, outputErrors, 0), 3)>,
-        <"The same neuron as sigmoid <0>, ReLU <1>, linear <2>", MathRoundDecimals(FirstOf(NeuralLayerSigmoid(exampleInputs, hiddenWeights, hiddenBiases)), 2),
-        MathRoundDecimals(FirstOf(NeuralLayerRelu(exampleInputs, hiddenWeights, hiddenBiases)), 2),
-        MathRoundDecimals(FirstOf(NeuralLayerLinear(exampleInputs, hiddenWeights, hiddenBiases)), 2)>,
+        <"Now on case <0>: hidden neuron 1 sums to <1>, blamed for <2>", example + 1, RoundToDecimals(NeuronWeightedSum(exampleInputs, hiddenWeights, 0,
+        hiddenBiases[0]), 2), RoundToDecimals(BackpropSum(outputWeights, outputErrors, 0), 3)>,
+        <"The same neuron as sigmoid <0>, ReLU <1>, linear <2>", RoundToDecimals(FirstOf(SigmoidLayer(exampleInputs, hiddenWeights, hiddenBiases)), 2),
+        RoundToDecimals(FirstOf(ReluLayer(exampleInputs, hiddenWeights, hiddenBiases)), 2),
+        RoundToDecimals(FirstOf(LinearLayer(exampleInputs, hiddenWeights, hiddenBiases)), 2)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
     CreateHudText(PlayersAt(NetworkSpot), null,
-        <"Case with the highest output: <0>   halfway to today's weights, case 2 gives <1>", NeuralBestOutput(caseOutputs) + 1, MathRoundDecimals(blendOutput, 2)>,
-        <"A single layer learning AND says <0> for this case", MathRoundDecimals(FirstOf(andOutputs), 2)>,
+        <"Case with the highest output: <0>   halfway to today's weights, case 2 gives <1>", BestOutput(caseOutputs) + 1, RoundToDecimals(blendOutput, 2)>,
+        <"A single layer learning AND says <0> for this case", RoundToDecimals(FirstOf(andOutputs), 2)>,
         Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -233,11 +233,11 @@ rule: "Network: four pillars (the XOR cases) and the readouts"
 
 Vector QCell(Number cell): QSpot + Vector(4.5 - cell * 1.5, 0.6, 3);
 // ">" or "<": the best move the table has learned for a cell.
-String QArrow(Number cell): LearnBestAction(qTable, cell, 2) == 1 ? ">" : "<";
+String QArrow(Number cell): BestAction(qTable, cell, 2) == 1 ? ">" : "<";
 
 rule: "Q-learning: the corridor, the mouse and the readouts"
 {
-    LearnNewTable(qTable, 14, 0);
+    CreateLearningTable(qTable, 14, 0);
     qState = 3;
     CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Red, QCell(0), 0.5, EffectRev.VisibleTo);
     CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Yellow, QCell(6), 0.5, EffectRev.VisibleTo);
@@ -245,33 +245,33 @@ rule: "Q-learning: the corridor, the mouse and the readouts"
     CreateInWorldText(AllPlayers(Team.All), <"trap <0> <1> cheese", <"<0> <1> <2>", QArrow(1), QArrow(2), QArrow(3)>, <"<0> <1>", QArrow(4), QArrow(5)>>,
         QSpot + Vector(0, 2.5, 3), 2, Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(QSpot), <"Q-LEARNING   run <0>: the mouse is in cell <1>", qRuns, qState>,
-        <"Here it rates left <0>, right <1>; best <2>", MathRoundDecimals(LearnValue(qTable, qState, 0, 2), 2), MathRoundDecimals(LearnValue(qTable, qState, 1, 2), 2),
-        MathRoundDecimals(LearnBestValue(qTable, qState, 2), 2)>,
-        <"Your state: distance band <0> of 5, health band <1> of 3", LearnBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20, 5), LearnBand(NormalizedHealth(LocalPlayer()),
+        <"Here it rates left <0>, right <1>; best <2>", RoundToDecimals(ActionValue(qTable, qState, 0, 2), 2), RoundToDecimals(ActionValue(qTable, qState, 1, 2), 2),
+        RoundToDecimals(BestActionValue(qTable, qState, 2), 2)>,
+        <"Your state: distance band <0> of 5, health band <1> of 3", ValueBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20, 5), ValueBand(NormalizedHealth(LocalPlayer()),
         0, 1, 3)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
-    CreateHudText(PlayersAt(QSpot), null, <"As one state: <0> of 15, and with crouching too: <1> of 30", LearnState2(LearnBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20,
-        5), LearnBand(NormalizedHealth(LocalPlayer()), 0, 1, 3), 3), LearnState3(LearnBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20, 5),
-        LearnBand(NormalizedHealth(LocalPlayer()), 0, 1, 3), IsCrouching(LocalPlayer()) ? 1 : 0, 3, 2)>, null,
+    CreateHudText(PlayersAt(QSpot), null, <"As one state: <0> of 15, and with crouching too: <1> of 30", CombinedState2(ValueBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20,
+        5), ValueBand(NormalizedHealth(LocalPlayer()), 0, 1, 3), 3), CombinedState3(ValueBand(DistanceBetween(LocalPlayer(), QSpot), 0, 20, 5),
+        ValueBand(NormalizedHealth(LocalPlayer()), 0, 1, 3), IsCrouching(LocalPlayer()) ? 1 : 0, 3, 2)>, null,
         Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
 rule: "Q-learning: the mouse takes a step 3 times a second"
 {
     Wait(0.33, WaitBehavior.IgnoreCondition);
-    qAction = LearnChooseAction(qTable, qState, 2, 15);
+    qAction = ChosenAction(qTable, qState, 2, 15);
     qNext = qState + (qAction == 1 ? 1 : -1);
     if (qNext == 0 || qNext == 6)
     {
         qReward = qNext == 6 ? 10 : -10;
-        LearnUpdateFinal(qTable, qState, qAction, qReward, 2, 0.3);
+        UpdateLearningFinal(qTable, qState, qAction, qReward, 2, 0.3);
         PlayEffect(AllPlayers(Team.All), PlayEffect.GoodExplosion, qNext == 6 ? Color.Yellow : Color.Red, QCell(qNext), 1);
         qState = 3;
         qRuns += 1;
     }
     else
     {
-        LearnUpdate(qTable, qState, qAction, -0.1, qNext, 2, 0.3, 0.9);
+        UpdateLearning(qTable, qState, qAction, -0.1, qNext, 2, 0.3, 0.9);
         qState = qNext;
     }
     Loop();
@@ -283,7 +283,7 @@ Vector MoveRing(Number move): PatternsSpot + Vector(3 - move * 3, 0, -3);
 
 rule: "Patterns: the three rings and the readouts"
 {
-    LearnNewTable(habits, 9, 0);
+    CreateLearningTable(habits, 9, 0);
     lastMove = 0;
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Gray, MoveRing(0), 1.2, EffectRev.VisibleTo);
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, MoveRing(1), 1.2, EffectRev.VisibleTo);
@@ -292,9 +292,9 @@ rule: "Patterns: the three rings and the readouts"
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateInWorldText(AllPlayers(Team.All), <"You <0> - <1> AI   (the AI threw <2>)", playerWins, aiWins, MoveNames[aiMove]>, PatternsSpot + Vector(0, 3, 0), 2,
         Clipping.DoNotClip, InworldTextRev.VisibleToAndString, Color.Violet, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(PatternsSpot), <"PATTERNS   after <0> you usually throw <1>", MoveNames[lastMove], MoveNames[LearnPatternGuess(habits, lastMove, 3)]>,
-        <"It thinks that's <0>% likely, so it will throw <1>", MathRound(LearnPatternChance(habits, lastMove, LearnPatternGuess(habits, lastMove, 3), 3) * 100),
-        MoveNames[LearnPatternCounter(habits, lastMove, 3, [1, 2, 0])]>, <"<0> throws so far (old habits fade every 10)", throws>,
+    CreateHudText(PlayersAt(PatternsSpot), <"PATTERNS   after <0> you usually throw <1>", MoveNames[lastMove], MoveNames[PredictedNextMove(habits, lastMove, 3)]>,
+        <"It thinks that's <0>% likely, so it will throw <1>", RoundToNearest(PatternChance(habits, lastMove, PredictedNextMove(habits, lastMove, 3), 3) * 100),
+        MoveNames[CounterMove(habits, lastMove, 3, [1, 2, 0])]>, <"<0> throws so far (old habits fade every 10)", throws>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -310,7 +310,7 @@ if (DistanceBetween(EventPlayer(), PatternsSpot + Vector(0, 0, -3)) < 5)
         Abort();
     }
     // The AI counters the move it expects, then learns what you actually did.
-    aiMove = LearnPatternCounter(habits, lastMove, 3, [1, 2, 0]);
+    aiMove = CounterMove(habits, lastMove, 3, [1, 2, 0]);
     if ((loopIndex + 1) % 3 == aiMove)
     {
         aiWins += 1;
@@ -325,12 +325,12 @@ if (DistanceBetween(EventPlayer(), PatternsSpot + Vector(0, 0, -3)) < 5)
     {
         SmallMessage(EventPlayer(), "A tie");
     }
-    LearnPatternSeen(habits, lastMove, loopIndex, 3);
+    RecordPattern(habits, lastMove, loopIndex, 3);
     lastMove = loopIndex;
     throws += 1;
     if (throws % 10 == 0)
     {
-        LearnPatternFade(habits, 0.9);
+        FadePatterns(habits, 0.9);
     }
 }
 
@@ -346,15 +346,15 @@ rule: "Bandit: the machines and the readouts"
     {
         CreateEffect(AllPlayers(Team.All), Effect.Sphere, banditPick == EvaluateOnce(loopIndex) ? Color.Orange : Color.Gray, EvaluateOnce(Machine(loopIndex)) +
             Vector(0, 1, 0), 0.6, EffectRev.VisibleToPositionRadiusAndColor);
-        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, EvaluateOnce(Machine(loopIndex)) + Vector(0, 2 + 2 * LearnBanditAverage(banditTotals, banditCounts,
+        CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, EvaluateOnce(Machine(loopIndex)) + Vector(0, 2 + 2 * BanditAverage(banditTotals, banditCounts,
             EvaluateOnce(loopIndex)), 0), 0.2, EffectRev.VisibleToPositionAndRadius);
         CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, EvaluateOnce(Machine(loopIndex)) + Vector(0, 0, -2.5), 1, EffectRev.VisibleTo);
     }
     CreateInWorldText(AllPlayers(Team.All), "The yellow dots rise with each machine's average win. Interact in a ring pulls that machine.", BanditSpot + Vector(0, 4.5, 3),
         1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(BanditSpot), <"BANDIT   the AI pulled machine <0>: <1>", banditPick + 1, banditWon ? "win" : "nothing">,
-        <"Averages: <0>   <1>   <2>", MathRoundDecimals(LearnBanditAverage(banditTotals, banditCounts, 0), 2), MathRoundDecimals(LearnBanditAverage(banditTotals,
-        banditCounts, 1), 2), MathRoundDecimals(LearnBanditAverage(banditTotals, banditCounts, 2), 2)>,
+        <"Averages: <0>   <1>   <2>", RoundToDecimals(BanditAverage(banditTotals, banditCounts, 0), 2), RoundToDecimals(BanditAverage(banditTotals,
+        banditCounts, 1), 2), RoundToDecimals(BanditAverage(banditTotals, banditCounts, 2), 2)>,
         <"Pulls: <0> <1> <2>", banditCounts[0], banditCounts[1], banditCounts[2]>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
@@ -362,9 +362,9 @@ rule: "Bandit: the machines and the readouts"
 rule: "Bandit: the AI pulls a machine every 1.5 seconds"
 {
     Wait(1.5, WaitBehavior.IgnoreCondition);
-    banditPick = LearnBanditPick(banditTotals, banditCounts, 10);
+    banditPick = BanditPick(banditTotals, banditCounts, 10);
     banditWon = RandomChance(PayoutChances[banditPick]);
-    LearnBanditReward(banditTotals, banditCounts, banditPick, banditWon ? 1 : 0);
+    RecordBanditReward(banditTotals, banditCounts, banditPick, banditWon ? 1 : 0);
     if (banditWon)
     {
         PlayEffect(AllPlayers(Team.All), PlayEffect.GoodPickupEffect, Color.Yellow, Machine(banditPick) + Vector(0, 1.5, 0), 1);
@@ -382,7 +382,7 @@ if (DistanceBetween(EventPlayer(), BanditSpot + Vector(0, 0, 0.5)) < 5)
         if (DistanceBetween(EventPlayer(), Machine(loopIndex) + Vector(0, 0, -2.5)) < 1)
         {
             banditWon = RandomChance(PayoutChances[loopIndex]);
-            LearnBanditReward(banditTotals, banditCounts, loopIndex, banditWon ? 1 : 0);
+            RecordBanditReward(banditTotals, banditCounts, loopIndex, banditWon ? 1 : 0);
             SmallMessage(EventPlayer(), banditWon ? "Jackpot!" : "Nothing this time");
         }
     }
@@ -406,9 +406,9 @@ rule: "Steering: the four bots and the drone"
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, SteeringSpot, 5, EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "Tracer pursues you, Lucio evades, Genji orbits the ring, Kiriko flocks with them. The drone homes in on you.",
         SteeringSpot + Vector(0, 3.5, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(SteeringSpot), <"STEERING   to the middle: seek <0>, flee <1>", SteerSeek(PositionOf(LocalPlayer()), SteeringSpot), SteerFlee(PositionOf(LocalPlayer()),
-        SteeringSpot)>, <"Arriving (slows inside 5 m): <0>   in 3D to the drone: <1>", SteerArrive(PositionOf(LocalPlayer()), SteeringSpot, 5),
-        SteerSeek3D(EyePosition(LocalPlayer()), dronePosition)>, <"The drone's speed: <0> m/s", MathRoundDecimals(MagnitudeOf(droneVelocity), 1)>,
+    CreateHudText(PlayersAt(SteeringSpot), <"STEERING   to the middle: seek <0>, flee <1>", SeekDirection(PositionOf(LocalPlayer()), SteeringSpot), FleeDirection(PositionOf(LocalPlayer()),
+        SteeringSpot)>, <"Arriving (slows inside 5 m): <0>   in 3D to the drone: <1>", ArriveDirection(PositionOf(LocalPlayer()), SteeringSpot, 5),
+        SeekDirection3D(EyePosition(LocalPlayer()), dronePosition)>, <"The drone's speed: <0> m/s", RoundToDecimals(MagnitudeOf(droneVelocity), 1)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -430,25 +430,25 @@ if (ArrayContains(steerBots, EventPlayer()) == true)
     EventPlayer().steerRole = IndexOfArrayValue(steerBots, EventPlayer());
     if (EventPlayer().steerRole == 0)
     {
-        EventPlayer().steerDirection = steerFocus != null ? SteerBlend(SteerPursue(PositionOf(EventPlayer()), steerFocus, 5.5), 1, SteerArrive(PositionOf(EventPlayer()),
-            PositionOf(steerFocus), 4), 1) : SteerArrive(PositionOf(EventPlayer()), SteeringSpot, 4);
+        EventPlayer().steerDirection = steerFocus != null ? BlendedDirection(PursueDirection(PositionOf(EventPlayer()), steerFocus, 5.5), 1, ArriveDirection(PositionOf(EventPlayer()),
+            PositionOf(steerFocus), 4), 1) : ArriveDirection(PositionOf(EventPlayer()), SteeringSpot, 4);
     }
     else if (EventPlayer().steerRole == 1)
     {
-        EventPlayer().steerDirection = steerFocus == null ? SteerSeek(PositionOf(EventPlayer()), SteeringSpot) : (DistanceBetween(EventPlayer(), steerFocus) < 3 ?
-            SteerFlee(PositionOf(EventPlayer()), PositionOf(steerFocus)) : SteerBlend(SteerEvade(PositionOf(EventPlayer()), steerFocus, 5.5), 1,
-            SteerSeek(PositionOf(EventPlayer()), SteeringSpot), MathClamp(VectorFlatDistance(PositionOf(EventPlayer()), SteeringSpot) / 8, 0, 1)));
+        EventPlayer().steerDirection = steerFocus == null ? SeekDirection(PositionOf(EventPlayer()), SteeringSpot) : (DistanceBetween(EventPlayer(), steerFocus) < 3 ?
+            FleeDirection(PositionOf(EventPlayer()), PositionOf(steerFocus)) : BlendedDirection(EvadeDirection(PositionOf(EventPlayer()), steerFocus, 5.5), 1,
+            SeekDirection(PositionOf(EventPlayer()), SteeringSpot), Clamp(FlatDistanceBetween(PositionOf(EventPlayer()), SteeringSpot) / 8, 0, 1)));
     }
     else if (EventPlayer().steerRole == 2)
     {
-        EventPlayer().steerDirection = SteerOrbit(PositionOf(EventPlayer()), SteeringSpot, 5, 1);
+        EventPlayer().steerDirection = OrbitDirection(PositionOf(EventPlayer()), SteeringSpot, 5, 1);
     }
     else
     {
-        EventPlayer().steerDirection = SteerBlend3(SteerCohesion(PositionOf(EventPlayer()), steerBots), 1, VectorFlat(SteerAlignment(steerBots)), 1, SteerWander(3, 0.2), 0.5);
+        EventPlayer().steerDirection = BlendedDirection3(CohesionDirection(PositionOf(EventPlayer()), steerBots), 1, FlatVector(AlignmentDirection(steerBots)), 1, WanderDirection(3, 0.2), 0.5);
     }
     // Everyone keeps a little room and swerves around walls.
-    EventPlayer().steerDirection = SteerAvoidWalls(PositionOf(EventPlayer()), SteerBlend(EventPlayer().steerDirection, 1, SteerSeparate(PositionOf(EventPlayer()), steerBots, 3), 1.5), 4, 1);
+    EventPlayer().steerDirection = WallAvoidingDirection(PositionOf(EventPlayer()), BlendedDirection(EventPlayer().steerDirection, 1, SeparationDirection(PositionOf(EventPlayer()), steerBots, 3), 1.5), 4, 1);
     StartThrottleInDirection(EventPlayer(), EventPlayer().steerDirection, Min(1, MagnitudeOf(EventPlayer().steerDirection)), Relative.ToWorld, ThrottleBehavior.ReplaceExistingThrottle,
         ThrottleRev.DirectionAndMagnitude);
     Wait(0.1, WaitBehavior.IgnoreCondition);
@@ -457,7 +457,7 @@ if (ArrayContains(steerBots, EventPlayer()) == true)
 
 rule: "Steering: the drone turns toward you at a limited rate, 20 times a second"
 {
-    droneVelocity = SteerVelocity(droneVelocity, steerFocus != null ? SteerPursue3D(dronePosition, steerFocus, 20) : SteerSeek3D(dronePosition, SteeringSpot +
+    droneVelocity = SteeredVelocity(droneVelocity, steerFocus != null ? PursueDirection3D(dronePosition, steerFocus, 20) : SeekDirection3D(dronePosition, SteeringSpot +
         Vector(0, 3, 0)), 8, 12, 0.05);
     dronePosition = dronePosition + droneVelocity * 0.05;
     if (steerFocus != null && DistanceBetween(dronePosition, EyePosition(steerFocus)) < 1)

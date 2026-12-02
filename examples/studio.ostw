@@ -1,5 +1,5 @@
 import "../library.ostw";
-import "../game kits/library.ostw";
+import "../../OSTW game kits/library.ostw";     // the OSTW game kits repository, in a folder next to this library's
 import "studio.lobby";
 
 // ============================================================================
@@ -31,16 +31,16 @@ Vector Pad(Vector spot, Number index): spot + Vector(6 - index * 3, 0, -4);
 // ---------- The music ----------
 
 // An original tune for the jukebox, and its note lengths in beats.
-Number[] Melody: [MusicNoteE4, MusicNoteG4, MusicNoteC5, MusicNoteB4, MusicNoteA4, MusicNoteG4, MusicNoteA4, MusicNoteE4, MusicNoteF4, MusicNoteA4,
-    MusicNoteD5, MusicNoteC5, MusicNoteB4, MusicNoteG4, MusicNoteC5];
-Number[] MelodyBeats: [MusicQuarter, MusicQuarter, MusicHalf, MusicQuarter, MusicEighth, MusicEighth, MusicDottedQuarter, MusicEighth, MusicQuarter,
-    MusicQuarter, MusicHalf, MusicDottedEighth, MusicSixteenth, MusicQuarter, MusicWhole];
+Number[] Melody: [NoteE4, NoteG4, NoteC5, NoteB4, NoteA4, NoteG4, NoteA4, NoteE4, NoteF4, NoteA4,
+    NoteD5, NoteC5, NoteB4, NoteG4, NoteC5];
+Number[] MelodyBeats: [QuarterNote, QuarterNote, HalfNote, QuarterNote, EighthNote, EighthNote, DottedQuarterNote, EighthNote, QuarterNote,
+    QuarterNote, HalfNote, DottedEighthNote, SixteenthNote, QuarterNote, WholeNote];
 // Every note the voice pitch can reach, A3 up to E5.
-Number[] Chromatic: [MusicNoteA3, MusicNoteASharp3, MusicNoteB3, MusicNoteC4, MusicNoteCSharp4, MusicNoteD4, MusicNoteDSharp4, MusicNoteE4, MusicNoteF4,
-    MusicNoteFSharp4, MusicNoteG4, MusicNoteGSharp4, MusicNoteA4, MusicNoteASharp4, MusicNoteB4, MusicNoteC5, MusicNoteCSharp5, MusicNoteD5, MusicNoteDSharp5,
-    MusicNoteE5];
+Number[] Chromatic: [NoteA3, NoteASharp3, NoteB3, NoteC4, NoteCSharp4, NoteD4, NoteDSharp4, NoteE4, NoteF4,
+    NoteFSharp4, NoteG4, NoteGSharp4, NoteA4, NoteASharp4, NoteB4, NoteC5, NoteCSharp5, NoteD5, NoteDSharp5,
+    NoteE5];
 // I, IV, V and vi in C: the roots of the chord bench.
-Number[] ChordRoots: [MusicNoteC4, MusicNoteF4, MusicNoteG4, MusicNoteA3];
+Number[] ChordRoots: [NoteC4, NoteF4, NoteG4, NoteA3];
 String[] SongNames: ["the tune", "a chromatic run", "an improvisation", "a scale"];
 Number[] SongLengths: [15, 20, 16, 8];
 // The rhythm game's notes, in beats, at 100 beats a minute.
@@ -72,7 +72,7 @@ playervar define hasAimTools;
 
 rule: "Setup: the bots, the hub and the station signs"
 {
-    MatchDisableDefaults();
+    DisableBuiltInGameMode();
     CreateDummyBot(Hero.Bastion, Team.Team2, -1, JukeboxSpot + Vector(0, 0, 3), Backward());
     jukeboxBot = LastCreatedEntity();
     chordBots = [];
@@ -85,11 +85,11 @@ rule: "Setup: the bots, the hub and the station signs"
     SetStatus(AllPlayers(Team.Team2), null, Status.PhasedOut, 9999);
     CreateInWorldText(AllPlayers(Team.All), "STUDIO: the jukebox ahead, the rhythm ring to the front-right, the dev desk to the front-left", Vector(0, 2.5, 0), 1.6,
         Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    DevMarkSpot(JukeboxSpot + Vector(0, 4, 0), "JUKEBOX", Color.Yellow);
-    DevMarkSpot(ChordSpot + Vector(0, 4, 0), "CHORDS", Color.Orange);
-    DevMarkSpot(RhythmSpot + Vector(0, 4, 0), "RHYTHM", Color.Violet);
-    DevMarkSpot(DevSpot + Vector(0, 4, 0), "DEV DESK", Color.Green);
-    DevDrawAxes(DevSpot + Vector(0, 0.1, 3), 2);
+    MarkSpot(JukeboxSpot + Vector(0, 4, 0), "JUKEBOX", Color.Yellow);
+    MarkSpot(ChordSpot + Vector(0, 4, 0), "CHORDS", Color.Orange);
+    MarkSpot(RhythmSpot + Vector(0, 4, 0), "RHYTHM", Color.Violet);
+    MarkSpot(DevSpot + Vector(0, 4, 0), "DEV DESK", Color.Green);
+    DrawAxes(DevSpot + Vector(0, 0.1, 3), 2);
     CreateHudText(AllPlayers(Team.All), "Studio", "every music and dev tools helper", "Walk into a station for its readouts.", Location.Top, 0, Color.Yellow, Color.White,
         Color.White, HudTextRev.VisibleTo, Spectators.DefaultVisibility);
 }
@@ -116,9 +116,9 @@ rule: "Jukebox: the rings and the readouts"
     CreateInWorldText(AllPlayers(Team.All), "Interact in a ring:  the tune  |  chromatic run  |  improvise  |  scale", JukeboxSpot + Vector(0, 1.5, -4), 1.2, Clipping.DoNotClip,
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(JukeboxSpot), <"JUKEBOX   <0>: note <1>, <2> semitones from A4", jukeboxOn ? SongNames[song] : "quiet", noteIndex + 1, note>,
-        <"Pitch x<0> (kept to x<1>), so a 0.5 s beep lasts <2> s", MathRoundDecimals(MusicSemitonePitch(note), 3), MathRoundDecimals(MusicSafePitch(note), 3),
-        MathRoundDecimals(MusicPitchedLength(0.5, note), 2)>,
-        <"<0> key   a beat lasts <1> s at <2> beats a minute", minorKey ? "Minor" : "Major", MathRoundDecimals(MusicBeatSeconds(Tempo), 2), Tempo>,
+        <"Pitch x<0> (kept to x<1>), so a 0.5 s beep lasts <2> s", RoundToDecimals(SemitonePitch(note), 3), RoundToDecimals(SafeVoicePitch(note), 3),
+        RoundToDecimals(PitchedLength(0.5, note), 2)>,
+        <"<0> key   a beat lasts <1> s at <2> beats a minute", minorKey ? "Minor" : "Major", RoundToDecimals(BeatSeconds(Tempo), 2), Tempo>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -163,23 +163,23 @@ if (jukeboxOn == true)
         else if (song == 1)
         {
             note = Chromatic[noteIndex];
-            noteBeats = MusicEighth;
+            noteBeats = EighthNote;
         }
         else if (song == 2)
         {
-            note = MusicRandomScaleNote(MusicNoteC4, minorKey);
-            noteBeats = MusicQuarter;
+            note = RandomScaleNote(NoteC4, minorKey);
+            noteBeats = QuarterNote;
         }
         else
         {
-            note = MusicScaleNote(MusicNoteC4, noteIndex, minorKey);
-            noteBeats = MusicQuarter;
+            note = ScaleNote(NoteC4, noteIndex, minorKey);
+            noteBeats = QuarterNote;
         }
-        MusicSetVoicePitch(jukeboxBot, note);
+        SetVoicePitch(jukeboxBot, note);
         Communicate(jukeboxBot, Communication.Hello);
-        Wait(MusicNoteSeconds(noteBeats, Tempo), WaitBehavior.IgnoreCondition);
+        Wait(NoteSeconds(noteBeats, Tempo), WaitBehavior.IgnoreCondition);
     }
-    DevLogValue("Jukebox notes played", noteIndex);
+    LogValue("Jukebox notes played", noteIndex);
     jukeboxOn = false;
 }
 
@@ -189,8 +189,8 @@ rule: "Chords: the ring and the readouts"
 {
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Orange, ChordSpot + Vector(0, 0, -2), 1.2, EffectRev.VisibleTo);
     CreateHudText(PlayersAt(ChordSpot), <"CHORDS   next: <0> semitones <1>", ChordRoots[chordStep], minorKey ? "minor" : "major">,
-        <"Its notes: <0>, <1>, <2>", MusicChord(ChordRoots[chordStep], minorKey)[0], MusicChord(ChordRoots[chordStep], minorKey)[1],
-        MusicChord(ChordRoots[chordStep], minorKey)[2]>, "Interact in the orange ring plays it on the three Bastions",
+        <"Its notes: <0>, <1>, <2>", ChordNotes(ChordRoots[chordStep], minorKey)[0], ChordNotes(ChordRoots[chordStep], minorKey)[1],
+        ChordNotes(ChordRoots[chordStep], minorKey)[2]>, "Interact in the orange ring plays it on the three Bastions",
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -201,31 +201,31 @@ if (DistanceBetween(EventPlayer(), ChordSpot + Vector(0, 0, -2)) < 1.2)
 {
     for (loopIndex = 0; loopIndex < 3; loopIndex++)
     {
-        MusicSetVoicePitch(chordBots[loopIndex], MusicChord(ChordRoots[chordStep], minorKey)[loopIndex]);
+        SetVoicePitch(chordBots[loopIndex], ChordNotes(ChordRoots[chordStep], minorKey)[loopIndex]);
         Communicate(chordBots[loopIndex], Communication.Hello);
     }
-    chordStep = MathNextIndex(chordStep, 4);
+    chordStep = NextIndex(chordStep, 4);
 }
 
 // ---------- Rhythm ----------
 
 // When note number index of the chart is due.
-Number NoteTime(Number index): MusicBeatTime(rhythmStart, RhythmChart[index], Tempo);
+Number NoteTime(Number index): BeatTime(rhythmStart, RhythmChart[index], Tempo);
 
 rule: "Rhythm: the ring, the approaching notes and the readouts"
 {
-    CreateEffect(AllPlayers(Team.All), Effect.Ring, rhythmActive && MusicIsOnBeat(rhythmStart, Tempo, 0.1) ? Color.Yellow : Color.Violet, HitRing, 1.2,
+    CreateEffect(AllPlayers(Team.All), Effect.Ring, rhythmActive && IsOnBeat(rhythmStart, Tempo, 0.1) ? Color.Yellow : Color.Violet, HitRing, 1.2,
         EffectRev.VisibleToPositionRadiusAndColor);
     for (loopIndex = 0; loopIndex < 4; loopIndex++)
     {
         CreateEffect(rhythmActive && nextNote + EvaluateOnce(loopIndex) < CountOf(RhythmChart) ? AllPlayers(Team.All) : null, Effect.Orb, Color.Violet,
-            UpdateEveryFrame(MusicNoteApproachPosition(HitRing + Vector(0, 1, 0), Forward(), NoteTime(nextNote + EvaluateOnce(loopIndex)), 6)), 0.3,
+            UpdateEveryFrame(NoteApproachPosition(HitRing + Vector(0, 1, 0), Forward(), NoteTime(nextNote + EvaluateOnce(loopIndex)), 6)), 0.3,
             EffectRev.VisibleToPositionAndRadius);
     }
     CreateInWorldText(AllPlayers(Team.All), "Stand in the ring. Interact starts the song, then press Interact as each note reaches the ring.", RhythmSpot + Vector(0, 3, 0),
         1.2, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(RhythmSpot), <"RHYTHM   score <0>   combo <1>   beat <2>", rhythmScore, combo, MathRoundDecimals(MusicCurrentBeat(rhythmStart, Tempo), 1)>,
-        <"Last press: <0> (<1> s)", lastGrade, MathRoundDecimals(lastOffset, 2)>, <"<0> of <1> notes", nextNote, CountOf(RhythmChart)>,
+    CreateHudText(PlayersAt(RhythmSpot), <"RHYTHM   score <0>   combo <1>   beat <2>", rhythmScore, combo, RoundToDecimals(CurrentBeat(rhythmStart, Tempo), 1)>,
+        <"Last press: <0> (<1> s)", lastGrade, RoundToDecimals(lastOffset, 2)>, <"<0> of <1> notes", nextNote, CountOf(RhythmChart)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -243,13 +243,13 @@ if (DistanceBetween(EventPlayer(), HitRing) < 1.5)
         rhythmActive = true;
         Abort();
     }
-    lastOffset = MusicTimingOffset(NoteTime(nextNote));
+    lastOffset = TimingOffset(NoteTime(nextNote));
     if (lastOffset < -0.3)
     {
         // Far too early for the next note: ignore the press.
         Abort();
     }
-    lastGrade = MusicTimingGrade(lastOffset, 0.05, 0.1, 0.15);
+    lastGrade = TimingGrade(lastOffset, 0.05, 0.1, 0.15);
     if (AbsoluteValue(lastOffset) <= 0.15)
     {
         combo += 1;
@@ -265,7 +265,7 @@ if (DistanceBetween(EventPlayer(), HitRing) < 1.5)
 
 rule: "Rhythm: a note that passes the ring is a miss"
 if (rhythmActive == true)
-if (MusicTimingOffset(NoteTime(nextNote)) > 0.2)
+if (TimingOffset(NoteTime(nextNote)) > 0.2)
 {
     lastGrade = "Miss";
     combo = 0;
@@ -278,7 +278,7 @@ if (nextNote >= CountOf(RhythmChart))
 {
     rhythmActive = false;
     BigMessage(AllPlayers(Team.All), <"Song over: <0> points", rhythmScore>);
-    DevLogValue("Rhythm score", rhythmScore);
+    LogValue("Rhythm score", rhythmScore);
 }
 
 // ---------- Dev desk: tools you switch on for yourself, logs, and the readouts ----------
@@ -291,13 +291,13 @@ rule: "Dev desk: the rings, the watches and the readouts"
     }
     CreateInWorldText(AllPlayers(Team.All), "rings: position HUD | debug HUD | aim tools | invincible | an error", DevSpot + Vector(0, 1.5, -4), 1.2, Clipping.DoNotClip,
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    DevShowServerLoadHud(PlayersAt(DevSpot));
-    DevWatch(PlayersAt(DevSpot), "Jukebox note", noteIndex, 20);
-    DevWatch(PlayersAt(DevSpot), "Rhythm combo", combo, 21);
-    CreateHudText(PlayersAt(DevSpot), <"DEV DESK   at <0>", DevVectorText(DevSpot)>, <"You: <0>   <1>", DevPositionText(LocalPlayer()), DevFacingText(LocalPlayer())>,
-        <"<0>   <1>", DevServerLoadText(), DevEntityCountText()>,
+    ShowServerLoadHud(PlayersAt(DevSpot));
+    WatchValue(PlayersAt(DevSpot), "Jukebox note", noteIndex, 20);
+    WatchValue(PlayersAt(DevSpot), "Rhythm combo", combo, 21);
+    CreateHudText(PlayersAt(DevSpot), <"DEV DESK   at <0>", VectorCodeText(DevSpot)>, <"You: <0>   <1>", PositionCodeText(LocalPlayer()), DebugFacingText(LocalPlayer())>,
+        <"<0>   <1>", ServerLoadText(), EntityCountText()>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
-    CreateHudText(PlayersAt(DevSpot), null, DevSpeedText(LocalPlayer()), DevAimText(LocalPlayer()),
+    CreateHudText(PlayersAt(DevSpot), null, DebugSpeedText(LocalPlayer()), DebugAimText(LocalPlayer()),
         Location.Left, 11, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -307,7 +307,7 @@ if (DistanceBetween(EventPlayer(), Pad(DevSpot, 0)) < 1.2)
 if (EventPlayer().hasPositionHud == false)
 {
     EventPlayer().hasPositionHud = true;
-    DevShowPositionHud(EventPlayer());
+    ShowPositionHud(EventPlayer());
 }
 
 rule: "Dev desk: the debug ring turns on the full debug HUD"
@@ -316,7 +316,7 @@ if (DistanceBetween(EventPlayer(), Pad(DevSpot, 1)) < 1.2)
 if (EventPlayer().hasDebugHud == false)
 {
     EventPlayer().hasDebugHud = true;
-    DevShowDebugHud(EventPlayer());
+    ShowDebugHud(EventPlayer());
 }
 
 rule: "Dev desk: the aim ring turns on an aim marker and velocity and facing beams"
@@ -325,16 +325,16 @@ if (DistanceBetween(EventPlayer(), Pad(DevSpot, 2)) < 1.2)
 if (EventPlayer().hasAimTools == false)
 {
     EventPlayer().hasAimTools = true;
-    DevShowAimMarker(EventPlayer());
-    DevShowVelocity(EventPlayer());
-    DevShowFacing(EventPlayer());
+    ShowAimMarker(EventPlayer());
+    ShowVelocityBeam(EventPlayer());
+    ShowFacingBeam(EventPlayer());
 }
 
 rule: "Dev desk: the invincible ring"
 Event.OngoingPlayer
 if (DistanceBetween(EventPlayer(), Pad(DevSpot, 3)) < 1.2)
 {
-    DevMakeInvincible(EventPlayer());
+    MakeInvincible(EventPlayer());
     SmallMessage(EventPlayer(), "You can't be killed now");
 }
 
@@ -342,7 +342,7 @@ rule: "Dev desk: the red ring throws an error (and stops this rule)"
 Event.OngoingPlayer
 if (DistanceBetween(EventPlayer(), Pad(DevSpot, 4)) < 1.2)
 {
-    DevThrowError("This is what DevThrowError looks like", EventPlayer());
+    ThrowError("This is what ThrowError looks like", EventPlayer());
     SmallMessage(EventPlayer(), "You never see this: the error stopped the rule");
 }
 
@@ -353,11 +353,11 @@ if (DistanceBetween(EventPlayer(), DevSpot) < 9)
 {
     if (IsButtonHeld(EventPlayer(), Button.Crouch))
     {
-        DevLogAimPoint(EventPlayer());
+        LogAimPoint(EventPlayer());
     }
     else
     {
-        DevLogPosition(EventPlayer());
+        LogPosition(EventPlayer());
     }
     SmallMessage(EventPlayer(), "Logged to the Workshop Inspector");
 }
@@ -367,5 +367,5 @@ Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
 if (DistanceBetween(EventPlayer(), DevSpot) < 9)
 {
-    DevTeleportToAim(EventPlayer());
+    TeleportToAim(EventPlayer());
 }

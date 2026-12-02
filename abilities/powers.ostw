@@ -3,58 +3,58 @@ import "../input/input.ostw";
 
 // ============================================================================
 //  Powers: building blocks for custom abilities. Pair them with a cooldown from abilities/state.ostw:
-//      rule: "Blink" Event.OngoingPlayer if (AbilityCustomPressed(EventPlayer(), Button.Ability1, blinkUsedAt, 4) == true)
-//      { AbilityCustomUse(blinkUsedAt); PowerBlink(EventPlayer()); }
+//      rule: "Blink" Event.OngoingPlayer if (IsCustomAbilityPressed(EventPlayer(), Button.Ability1, blinkUsedAt, 4) == true)
+//      { UseCustomAbility(blinkUsedAt); Blink(EventPlayer()); }
 //  Powers that last a while wait, so call them in a rule that can wait.
 // ============================================================================
 
 // Enemies within radius of the player who aren't behind walls (works in free-for-all too).
-Player[] PowerEnemiesAround(Player player, Number radius): RemoveFromArray(PlayersWithinRadius(PositionOf(player), radius,
+Player[] EnemiesAround(Player player, Number radius): RemoveFromArray(PlayersWithinRadius(PositionOf(player), radius,
     OppositeTeamOf(TeamOf(player)), RadiusLOS.Surfaces), player);
 
 // ---------- Movement ----------
 
 // Teleports the player up to distance meters the way they face (stopping at walls), Tracer-style.
-void PowerBlink(in Player player, in Number distance = 8)
+void Blink(in Player player, in Number distance = 8)
 {
     PlayEffect(AllPlayers(Team.All), PlayEffect.TracerRecallDisappearEffect, Color.White, PositionOf(player), 1);
     Teleport(player, NearestWalkablePosition(RayCastHitPosition(PositionOf(player) + Vector(0, 1, 0), PositionOf(player) + Vector(0, 1, 0) +
-        VectorFlatFacing(player) * distance, null, AllPlayers(Team.All), false) - VectorFlatFacing(player) * 0.6));
+        FlatFacingDirectionOf(player) * distance, null, AllPlayers(Team.All), false) - FlatFacingDirectionOf(player) * 0.6));
     PlayEffect(AllPlayers(Team.All), PlayEffect.TracerRecallReappearEffect, Color.White, PositionOf(player), 1);
 }
 
 // Leaps forward and up, Winston-style.
-void PowerLeap(in Player player, in Number forward = 12, in Number up = 8)
+void Leap(in Player player, in Number forward = 12, in Number up = 8)
 {
-    ApplyImpulse(player, Normalize(VectorFlatFacing(player) * forward + Vector(0, up, 0)), SquareRoot(forward * forward + up * up), Relative.ToWorld,
+    ApplyImpulse(player, Normalize(FlatFacingDirectionOf(player) * forward + Vector(0, up, 0)), SquareRoot(forward * forward + up * up), Relative.ToWorld,
         ContraryMotion.Cancel);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosionSound, Color.White, PositionOf(player), 60);
 }
 
 // Pulls the player toward the spot they aim at, if it's within range (grappling hook).
-void PowerGrapple(in Player player, in Number range = 25, in Number speed = 22)
+void Grapple(in Player player, in Number range = 25, in Number speed = 22)
 {
-    if (DistanceBetween(EyePosition(player), InputAimPoint(player, range)) < range - 0.5)
+    if (DistanceBetween(EyePosition(player), AimPointOf(player, range)) < range - 0.5)
     {
-        ApplyImpulse(player, DirectionTowards(EyePosition(player), InputAimPoint(player, range)), speed, Relative.ToWorld, ContraryMotion.Cancel);
-        PlayEffect(AllPlayers(Team.All), PlayEffect.DebuffImpactSound, Color.White, InputAimPoint(player, range), 60);
+        ApplyImpulse(player, DirectionTowards(EyePosition(player), AimPointOf(player, range)), speed, Relative.ToWorld, ContraryMotion.Cancel);
+        PlayEffect(AllPlayers(Team.All), PlayEffect.DebuffImpactSound, Color.White, AimPointOf(player, range), 60);
     }
 }
 
 // Teleports behind a target, facing them (assassins).
-void PowerTeleportBehind(in Player player, in Player target, in Number distance = 2)
+void TeleportBehind(in Player player, in Player target, in Number distance = 2)
 {
-    Teleport(player, NearestWalkablePosition(PositionOf(target) - VectorFlatFacing(target) * distance));
-    SetFacing(player, VectorFlatDirectionTowards(PositionOf(player), PositionOf(target)), Relative.ToWorld);
+    Teleport(player, NearestWalkablePosition(PositionOf(target) - FlatFacingDirectionOf(target) * distance));
+    SetFacing(player, FlatDirectionTowards(PositionOf(player), PositionOf(target)), Relative.ToWorld);
     PlayEffect(AllPlayers(Team.All), PlayEffect.SombraTranslocatorReappearEffect, Color.White, PositionOf(player), 1);
 }
 
 // Slams down to the ground, then damages enemies around the landing spot. Waits until landing.
-void PowerGroundSlam(in Player player, in Number damage = 60, in Number radius = 6)
+void SlamGround(in Player player, in Number damage = 60, in Number radius = 6)
 {
     ApplyImpulse(player, Down(), 30, Relative.ToWorld, ContraryMotion.Cancel);
     WaitUntil(IsOnGround(player), 3);
-    Damage(PowerEnemiesAround(player, radius), player, damage);
+    Damage(EnemiesAround(player, radius), player, damage);
     PlayEffect(AllPlayers(Team.All), PlayEffect.DoomfistMeteorStrikeImpactEffect, Color.White, PositionOf(player), radius);
     PlayEffect(AllPlayers(Team.All), PlayEffect.DoomfistMeteorStrikeImpactSound, Color.White, PositionOf(player), 100);
 }
@@ -62,7 +62,7 @@ void PowerGroundSlam(in Player player, in Number damage = 60, in Number radius =
 // ---------- Areas ----------
 
 // Heals teammates around the player (and the player).
-void PowerHealPulse(in Player player, in Number amount = 50, in Number radius = 6)
+void HealPulse(in Player player, in Number amount = 50, in Number radius = 6)
 {
     Heal(PlayersWithinRadius(PositionOf(player), radius, TeamOf(player), RadiusLOS.Surfaces), player, amount);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Green, PositionOf(player), radius);
@@ -70,32 +70,32 @@ void PowerHealPulse(in Player player, in Number amount = 50, in Number radius = 
 }
 
 // Damages enemies around the player.
-void PowerDamageNova(in Player player, in Number damage = 60, in Number radius = 5)
+void DamageNova(in Player player, in Number damage = 60, in Number radius = 5)
 {
-    Damage(PowerEnemiesAround(player, radius), player, damage);
+    Damage(EnemiesAround(player, radius), player, damage);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Red, PositionOf(player), radius);
     PlayEffect(AllPlayers(Team.All), PlayEffect.ExplosionSound, Color.White, PositionOf(player), 100);
 }
 
 // Stuns enemies around the player.
-void PowerStunNova(in Player player, in Number seconds = 1, in Number radius = 6)
+void StunNova(in Player player, in Number seconds = 1, in Number radius = 6)
 {
-    SetStatus(PowerEnemiesAround(player, radius), player, Status.Stunned, seconds);
+    SetStatus(EnemiesAround(player, radius), player, Status.Stunned, seconds);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Yellow, PositionOf(player), radius);
     PlayEffect(AllPlayers(Team.All), PlayEffect.DebuffImpactSound, Color.White, PositionOf(player), 100);
 }
 
 // Knocks down enemies around the player.
-void PowerKnockDownNova(in Player player, in Number seconds = 1.5, in Number radius = 5)
+void KnockDownNova(in Player player, in Number seconds = 1.5, in Number radius = 5)
 {
-    SetStatus(PowerEnemiesAround(player, radius), player, Status.KnockedDown, seconds);
+    SetStatus(EnemiesAround(player, radius), player, Status.KnockedDown, seconds);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Orange, PositionOf(player), radius);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosionSound, Color.White, PositionOf(player), 100);
 }
 
 // A bubble where the player dropped it that cuts damage taken by teammates inside to damageTakenPercent.
 // effectId and modificationId are variables of yours. Waits for seconds.
-void PowerShieldBubble(ref Any effectId, ref Any modificationId, in Player player, in Number radius = 4, in Number seconds = 3,
+void DropShieldBubble(ref Any effectId, ref Any modificationId, in Player player, in Number radius = 4, in Number seconds = 3,
     in Number damageTakenPercent = 50)
 {
     CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.SkyBlue, EvaluateOnce(PositionOf(player)), radius, EffectRev.VisibleToPositionRadiusAndColor);
@@ -111,7 +111,7 @@ void PowerShieldBubble(ref Any effectId, ref Any modificationId, in Player playe
 // ---------- Buffs ----------
 
 // Invisible to enemies for seconds. Waits.
-void PowerVanish(in Player player, in Number seconds = 3)
+void Vanish(in Player player, in Number seconds = 3)
 {
     SetInvisible(player, InvisibleTo.Enemies);
     Wait(seconds, WaitBehavior.IgnoreCondition);
@@ -119,7 +119,7 @@ void PowerVanish(in Player player, in Number seconds = 3)
 }
 
 // Faster for seconds. Waits.
-void PowerSpeedBoost(in Player player, in Number percent = 150, in Number seconds = 3)
+void BoostSpeed(in Player player, in Number percent = 150, in Number seconds = 3)
 {
     SetMoveSpeed(player, percent);
     Wait(seconds, WaitBehavior.IgnoreCondition);
@@ -127,7 +127,7 @@ void PowerSpeedBoost(in Player player, in Number percent = 150, in Number second
 }
 
 // More damage for seconds. Waits.
-void PowerDamageBoost(in Player player, in Number percent = 150, in Number seconds = 4)
+void BoostDamage(in Player player, in Number percent = 150, in Number seconds = 4)
 {
     SetDamageDealt(player, percent);
     Wait(seconds, WaitBehavior.IgnoreCondition);
@@ -135,7 +135,7 @@ void PowerDamageBoost(in Player player, in Number percent = 150, in Number secon
 }
 
 // Heals over time.
-void PowerRegenerate(in Player player, in Number healthPerSecond = 30, in Number seconds = 4)
+void Regenerate(in Player player, in Number healthPerSecond = 30, in Number seconds = 4)
 {
     StartHealOverTime(player, player, seconds, healthPerSecond);
 }
@@ -143,7 +143,7 @@ void PowerRegenerate(in Player player, in Number healthPerSecond = 30, in Number
 // ---------- Projectiles ----------
 
 // Fires a projectile where the player aims (types: ProjectileType.PharahRocket, .GenjiShuriken, .MeiIcicle, .OrbProjectile...).
-void PowerFireProjectile(ProjectileType type, in Player player, in Number damage = 50, in Number speed = 40, in Number explosionRadius = 0,
+void FireProjectile(ProjectileType type, in Player player, in Number damage = 50, in Number speed = 40, in Number explosionRadius = 0,
     in Number gravity = 0)
 {
     CreateProjectile(type, player, EyePosition(player), FacingDirectionOf(player), Relative.ToWorld, ModifyHealthType.Damage, OppositeTeamOf(TeamOf(player)),
@@ -151,7 +151,7 @@ void PowerFireProjectile(ProjectileType type, in Player player, in Number damage
 }
 
 // Fires a rocket that explodes.
-void PowerFireRocket(in Player player, in Number damage = 80, in Number radius = 3, in Number speed = 35)
+void FireRocket(in Player player, in Number damage = 80, in Number radius = 3, in Number speed = 35)
 {
     CreateProjectile(ProjectileType.PharahRocket, player, EyePosition(player), FacingDirectionOf(player), Relative.ToWorld, ModifyHealthType.Damage,
         OppositeTeamOf(TeamOf(player)), damage, 1, radius, PlayEffect.PharahRocketLauncherExplosionEffect, PlayEffect.PharahRocketLauncherExplosionSound,
@@ -159,7 +159,7 @@ void PowerFireRocket(in Player player, in Number damage = 80, in Number radius =
 }
 
 // Fires a healing orb that heals teammates it hits.
-void PowerFireHealingOrb(in Player player, in Number healing = 50, in Number speed = 30)
+void FireHealingOrb(in Player player, in Number healing = 50, in Number speed = 30)
 {
     CreateProjectile(ProjectileType.MoiraHealOrb, player, EyePosition(player), FacingDirectionOf(player), Relative.ToWorld, ModifyHealthType.Heal,
         TeamOf(player), healing, 1, 0, PlayEffect.GoodExplosion, PlayEffect.BuffExplosionSound, 0, speed, 5, 0, 0, 0);

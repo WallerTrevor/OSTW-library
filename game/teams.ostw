@@ -3,35 +3,35 @@
 // ============================================================================
 
 // Living players on team.
-Number TeamAliveCount(Team team): NumberOfLivingPlayers(team);
+Number AliveCountOf(Team team): NumberOfLivingPlayers(team);
 // The bigger team (Team 1 when equal).
-Team TeamBigger(): NumberOfPlayers(Team.Team1) >= NumberOfPlayers(Team.Team2) ? Team.Team1 : Team.Team2;
+Team BiggerTeam(): NumberOfPlayers(Team.Team1) >= NumberOfPlayers(Team.Team2) ? Team.Team1 : Team.Team2;
 // The smaller team (Team 1 when equal): where a new player should go.
-Team TeamSmaller(): NumberOfPlayers(Team.Team1) <= NumberOfPlayers(Team.Team2) ? Team.Team1 : Team.Team2;
+Team SmallerTeam(): NumberOfPlayers(Team.Team1) <= NumberOfPlayers(Team.Team2) ? Team.Team1 : Team.Team2;
 // How many more players one team has.
 Number TeamSizeGap(): AbsoluteValue(NumberOfPlayers(Team.Team1) - NumberOfPlayers(Team.Team2));
 // The teams differ by more than maxGap players.
-Boolean TeamIsUneven(Number maxGap = 1): TeamSizeGap() > maxGap;
+Boolean AreTeamsUneven(Number maxGap = 1): TeamSizeGap() > maxGap;
 // A random human on the bigger team (who to move when balancing).
-Player TeamPlayerToMove(): RandomValueInArray(FilteredArray(AllPlayers(TeamBigger()), !IsDummyBot(ArrayElement())));
+Player PlayerToBalance(): RandomValueInArray(FilteredArray(AllPlayers(BiggerTeam()), !IsDummyBot(ArrayElement())));
 // "Team 1", "Team 2" or "Everyone".
 String TeamName(Team team): team == Team.Team1 ? "Team 1" : (team == Team.Team2 ? "Team 2" : "Everyone");
 // Someone on team is playing hero.
 Boolean TeamHasHero(Team team, Hero hero): NumberOfHeroes(hero, team) > 0;
 // Every player of team is dead (and the team isn't empty).
-Boolean TeamIsWiped(Team team): NumberOfPlayers(team) > 0 && NumberOfLivingPlayers(team) == 0;
+Boolean IsTeamWiped(Team team): NumberOfPlayers(team) > 0 && NumberOfLivingPlayers(team) == 0;
 
 // Moves a player to the other team.
-void TeamSwap(in Player player)
+void SwapTeam(in Player player)
 {
     MovePlayerToTeam(player, OppositeTeamOf(TeamOf(player)), -1);
 }
 
 // Moves one player from the bigger team to the smaller one when they differ by more than maxGap.
-void TeamBalanceOnce(in Number maxGap = 1)
+void BalanceTeams(in Number maxGap = 1)
 {
-    if (TeamIsUneven(maxGap))
+    if (AreTeamsUneven(maxGap))
     {
-        MovePlayerToTeam(TeamPlayerToMove(), TeamSmaller(), -1);
+        MovePlayerToTeam(PlayerToBalance(), SmallerTeam(), -1);
     }
 }

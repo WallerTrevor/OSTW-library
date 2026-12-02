@@ -4,17 +4,17 @@ import "ai.ostw";
 //  Bot kits: one fighting step per hero, plus a generic kit for any hero
 //  and a healer kit. Call one every ~0.2 seconds from a loop rule with the bot and its current target:
 //      rule: "Reinhardt bots" Event.OngoingPlayer Player.Reinhardt if (IsDummyBot(EventPlayer()) == true)
-//      { BotKitReinhardt(EventPlayer(), botTarget); Wait(0.2, WaitBehavior.IgnoreCondition); LoopIfConditionIsTrue(); }
+//      { FightAsReinhardt(EventPlayer(), botTarget); Wait(0.2, WaitBehavior.IgnoreCondition); LoopIfConditionIsTrue(); }
 //  Pass the target as a variable (it's read many times per step).
 // ============================================================================
 
 // Any hero: aims (leading projectiles), fires within range, uses abilities now and then, ults when it's worth it.
-void BotKitGeneric(in Player bot, in Player target)
+void FightAsAnyHero(in Player bot, in Player target)
 {
-    if (BotSees(bot, target))
+    if (CanSeePlayer(bot, target))
     {
-        BotAimAt(bot, target, BotProjectileSpeed(HeroOf(bot)), BotProjectileGravity(HeroOf(bot)), 360);
-        if (DistanceBetween(bot, target) <= BotPreferredRange(HeroOf(bot)) * 1.5)
+        AimBotAt(bot, target, ProjectileSpeedOf(HeroOf(bot)), ProjectileGravityOf(HeroOf(bot)), 360);
+        if (DistanceBetween(bot, target) <= PreferredRangeOf(HeroOf(bot)) * 1.5)
         {
             StartHoldingButton(bot, Button.PrimaryFire);
         }
@@ -22,15 +22,15 @@ void BotKitGeneric(in Player bot, in Player target)
         {
             StopHoldingButton(bot, Button.PrimaryFire);
         }
-        if (DistanceBetween(bot, target) <= BotPreferredRange(HeroOf(bot)) * 1.2 && RandomInteger(0, 6) == 0)
+        if (DistanceBetween(bot, target) <= PreferredRangeOf(HeroOf(bot)) * 1.2 && RandomInteger(0, 6) == 0)
         {
-            BotUseIfReady(bot, Button.Ability1);
+            UseAbilityIfReady(bot, Button.Ability1);
         }
-        if (DistanceBetween(bot, target) <= BotPreferredRange(HeroOf(bot)) * 1.2 && RandomInteger(0, 6) == 0)
+        if (DistanceBetween(bot, target) <= PreferredRangeOf(HeroOf(bot)) * 1.2 && RandomInteger(0, 6) == 0)
         {
-            BotUseIfReady(bot, Button.Ability2);
+            UseAbilityIfReady(bot, Button.Ability2);
         }
-        BotUltimateIfWorthIt(bot, 2, 10);
+        UseUltimateIfWorthIt(bot, 2, 10);
     }
     else
     {
@@ -39,11 +39,11 @@ void BotKitGeneric(in Player bot, in Player target)
 }
 
 // A healer: looks at an ally and holds the button that heals (Mercy staff, Moira spray, Lucio...).
-void BotKitHealer(in Player bot, in Player ally, in Button healButton = Button.PrimaryFire)
+void HealAlly(in Player bot, in Player ally, in Button healButton = Button.PrimaryFire)
 {
-    if (BotHasTarget(ally) && IsInLineOfSight(EyePosition(bot), EyePosition(ally), BarrierLOS.NoBarriersBlock))
+    if (IsValidTarget(ally) && IsInLineOfSight(EyePosition(bot), EyePosition(ally), BarrierLOS.NoBarriersBlock))
     {
-        BotLookAt(bot, EyePosition(ally), 360);
+        TurnBotToward(bot, EyePosition(ally), 360);
         StartHoldingButton(bot, healButton);
     }
     else
@@ -54,22 +54,22 @@ void BotKitHealer(in Player bot, in Player ally, in Button healButton = Button.P
 
 // Reinhardt: Earthshatter up close, Charge when lined up on flat ground, Fire Strike at mid range, hammer up close,
 // shield up while walking in under fire.
-void BotKitReinhardt(in Player bot, in Player target)
+void FightAsReinhardt(in Player bot, in Player target)
 {
-    if (BotSees(bot, target) && !IsUsingAbility1(bot))
+    if (CanSeePlayer(bot, target) && !IsUsingAbility1(bot))
     {
-        BotAimAt(bot, target, 0, 0, 360);
-        if (AbilityIsUltimateReady(bot) && DistanceBetween(bot, target) <= 8)
+        AimBotAt(bot, target, 0, 0, 360);
+        if (IsUltimateReady(bot) && DistanceBetween(bot, target) <= 8)
         {
             PressButton(bot, Button.Ultimate);
         }
-        else if (BotInRange(bot, target, 7, 18) && AbsoluteValue(YOf(PositionOf(target)) - YOf(PositionOf(bot))) < 1.5 &&
+        else if (IsWithinRange(bot, target, 7, 18) && AbsoluteValue(YOf(PositionOf(target)) - YOf(PositionOf(bot))) < 1.5 &&
             IsInLineOfSight(PositionOf(bot) + Vector(0, 0.7, 0), PositionOf(target) + Vector(0, 0.7, 0), BarrierLOS.NoBarriersBlock) && RandomInteger(0, 8) == 0)
         {
             StopHoldingButton(bot, Button.SecondaryFire);
             PressButton(bot, Button.Ability1);
         }
-        else if (BotInRange(bot, target, 6, 25) && RandomInteger(0, 3) == 0)
+        else if (IsWithinRange(bot, target, 6, 25) && RandomInteger(0, 3) == 0)
         {
             PressButton(bot, Button.Ability2);
         }
@@ -81,7 +81,7 @@ void BotKitReinhardt(in Player bot, in Player target)
         else
         {
             StopHoldingButton(bot, Button.PrimaryFire);
-            if (BotIsUnderFire(bot))
+            if (IsUnderFire(bot))
             {
                 StartHoldingButton(bot, Button.SecondaryFire);
             }
@@ -93,16 +93,16 @@ void BotKitReinhardt(in Player bot, in Player target)
     }
     else if (!IsUsingAbility1(bot))
     {
-        BotCeaseFire(bot);
+        CeaseFire(bot);
     }
 }
 
 // Torbjorn: rivets at range, shotgun burst up close, turret now and then, Overload when hurt or close, Molten Core near enemies.
-void BotKitTorbjorn(in Player bot, in Player target)
+void FightAsTorbjorn(in Player bot, in Player target)
 {
-    if (BotSees(bot, target))
+    if (CanSeePlayer(bot, target))
     {
-        BotAimAt(bot, target, 70, 4.9, 360);
+        AimBotAt(bot, target, 70, 4.9, 360);
         if (DistanceBetween(bot, target) <= 7)
         {
             StopHoldingButton(bot, Button.PrimaryFire);
@@ -120,7 +120,7 @@ void BotKitTorbjorn(in Player bot, in Player target)
         {
             PressButton(bot, Button.Ability2);
         }
-        if (AbilityIsUltimateReady(bot) && DistanceBetween(bot, target) <= 12)
+        if (IsUltimateReady(bot) && DistanceBetween(bot, target) <= 12)
         {
             PressButton(bot, Button.Ultimate);
         }
@@ -132,12 +132,12 @@ void BotKitTorbjorn(in Player bot, in Player target)
 }
 
 // Hanzo: Dragonstrike, Storm Arrows volleys up close, Sonic Arrow now and then, otherwise draw and loose. Waits about a second.
-void BotKitHanzo(in Player bot, in Player target)
+void FightAsHanzo(in Player bot, in Player target)
 {
-    if (BotSees(bot, target))
+    if (CanSeePlayer(bot, target))
     {
-        BotAimAt(bot, target, 110, 4.9, 360);
-        if (AbilityIsUltimateReady(bot) && DistanceBetween(bot, target) <= 30 && RandomInteger(0, 3) == 0)
+        AimBotAt(bot, target, 110, 4.9, 360);
+        if (IsUltimateReady(bot) && DistanceBetween(bot, target) <= 30 && RandomInteger(0, 3) == 0)
         {
             PressButton(bot, Button.Ultimate);
         }
@@ -174,17 +174,17 @@ void BotKitHanzo(in Player bot, in Player target)
 }
 
 // Brigitte: Repair Pack for a hurt teammate in sight, flail up close, shield under fire, Whip Shot at mid range, Rally near enemies.
-void BotKitBrigitte(in Player bot, in Player target)
+void FightAsBrigitte(in Player bot, in Player target)
 {
-    if (EntityExists(PlayerMostHurtTeammate(bot, 25)) && NormalizedHealth(PlayerMostHurtTeammate(bot, 25)) < 0.75 && RandomInteger(0, 4) == 0)
+    if (EntityExists(MostHurtTeammateOf(bot, 25)) && NormalizedHealth(MostHurtTeammateOf(bot, 25)) < 0.75 && RandomInteger(0, 4) == 0)
     {
-        BotLookAt(bot, EyePosition(PlayerMostHurtTeammate(bot, 25)), 720);
+        TurnBotToward(bot, EyePosition(MostHurtTeammateOf(bot, 25)), 720);
         Wait(0.3, WaitBehavior.IgnoreCondition);
         PressButton(bot, Button.Ability2);
     }
-    if (BotSees(bot, target))
+    if (CanSeePlayer(bot, target))
     {
-        BotAimAt(bot, target, 0, 0, 360);
+        AimBotAt(bot, target, 0, 0, 360);
         if (DistanceBetween(bot, target) <= 5)
         {
             StopHoldingButton(bot, Button.SecondaryFire);
@@ -193,7 +193,7 @@ void BotKitBrigitte(in Player bot, in Player target)
         else
         {
             StopHoldingButton(bot, Button.PrimaryFire);
-            if (BotIsUnderFire(bot))
+            if (IsUnderFire(bot))
             {
                 StartHoldingButton(bot, Button.SecondaryFire);
             }
@@ -202,34 +202,34 @@ void BotKitBrigitte(in Player bot, in Player target)
                 StopHoldingButton(bot, Button.SecondaryFire);
             }
         }
-        if (BotInRange(bot, target, 6, 18) && RandomInteger(0, 6) == 0)
+        if (IsWithinRange(bot, target, 6, 18) && RandomInteger(0, 6) == 0)
         {
             PressButton(bot, Button.Ability1);
         }
-        if (AbilityIsUltimateReady(bot) && DistanceBetween(bot, target) <= 15)
+        if (IsUltimateReady(bot) && DistanceBetween(bot, target) <= 15)
         {
             PressButton(bot, Button.Ultimate);
         }
     }
     else
     {
-        BotCeaseFire(bot);
+        CeaseFire(bot);
     }
 }
 
 // ============================================================================
-//  More heroes. Most build on BotKitShooter (aim, fire in range, abilities in range now and then, ult when worth it)
+//  More heroes. Most build on FightAsShooter (aim, fire in range, abilities in range now and then, ult when worth it)
 //  and add what makes the hero tick. Button choices follow the current default binds; ranges are in meters.
 // ============================================================================
 
 // The shared kit: aims (leading projectiles), holds primary within fireRange, uses Ability 1 / 2 within their ranges now and then
 // (-1 = never), and ults when ultEnemies are within ultRadius (99 = never).
-void BotKitShooter(in Player bot, in Player target, in Number projectileSpeed = 0, in Number gravity = 0, in Number fireRange = 25,
+void FightAsShooter(in Player bot, in Player target, in Number projectileSpeed = 0, in Number gravity = 0, in Number fireRange = 25,
     in Number ability1Range = 15, in Number ability2Range = 15, in Number ultEnemies = 2, in Number ultRadius = 12)
 {
-    if (BotSees(bot, target))
+    if (CanSeePlayer(bot, target))
     {
-        BotAimAt(bot, target, projectileSpeed, gravity, 360);
+        AimBotAt(bot, target, projectileSpeed, gravity, 360);
         if (DistanceBetween(bot, target) <= fireRange)
         {
             StartHoldingButton(bot, Button.PrimaryFire);
@@ -240,13 +240,13 @@ void BotKitShooter(in Player bot, in Player target, in Number projectileSpeed = 
         }
         if (DistanceBetween(bot, target) <= ability1Range && RandomInteger(0, 5) == 0)
         {
-            BotUseIfReady(bot, Button.Ability1);
+            UseAbilityIfReady(bot, Button.Ability1);
         }
         if (DistanceBetween(bot, target) <= ability2Range && RandomInteger(0, 5) == 0)
         {
-            BotUseIfReady(bot, Button.Ability2);
+            UseAbilityIfReady(bot, Button.Ability2);
         }
-        BotUltimateIfWorthIt(bot, ultEnemies, ultRadius);
+        UseUltimateIfWorthIt(bot, ultEnemies, ultRadius);
     }
     else
     {
@@ -255,10 +255,10 @@ void BotKitShooter(in Player bot, in Player target, in Number projectileSpeed = 
 }
 
 // Ana: scoped shots from range, Sleep Dart on divers, Biotic Grenade in close fights.
-void BotKitAna(in Player bot, in Player target)
+void FightAsAna(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 125, 0, 40, 10, 15, 99, 0);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 12)
+    FightAsShooter(bot, target, 125, 0, 40, 10, 15, 99, 0);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 12)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -269,10 +269,10 @@ void BotKitAna(in Player bot, in Player target)
 }
 
 // Ashe: aims down sights at range, Coach Gun away from divers, Dynamite at mid range, B.O.B. on groups.
-void BotKitAshe(in Player bot, in Player target)
+void FightAsAshe(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 40, 6, 25, 2, 20);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 10)
+    FightAsShooter(bot, target, 0, 0, 40, 6, 25, 2, 20);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 10)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -283,38 +283,38 @@ void BotKitAshe(in Player bot, in Player target)
 }
 
 // Baptiste: burst fire, Regenerative Burst when hurt, Immortality Field when nearly dead, Amplification Matrix on groups.
-void BotKitBaptiste(in Player bot, in Player target)
+void FightAsBaptiste(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 30, -1, -1, 2, 15);
+    FightAsShooter(bot, target, 0, 0, 30, -1, -1, 2, 15);
     if (NormalizedHealth(bot) < 0.6)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
     if (NormalizedHealth(bot) < 0.35)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Bastion: reconfigures to turret form at mid range while healthy, Tactical Grenade on targets.
-void BotKitBastion(in Player bot, in Player target)
+void FightAsBastion(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 30, -1, 20, 99, 0);
-    if (BotInRange(bot, target, 5, 25) && NormalizedHealth(bot) > 0.5 && RandomInteger(0, 6) == 0)
+    FightAsShooter(bot, target, 0, 0, 30, -1, 20, 99, 0);
+    if (IsWithinRange(bot, target, 5, 25) && NormalizedHealth(bot) > 0.5 && RandomInteger(0, 6) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Cassidy: Combat Roll when shot at, Magnetic Grenade up close, Deadeye on groups (fires after charging).
-void BotKitCassidy(in Player bot, in Player target)
+void FightAsCassidy(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 30, -1, 8, 99, 0);
-    if (BotIsUnderFire(bot) && RandomInteger(0, 3) == 0)
+    FightAsShooter(bot, target, 0, 0, 30, -1, 8, 99, 0);
+    if (IsUnderFire(bot) && RandomInteger(0, 3) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotWantsUltimate(bot, 2, 25))
+    if (WantsUltimate(bot, 2, 25))
     {
         PressButton(bot, Button.Ultimate);
         Wait(1.5, WaitBehavior.IgnoreCondition);
@@ -323,14 +323,14 @@ void BotKitCassidy(in Player bot, in Player target)
 }
 
 // D.Va: Boosters to close in, Micro Missiles, Defense Matrix when shot at, Self-Destruct on groups.
-void BotKitDva(in Player bot, in Player target)
+void FightAsDva(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 12, -1, 20, 2, 10);
-    if (BotInRange(bot, target, 12, 30) && RandomInteger(0, 4) == 0)
+    FightAsShooter(bot, target, 0, 0, 12, -1, 20, 2, 10);
+    if (IsWithinRange(bot, target, 12, 30) && RandomInteger(0, 4) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotIsUnderFire(bot))
+    if (IsUnderFire(bot))
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -341,14 +341,14 @@ void BotKitDva(in Player bot, in Player target)
 }
 
 // Doomfist: Hand Cannon, Rocket Punch (charges then lets go) at mid range, Seismic Slam, Power Block when shot at. Waits up to a second.
-void BotKitDoomfist(in Player bot, in Player target)
+void FightAsDoomfist(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 80, 0, 15, 15, -1, 2, 15);
-    if (BotIsUnderFire(bot) && RandomInteger(0, 3) == 0)
+    FightAsShooter(bot, target, 80, 0, 15, 15, -1, 2, 15);
+    if (IsUnderFire(bot) && RandomInteger(0, 3) == 0)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
-    if (BotSees(bot, target) && BotInRange(bot, target, 5, 15) && AbilityIsReady(bot, Button.SecondaryFire) && RandomInteger(0, 4) == 0)
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 5, 15) && IsAbilityReady(bot, Button.SecondaryFire) && RandomInteger(0, 4) == 0)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
         Wait(0.9, WaitBehavior.IgnoreCondition);
@@ -357,62 +357,62 @@ void BotKitDoomfist(in Player bot, in Player target)
 }
 
 // Echo: Tri-Shot, Sticky Bombs at mid range, Flight now and then, Focusing Beam on weakened targets, Duplicate when charged.
-void BotKitEcho(in Player bot, in Player target)
+void FightAsEcho(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 75, 0, 25, 30, -1, 1, 30);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 15 && RandomInteger(0, 5) == 0)
+    FightAsShooter(bot, target, 75, 0, 25, 30, -1, 1, 30);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 15 && RandomInteger(0, 5) == 0)
     {
         PressButton(bot, Button.SecondaryFire);
     }
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 10 && NormalizedHealth(target) < 0.5)
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 10 && NormalizedHealth(target) < 0.5)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Genji: shuriken, fan of blades up close, Swift Strike to finish weakened targets, Deflect when shot at, Dragonblade on groups.
-void BotKitGenji(in Player bot, in Player target)
+void FightAsGenji(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 60, 0, 20, -1, -1, 2, 10);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 6)
+    FightAsShooter(bot, target, 60, 0, 20, -1, -1, 2, 10);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 6)
     {
         PressButton(bot, Button.SecondaryFire);
     }
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 15 && NormalizedHealth(target) < 0.4)
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 15 && NormalizedHealth(target) < 0.4)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotIsUnderFire(bot) && RandomInteger(0, 2) == 0)
+    if (IsUnderFire(bot) && RandomInteger(0, 2) == 0)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Illari: Solar Rifle, Outburst away from divers, Healing Pylon now and then, Captive Sun on groups.
-void BotKitIllari(in Player bot, in Player target)
+void FightAsIllari(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 30, 5, 30, 2, 25);
+    FightAsShooter(bot, target, 0, 0, 30, 5, 30, 2, 25);
 }
 
 // Junker Queen: Scattergun, Jagged Blade at mid range, Commanding Shout when hurt, Carnage up close, Rampage on groups.
-void BotKitJunkerQueen(in Player bot, in Player target)
+void FightAsJunkerQueen(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 10, -1, 5, 2, 12);
-    if (BotSees(bot, target) && BotInRange(bot, target, 6, 15) && RandomInteger(0, 5) == 0)
+    FightAsShooter(bot, target, 0, 0, 10, -1, 5, 2, 12);
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 6, 15) && RandomInteger(0, 5) == 0)
     {
         PressButton(bot, Button.SecondaryFire);
     }
     if (NormalizedHealth(bot) < 0.6)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Junkrat: arcing grenades, Concussion Mine set off next to targets, Steel Trap at his feet when rushed. Waits half a second for mines.
-void BotKitJunkrat(in Player bot, in Player target)
+void FightAsJunkrat(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 25, 9.8, 25, -1, 6, 99, 0);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 10 && AbilityIsReady(bot, Button.Ability1) && RandomInteger(0, 5) == 0)
+    FightAsShooter(bot, target, 25, 9.8, 25, -1, 6, 99, 0);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 10 && IsAbilityReady(bot, Button.Ability1) && RandomInteger(0, 5) == 0)
     {
         PressButton(bot, Button.Ability1);
         Wait(0.5, WaitBehavior.IgnoreCondition);
@@ -421,11 +421,11 @@ void BotKitJunkrat(in Player bot, in Player target)
 }
 
 // Kiriko: Kunai at enemies, Protection Suzu when hurt, Kitsune Rush on groups.
-void BotKitKiriko(in Player bot, in Player target)
+void FightAsKiriko(in Player bot, in Player target)
 {
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 30)
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 30)
     {
-        BotAimAt(bot, target, 90, 0, 360);
+        AimBotAt(bot, target, 90, 0, 360);
         StartHoldingButton(bot, Button.SecondaryFire);
     }
     else
@@ -434,30 +434,30 @@ void BotKitKiriko(in Player bot, in Player target)
     }
     if (NormalizedHealth(bot) < 0.5)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
-    BotUltimateIfWorthIt(bot, 2, 20);
+    UseUltimateIfWorthIt(bot, 2, 20);
 }
 
 // Lucio: Sonic Amplifier, Soundwave up close, Amp It Up in fights, Sound Barrier when hurt.
-void BotKitLucio(in Player bot, in Player target)
+void FightAsLucio(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 50, 0, 20, -1, 20, 99, 0);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 5)
+    FightAsShooter(bot, target, 50, 0, 20, -1, 20, 99, 0);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 5)
     {
         PressButton(bot, Button.SecondaryFire);
     }
-    if (AbilityIsUltimateReady(bot) && NormalizedHealth(bot) < 0.4)
+    if (IsUltimateReady(bot) && NormalizedHealth(bot) < 0.4)
     {
         PressButton(bot, Button.Ultimate);
     }
 }
 
 // Mauga: both chainguns, Overrun at mid range, Cardiac Overdrive when shot at, Cage Fight on groups.
-void BotKitMauga(in Player bot, in Player target)
+void FightAsMauga(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 20, -1, -1, 2, 15);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 20)
+    FightAsShooter(bot, target, 0, 0, 20, -1, -1, 2, 15);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 20)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -465,54 +465,54 @@ void BotKitMauga(in Player bot, in Player target)
     {
         StopHoldingButton(bot, Button.SecondaryFire);
     }
-    if (BotInRange(bot, target, 6, 20) && RandomInteger(0, 6) == 0)
+    if (IsWithinRange(bot, target, 6, 20) && RandomInteger(0, 6) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotIsUnderFire(bot))
+    if (IsUnderFire(bot))
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Mei: Endothermic Blaster up close, icicles at range, Cryo-Freeze when nearly dead, Ice Wall now and then, Blizzard on groups.
-void BotKitMei(in Player bot, in Player target)
+void FightAsMei(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 115, 0, 10, -1, 15, 2, 20);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 10 && DistanceBetween(bot, target) <= 35 && RandomInteger(0, 2) == 0)
+    FightAsShooter(bot, target, 115, 0, 10, -1, 15, 2, 20);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 10 && DistanceBetween(bot, target) <= 35 && RandomInteger(0, 2) == 0)
     {
         PressButton(bot, Button.SecondaryFire);
     }
     if (NormalizedHealth(bot) < 0.3)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Mercy: heals the most hurt teammate in range, Guardian Angel to faraway hurt teammates, Valkyrie when charged.
-void BotKitMercy(in Player bot)
+void FightAsMercy(in Player bot)
 {
-    BotKitHealer(bot, PlayerMostHurtTeammate(bot, 15), Button.PrimaryFire);
-    if (EntityExists(PlayerMostHurtTeammate(bot, 30)) && DistanceBetween(bot, PlayerMostHurtTeammate(bot, 30)) > 10 && AbilityIsReady(bot, Button.Ability1))
+    HealAlly(bot, MostHurtTeammateOf(bot, 15), Button.PrimaryFire);
+    if (EntityExists(MostHurtTeammateOf(bot, 30)) && DistanceBetween(bot, MostHurtTeammateOf(bot, 30)) > 10 && IsAbilityReady(bot, Button.Ability1))
     {
-        BotLookAt(bot, EyePosition(PlayerMostHurtTeammate(bot, 30)), 720);
+        TurnBotToward(bot, EyePosition(MostHurtTeammateOf(bot, 30)), 720);
         Wait(0.3, WaitBehavior.IgnoreCondition);
         PressButton(bot, Button.Ability1);
     }
-    if (AbilityIsUltimateReady(bot))
+    if (IsUltimateReady(bot))
     {
         PressButton(bot, Button.Ultimate);
     }
 }
 
 // Moira: damage beam on enemies, heal spray on hurt teammates, Fade when nearly dead, Biotic Orb (damage) at enemies, Coalescence on groups.
-void BotKitMoira(in Player bot, in Player target)
+void FightAsMoira(in Player bot, in Player target)
 {
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 20)
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 20)
     {
-        BotAimAt(bot, target, 0, 0, 360);
+        AimBotAt(bot, target, 0, 0, 360);
         StartHoldingButton(bot, Button.SecondaryFire);
-        if (AbilityIsReady(bot, Button.Ability2) && RandomInteger(0, 6) == 0)
+        if (IsAbilityReady(bot, Button.Ability2) && RandomInteger(0, 6) == 0)
         {
             PressButton(bot, Button.Ability2);
             Wait(0.3, WaitBehavior.IgnoreCondition);
@@ -522,34 +522,34 @@ void BotKitMoira(in Player bot, in Player target)
     else
     {
         StopHoldingButton(bot, Button.SecondaryFire);
-        BotKitHealer(bot, PlayerMostHurtTeammate(bot, 15), Button.PrimaryFire);
+        HealAlly(bot, MostHurtTeammateOf(bot, 15), Button.PrimaryFire);
     }
     if (NormalizedHealth(bot) < 0.3)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    BotUltimateIfWorthIt(bot, 2, 20);
+    UseUltimateIfWorthIt(bot, 2, 20);
 }
 
 // Orisa: Fusion Driver, Fortify when shot at, Javelin Spin up close, Energy Javelin at mid range, Terra Surge on groups.
-void BotKitOrisa(in Player bot, in Player target)
+void FightAsOrisa(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 90, 0, 25, -1, 6, 2, 8);
-    if (BotIsUnderFire(bot))
+    FightAsShooter(bot, target, 90, 0, 25, -1, 6, 2, 8);
+    if (IsUnderFire(bot))
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotSees(bot, target) && BotInRange(bot, target, 6, 15) && RandomInteger(0, 5) == 0)
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 6, 15) && RandomInteger(0, 5) == 0)
     {
-        BotUseIfReady(bot, Button.SecondaryFire);
+        UseAbilityIfReady(bot, Button.SecondaryFire);
     }
 }
 
 // Pharah: rockets from the air (hovers), Jump Jet now and then, Concussive Blast up close, Barrage on groups.
-void BotKitPharah(in Player bot, in Player target)
+void FightAsPharah(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 35, 0, 30, 40, 6, 2, 15);
-    if (BotSees(bot, target))
+    FightAsShooter(bot, target, 35, 0, 30, 40, 6, 2, 15);
+    if (CanSeePlayer(bot, target))
     {
         StartHoldingButton(bot, Button.Jump);
     }
@@ -560,22 +560,22 @@ void BotKitPharah(in Player bot, in Player target)
 }
 
 // Reaper: shotguns up close, Wraith Form when nearly dead, Death Blossom on groups.
-void BotKitReaper(in Player bot, in Player target)
+void FightAsReaper(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 8, -1, -1, 2, 8);
+    FightAsShooter(bot, target, 0, 0, 8, -1, -1, 2, 8);
     if (NormalizedHealth(bot) < 0.3)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Roadhog: Scrap Gun, Chain Hook at mid range, Pig Pen up close, Take a Breather when hurt, Whole Hog on groups.
-void BotKitRoadhog(in Player bot, in Player target)
+void FightAsRoadhog(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 80, 0, 15, -1, 8, 2, 15);
-    if (BotSees(bot, target) && BotInRange(bot, target, 5, 18) && RandomInteger(0, 4) == 0)
+    FightAsShooter(bot, target, 80, 0, 15, -1, 8, 2, 15);
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 5, 18) && RandomInteger(0, 4) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
     if (NormalizedHealth(bot) < 0.4)
     {
@@ -588,48 +588,48 @@ void BotKitRoadhog(in Player bot, in Player target)
 }
 
 // Sigma: Hyperspheres, Kinetic Grasp when shot at, Accretion at mid range, Gravitic Flux on groups.
-void BotKitSigma(in Player bot, in Player target)
+void FightAsSigma(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 37.5, 0, 22, -1, 20, 2, 15);
-    if (BotIsUnderFire(bot))
+    FightAsShooter(bot, target, 37.5, 0, 22, -1, 20, 2, 15);
+    if (IsUnderFire(bot))
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Soldier: 76: Heavy Pulse Rifle, Helix Rockets, Sprint when far, Biotic Field when hurt, Tactical Visor with targets around.
-void BotKitSoldier76(in Player bot, in Player target)
+void FightAsSoldier76(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 30, -1, -1, 1, 25);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 20 && RandomInteger(0, 5) == 0)
+    FightAsShooter(bot, target, 0, 0, 30, -1, -1, 1, 25);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 20 && RandomInteger(0, 5) == 0)
     {
-        BotUseIfReady(bot, Button.SecondaryFire);
+        UseAbilityIfReady(bot, Button.SecondaryFire);
     }
-    if (BotHasTarget(target) && DistanceBetween(bot, target) > 30)
+    if (IsValidTarget(target) && DistanceBetween(bot, target) > 30)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
     if (NormalizedHealth(bot) < 0.6)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Sojourn: Railgun, charged shots at range, Power Slide now and then, Disruptor Shot, Overclock when charged.
-void BotKitSojourn(in Player bot, in Player target)
+void FightAsSojourn(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 25, 25, 20, 1, 30);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 15 && RandomInteger(0, 4) == 0)
+    FightAsShooter(bot, target, 0, 0, 25, 25, 20, 1, 30);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 15 && RandomInteger(0, 4) == 0)
     {
         PressButton(bot, Button.SecondaryFire);
     }
 }
 
 // Symmetra: Photon beam up close, orbs at range, Sentry Turrets near targets.
-void BotKitSymmetra(in Player bot, in Player target)
+void FightAsSymmetra(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 10, 10, -1, 99, 0);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 10 && DistanceBetween(bot, target) <= 25)
+    FightAsShooter(bot, target, 0, 0, 10, 10, -1, 99, 0);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 10 && DistanceBetween(bot, target) <= 25)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -640,24 +640,24 @@ void BotKitSymmetra(in Player bot, in Player target)
 }
 
 // Tracer: Pulse Pistols up close, Blink to close in, Recall when nearly dead, Pulse Bomb point blank.
-void BotKitTracer(in Player bot, in Player target)
+void FightAsTracer(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 12, -1, -1, 1, 5);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 12 && RandomInteger(0, 3) == 0)
+    FightAsShooter(bot, target, 0, 0, 12, -1, -1, 1, 5);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 12 && RandomInteger(0, 3) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
     if (NormalizedHealth(bot) < 0.35)
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
 }
 
 // Widowmaker: scoped shots at range, Grappling Hook away from divers, Venom Mine now and then, Infra-Sight when charged.
-void BotKitWidowmaker(in Player bot, in Player target)
+void FightAsWidowmaker(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 60, -1, 10, 0, 100);
-    if (BotSees(bot, target) && DistanceBetween(bot, target) > 10)
+    FightAsShooter(bot, target, 0, 0, 60, -1, 10, 0, 100);
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) > 10)
     {
         StartHoldingButton(bot, Button.SecondaryFire);
     }
@@ -665,56 +665,56 @@ void BotKitWidowmaker(in Player bot, in Player target)
     {
         StopHoldingButton(bot, Button.SecondaryFire);
     }
-    if (BotSees(bot, target) && DistanceBetween(bot, target) <= 6)
+    if (CanSeePlayer(bot, target) && DistanceBetween(bot, target) <= 6)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Winston: Tesla Cannon up close, Jump Pack onto targets, Barrier Projector when shot at, Primal Rage when hurt.
-void BotKitWinston(in Player bot, in Player target)
+void FightAsWinston(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 8, -1, -1, 99, 0);
-    if (BotSees(bot, target) && BotInRange(bot, target, 8, 25) && RandomInteger(0, 4) == 0)
+    FightAsShooter(bot, target, 0, 0, 8, -1, -1, 99, 0);
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 8, 25) && RandomInteger(0, 4) == 0)
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
-    if (BotIsUnderFire(bot))
+    if (IsUnderFire(bot))
     {
-        BotUseIfReady(bot, Button.Ability2);
+        UseAbilityIfReady(bot, Button.Ability2);
     }
-    if (AbilityIsUltimateReady(bot) && NormalizedHealth(bot) < 0.4)
+    if (IsUltimateReady(bot) && NormalizedHealth(bot) < 0.4)
     {
         PressButton(bot, Button.Ultimate);
     }
 }
 
 // Zarya: Particle beam up close, grenades at range, Particle Barrier when shot at, Graviton Surge on groups.
-void BotKitZarya(in Player bot, in Player target)
+void FightAsZarya(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 0, 0, 12, -1, -1, 2, 15);
-    if (BotSees(bot, target) && BotInRange(bot, target, 12, 25) && RandomInteger(0, 3) == 0)
+    FightAsShooter(bot, target, 0, 0, 12, -1, -1, 2, 15);
+    if (CanSeePlayer(bot, target) && IsWithinRange(bot, target, 12, 25) && RandomInteger(0, 3) == 0)
     {
-        BotAimAt(bot, target, 25, 9.8, 360);
+        AimBotAt(bot, target, 25, 9.8, 360);
         PressButton(bot, Button.SecondaryFire);
     }
-    if (BotIsUnderFire(bot))
+    if (IsUnderFire(bot))
     {
-        BotUseIfReady(bot, Button.Ability1);
+        UseAbilityIfReady(bot, Button.Ability1);
     }
 }
 
 // Zenyatta: orbs at range, Orb of Discord on the target, Orb of Harmony on a hurt teammate, Transcendence when hurt. Waits a moment for harmony.
-void BotKitZenyatta(in Player bot, in Player target)
+void FightAsZenyatta(in Player bot, in Player target)
 {
-    BotKitShooter(bot, target, 90, 0, 30, -1, 30, 99, 0);
-    if (EntityExists(PlayerMostHurtTeammate(bot, 25)) && AbilityIsReady(bot, Button.Ability1) && RandomInteger(0, 5) == 0)
+    FightAsShooter(bot, target, 90, 0, 30, -1, 30, 99, 0);
+    if (EntityExists(MostHurtTeammateOf(bot, 25)) && IsAbilityReady(bot, Button.Ability1) && RandomInteger(0, 5) == 0)
     {
-        BotLookAt(bot, EyePosition(PlayerMostHurtTeammate(bot, 25)), 720);
+        TurnBotToward(bot, EyePosition(MostHurtTeammateOf(bot, 25)), 720);
         Wait(0.3, WaitBehavior.IgnoreCondition);
         PressButton(bot, Button.Ability1);
     }
-    if (AbilityIsUltimateReady(bot) && NormalizedHealth(bot) < 0.3)
+    if (IsUltimateReady(bot) && NormalizedHealth(bot) < 0.3)
     {
         PressButton(bot, Button.Ultimate);
     }

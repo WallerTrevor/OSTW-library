@@ -6,9 +6,9 @@
 //  or every map at once:
 //      import "OSTW library/pathfinding/maps/all-maps.ostw";
 //  Then:
-//      NavGoTo(bot, destination);   // walks there, re-routing on its own; again any time to change it
-//      NavStop(bot);
-//  Wait for NavReady() before the first PathfindTo (the data unpacks over a few seconds at the start).
+//      StartPathfindingTo(bot, destination);   // walks there, re-routing on its own; again any time to change it
+//      StopPathfinding(bot);
+//  Wait for IsPathfindingReady() before the first StartPathfindingTo (the data unpacks over a few seconds at the start).
 //
 //  This module has variables (it has to): globals _extendedGlobalCollection, pfI1, pfI2, pfHop, _arrayConstructor
 //  and player variable _extendedPlayerCollection. Don't use those names in your mode.
@@ -271,41 +271,41 @@ if (_extendedPlayerCollection[5] == true)
 // ---------- Helpers ----------
 
 // True once the map data has finished unpacking.
-Boolean NavReady(): _extendedGlobalCollection[10];
+Boolean IsPathfindingReady(): _extendedGlobalCollection[10];
 // Every node (walkable spot) on this map.
-Vector[] NavNodes(): FirstOf(_extendedGlobalCollection);
+Vector[] PathNodes(): FirstOf(_extendedGlobalCollection);
 // How many nodes this map has.
-Number NavNodeCount(): CountOf(FirstOf(_extendedGlobalCollection));
+Number NumberOfPathNodes(): CountOf(FirstOf(_extendedGlobalCollection));
 // The spot of node number node.
-Vector NavNode(Number node): FirstOf(_extendedGlobalCollection)[node];
+Vector PathNode(Number node): FirstOf(_extendedGlobalCollection)[node];
 // The node closest to a spot.
-Number NavNearestNode(Vector position): FirstOf(SortedArray(_extendedGlobalCollection[9], DistanceBetween(FirstOf(_extendedGlobalCollection)[ArrayElement()], position)));
+Number NearestPathNode(Vector position): FirstOf(SortedArray(_extendedGlobalCollection[9], DistanceBetween(FirstOf(_extendedGlobalCollection)[ArrayElement()], position)));
 // Which connected area a node is in. Nodes in different areas can't reach each other (e.g. a separate spawn room).
-Number NavArea(Number node): _extendedGlobalCollection[8][node];
+Number PathAreaOf(Number node): _extendedGlobalCollection[8][node];
 // Two spots are in the same walkable area.
-Boolean NavSameArea(Vector a, Vector b): NavArea(NavNearestNode(a)) == NavArea(NavNearestNode(b));
+Boolean AreInSamePathArea(Vector a, Vector b): PathAreaOf(NearestPathNode(a)) == PathAreaOf(NearestPathNode(b));
 // The next node on the shortest path from one node to another.
-Number NavNextNode(Number fromNode, Number goalNode): FirstOf(_extendedGlobalCollection[1][fromNode][FirstOf(FilteredArray(pfHop[fromNode],
+Number NextPathNode(Number fromNode, Number goalNode): FirstOf(_extendedGlobalCollection[1][fromNode][FirstOf(FilteredArray(pfHop[fromNode],
     ArrayElement() >= (goalNode + 1) * 8)) % 8]);
 // A random walkable spot on the map, or one within radius of position (roaming, spawn points).
-Vector NavRandomSpot(): RandomValueInArray(FirstOf(_extendedGlobalCollection));
+Vector RandomPathSpot(): RandomValueInArray(FirstOf(_extendedGlobalCollection));
 // A random walkable spot within radius of position.
-Vector NavRandomSpotNear(Vector position, Number radius): RandomValueInArray(FilteredArray(FirstOf(_extendedGlobalCollection), DistanceBetween(ArrayElement(), position) <= radius));
+Vector RandomPathSpotNear(Vector position, Number radius): RandomValueInArray(FilteredArray(FirstOf(_extendedGlobalCollection), DistanceBetween(ArrayElement(), position) <= radius));
 // The player is currently pathfinding / where to / has been stuck for 2 seconds.
-Boolean NavIsActive(Player player = EventPlayer()): player._extendedPlayerCollection[3];
+Boolean IsPathfinding(Player player = EventPlayer()): player._extendedPlayerCollection[3];
 // Where the player is pathfinding to.
-Vector NavDestination(Player player = EventPlayer()): FirstOf(player._extendedPlayerCollection);
+Vector PathfindingDestination(Player player = EventPlayer()): FirstOf(player._extendedPlayerCollection);
 // The pathfinding player has been stuck for about 2 seconds.
-Boolean NavIsStuck(Player player = EventPlayer()): player._extendedPlayerCollection[9];
+Boolean IsPathfindingStuck(Player player = EventPlayer()): player._extendedPlayerCollection[9];
 
 // Sends a bot (or a player with forced throttle) walking to destination along the paths.
-void NavGoTo(in Player player, in Vector destination)
+void StartPathfindingTo(in Player player, in Vector destination)
 {
     player._extendedPlayerCollection[0] = destination;
 }
 
 // Stops it.
-void NavStop(in Player player)
+void StopPathfinding(in Player player)
 {
     player._extendedPlayerCollection[0] = null;
 }

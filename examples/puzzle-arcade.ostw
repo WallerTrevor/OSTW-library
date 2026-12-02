@@ -1,5 +1,5 @@
 import "../library.ostw";
-import "../game kits/library.ostw";
+import "../../OSTW game kits/library.ostw";     // the OSTW game kits repository, in a folder next to this library's
 import "puzzle-arcade.lobby";
 
 // ============================================================================
@@ -61,12 +61,12 @@ playervar define openPitch;
 playervar define menuCursor;
 
 // The needle of Skill Stop: a looping dial in round 1, a bouncing meter after that.
-Number SkillNeedle(): skillRound == 1 ? UiMeterLoop(meterStart, 1.2) : UiMeterBounce(meterStart, 0.9 - skillRound * 0.15);
+Number SkillNeedle(): skillRound == 1 ? LoopingMeter(meterStart, 1.2) : BouncingMeter(meterStart, 0.9 - skillRound * 0.15);
 // Where playerOne's aim crosses a standing board's plane (the boards are effects, so a ray cast would go through them).
 Vector AimOnStandingBoard(): EyePosition(playerOne) + FacingDirectionOf(playerOne) * ((ZOf(boardOrigin) - ZOf(EyePosition(playerOne))) /
     ZOf(FacingDirectionOf(playerOne)));
 // A floor cell's center.
-Vector FloorCell(Number column, Number row, Number cellSize): GridCellPosition(boardOrigin, column, row, cellSize, Right(), Forward());
+Vector FloorCell(Number column, Number row, Number cellSize): CellPosition(boardOrigin, column, row, cellSize, Right(), Forward());
 
 // ---------- Lobby ----------
 
@@ -88,46 +88,46 @@ void BuildLobby() "Build the lobby"
 // The big 7-segment PLAY sign (28 beams), two letters per subroutine so the lobby rules stay small.
 void BuildLobbySignLeft() "Build the lobby: PLAY sign, P and L"
 {
-    ShapeCharacter(signSpot, "P", 1.2, Backward(), Color.Yellow);
-    ShapeCharacter(ShapeUprightPoint(signSpot, Backward(), 0.9, 0), "L", 1.2, Backward(), Color.Yellow);
+    DrawCharacter(signSpot, "P", 1.2, Backward(), Color.Yellow);
+    DrawCharacter(UprightPoint(signSpot, Backward(), 0.9, 0), "L", 1.2, Backward(), Color.Yellow);
 }
 
 void BuildLobbySignRight() "Build the lobby: PLAY sign, A and Y"
 {
-    ShapeCharacter(ShapeUprightPoint(signSpot, Backward(), 1.8, 0), "A", 1.2, Backward(), Color.Yellow);
-    ShapeCharacter(ShapeUprightPoint(signSpot, Backward(), 2.7, 0), "Y", 1.2, Backward(), Color.Yellow);
+    DrawCharacter(UprightPoint(signSpot, Backward(), 1.8, 0), "A", 1.2, Backward(), Color.Yellow);
+    DrawCharacter(UprightPoint(signSpot, Backward(), 2.7, 0), "Y", 1.2, Backward(), Color.Yellow);
 }
 
 // The spinning T piece on the floor.
 void BuildLobbyTetromino() "Build the lobby: spinning tetromino"
 {
-    ShapeSquare(tetrominoBlocks[0], 0.8, Color.Purple);
-    ShapeSquare(tetrominoBlocks[1], 0.8, Color.Purple);
-    ShapeSquare(tetrominoBlocks[2], 0.8, Color.Purple);
-    ShapeSquare(tetrominoBlocks[3], 0.8, Color.Purple);
+    DrawSquare(tetrominoBlocks[0], 0.8, Color.Purple);
+    DrawSquare(tetrominoBlocks[1], 0.8, Color.Purple);
+    DrawSquare(tetrominoBlocks[2], 0.8, Color.Purple);
+    DrawSquare(tetrominoBlocks[3], 0.8, Color.Purple);
 }
 
 // The circle, triangle, portal ring, cabinet letter, host arrow and cabinet rings.
 void BuildLobbyShapes() "Build the lobby: shapes and markers"
 {
-    ShapeCircle(arcadeCenter, 5, Color.SkyBlue);
-    ShapeTriangle(Vector(0, 0.1, 0), 2, Color.Red, AllPlayers(Team.All), TotalTimeElapsed() * 30);
-    ShapeUprightRing(Vector(0, 2, -7), Backward(), 1.5, Color.SkyBlue);
-    if (ShapeCharacterIndex("C") != 27)
+    DrawCircle(arcadeCenter, 5, Color.SkyBlue);
+    DrawTriangle(Vector(0, 0.1, 0), 2, Color.Red, AllPlayers(Team.All), TotalTimeElapsed() * 30);
+    DrawUprightRing(Vector(0, 2, -7), Backward(), 1.5, Color.SkyBlue);
+    if (SegmentCharacterIndex("C") != 27)
     {
-        ShapeCharacter(cabinetSpots[0] + Vector(0.4, 3.5, 0), "C", 0.8, DirectionTowards(cabinetSpots[0], arcadeCenter), Color.Red);
+        DrawCharacter(cabinetSpots[0] + Vector(0.4, 3.5, 0), "C", 0.8, DirectionTowards(cabinetSpots[0], arcadeCenter), Color.Red);
     }
     // An arrow over whichever cabinet the host is looking at.
-    ShapeArrow(hostLookSpot + Vector(0, 6, 0), hostLookSpot + Vector(0, 4, 0), 1, Color.Yellow, hostLookSpot != null ? HostPlayer() : null);
+    DrawArrow(hostLookSpot + Vector(0, 6, 0), hostLookSpot + Vector(0, 4, 0), 1, Color.Yellow, hostLookSpot != null ? HostPlayer() : null);
     for (loopIndex = 0; loopIndex < 5; loopIndex++)
     {
-        FxRingAt(EvaluateOnce(cabinetSpots[loopIndex]), 1.5, Color.Green);
+        CreateRingEffect(EvaluateOnce(cabinetSpots[loopIndex]), 1.5, Color.Green);
     }
 }
 
 rule: "Setup: cabinets, signs and HUD"
 {
-    MatchDisableDefaults(true);
+    DisableBuiltInGameMode(true);
     // Fixed spots on a big flat map: the floor is at height 0, and the arcade is built around the origin.
     arcadeCenter = Vector(0, 0, 0);
     tetrominoCenter = Vector(0, 0.2, -3);
@@ -138,38 +138,38 @@ rule: "Setup: cabinets, signs and HUD"
     cabinetSpots = [Vector(0, 0, 14), Vector(13.3, 0, 4.3), Vector(8.2, 0, -11.3), Vector(-8.2, 0, -11.3), Vector(-13.3, 0, 4.3)];
     for (loopIndex = 0; loopIndex < 5; loopIndex++)
     {
-        HudWorldText(activeGame == -1 ? AllPlayers(Team.All) : null, EvaluateOnce(CabinetNames[loopIndex]), EvaluateOnce(cabinetSpots[loopIndex] +
+        CreateWorldText(activeGame == -1 ? AllPlayers(Team.All) : null, EvaluateOnce(CabinetNames[loopIndex]), EvaluateOnce(cabinetSpots[loopIndex] +
             Vector(0, 2.5, 0)), 2, Color.Green);
     }
     BuildLobby();
-    HudTitle(AllPlayers(Team.All), "Puzzle Arcade", activeGame == -1 ? "Look at a cabinet and press Interact" : CabinetNames[activeGame],
+    CreateTitleHudText(AllPlayers(Team.All), "Puzzle Arcade", activeGame == -1 ? "Look at a cabinet and press Interact" : CabinetNames[activeGame],
         Location.Top, -10, Color.Yellow, Color.White);
-    HudButtonHint(activeGame == -1 ? AllPlayers(Team.All) : null, Button.Interact, "play the cabinet you look at", Location.Right, 0);
-    HudButtonHint(activeGame == -1 ? HostPlayer() : null, Button.Ultimate, "open the game menu (host)", Location.Right, 1);
-    HudLine(activeGame == 2 ? AllPlayers(Team.All) : null, <"Moves: <0>", slideMoves>, Location.Top, 0, Color.White);
-    HudLine(activeGame == 3 ? AllPlayers(Team.All) : null, <"Mines: 6   Flags: <0>   Dug: <1>/30", flagsPlaced, revealedCount>, Location.Top, 0);
-    HudHeader(activeGame == 4 ? AllPlayers(Team.All) : null, UiMeterText(SkillNeedle(), 21), Location.Top, 1, Color.White);
-    HudLine(activeGame == 4 ? AllPlayers(Team.All) : null, <"Zone:  <0>  (round <1>/3)", UiMeterText(zoneStart + zoneSize / 2, 21), skillRound>,
+    CreateButtonHintHudText(activeGame == -1 ? AllPlayers(Team.All) : null, Button.Interact, "play the cabinet you look at", Location.Right, 0);
+    CreateButtonHintHudText(activeGame == -1 ? HostPlayer() : null, Button.Ultimate, "open the game menu (host)", Location.Right, 1);
+    CreateLineHudText(activeGame == 2 ? AllPlayers(Team.All) : null, <"Moves: <0>", slideMoves>, Location.Top, 0, Color.White);
+    CreateLineHudText(activeGame == 3 ? AllPlayers(Team.All) : null, <"Mines: 6   Flags: <0>   Dug: <1>/30", flagsPlaced, revealedCount>, Location.Top, 0);
+    CreateHeaderHudText(activeGame == 4 ? AllPlayers(Team.All) : null, MeterText(SkillNeedle(), 21), Location.Top, 1, Color.White);
+    CreateLineHudText(activeGame == 4 ? AllPlayers(Team.All) : null, <"Zone:  <0>  (round <1>/3)", MeterText(zoneStart + zoneSize / 2, 21), skillRound>,
         Location.Top, 2, Color.Green);
-    HudHeader(spinStart > 0 ? AllPlayers(Team.All) : null, <"Prize: <0>", PrizeNames[UiSpinnerIndex(spinStart, 3, 6, prizeIndex, 30)]>,
+    CreateHeaderHudText(spinStart > 0 ? AllPlayers(Team.All) : null, <"Prize: <0>", PrizeNames[SpinnerIndex(spinStart, 3, 6, prizeIndex, 30)]>,
         Location.Top, 3, Color.Yellow);
 }
 
 rule: "Lobby: spin the tetromino a quarter turn each second and track what the host looks at"
 {
     // A flat T piece: each block's offset turned by the seconds so far, laid on the floor.
-    tetrominoBlocks = MappedArray([Vector(0, 0, 0), Vector(-1, 0, 0), Vector(1, 0, 0), Vector(0, 1, 0)], tetrominoCenter + Vector(XOf(GridRotateOffset(
-        ArrayElement(), RoundToInteger(TotalTimeElapsed(), Rounding.Down))), 0, YOf(GridRotateOffset(ArrayElement(), RoundToInteger(TotalTimeElapsed(),
+    tetrominoBlocks = MappedArray([Vector(0, 0, 0), Vector(-1, 0, 0), Vector(1, 0, 0), Vector(0, 1, 0)], tetrominoCenter + Vector(XOf(RotatedPieceOffset(
+        ArrayElement(), RoundToInteger(TotalTimeElapsed(), Rounding.Down))), 0, YOf(RotatedPieceOffset(ArrayElement(), RoundToInteger(TotalTimeElapsed(),
         Rounding.Down)))) * 1.3);
-    hostLookSpot = UiLookedAtSpot(HostPlayer(), cabinetSpots, 12);
+    hostLookSpot = LookedAtSpot(HostPlayer(), cabinetSpots, 12);
     Wait(0.1, WaitBehavior.IgnoreCondition);
     Loop();
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 rule: "Players can't fight in the arcade"
@@ -184,11 +184,11 @@ rule: "Look at a cabinet and press Interact to play it"
 Event.OngoingPlayer
 if (activeGame == -1)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
-if (UiLookedAtIndex(EventPlayer(), cabinetSpots, 12) >= 0)
+if (LookedAtIndex(EventPlayer(), cabinetSpots, 12) >= 0)
 if (menuOpen == false)
 {
     playerOne = EventPlayer();
-    activeGame = UiLookedAtIndex(EventPlayer(), cabinetSpots, 12);
+    activeGame = LookedAtIndex(EventPlayer(), cabinetSpots, 12);
 }
 
 // ---------- The host's menu: a cursor steered by turning ----------
@@ -197,15 +197,15 @@ rule: "Host menu: shows the game list and a Close button that follow the host's 
 {
     for (loopIndex = 0; loopIndex < 5; loopIndex++)
     {
-        CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, EvaluateOnce(CabinetNames[loopIndex]), UpdateEveryFrame(UiViewSpot(HostPlayer(), 0,
+        CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, EvaluateOnce(CabinetNames[loopIndex]), UpdateEveryFrame(SpotOnScreen(HostPlayer(), 0,
             0.6 - EvaluateOnce(loopIndex) * 0.3, 3)), 1.5, Clipping.DoNotClip, InworldTextRev.VisibleToPositionStringAndColor,
-            UiListIndexAt(YOf(HostPlayer().menuCursor), 0.6, 0.3, 5) == EvaluateOnce(loopIndex) && !UiIsCursorOver(HostPlayer().menuCursor, Vector(1.2, -0.9, 0),
+            ListIndexAt(YOf(HostPlayer().menuCursor), 0.6, 0.3, 5) == EvaluateOnce(loopIndex) && !IsCursorOver(HostPlayer().menuCursor, Vector(1.2, -0.9, 0),
             Vector(0.4, 0.15, 0)) ? Color.Yellow : Color.White, Spectators.DefaultVisibility);
     }
-    CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, "Close", UpdateEveryFrame(UiViewSpot(HostPlayer(), 1.2, -0.9, 3)), 1.5,
-        Clipping.DoNotClip, InworldTextRev.VisibleToPositionStringAndColor, UiIsCursorOver(HostPlayer().menuCursor, Vector(1.2, -0.9, 0),
+    CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, "Close", UpdateEveryFrame(SpotOnScreen(HostPlayer(), 1.2, -0.9, 3)), 1.5,
+        Clipping.DoNotClip, InworldTextRev.VisibleToPositionStringAndColor, IsCursorOver(HostPlayer().menuCursor, Vector(1.2, -0.9, 0),
         Vector(0.4, 0.15, 0)) ? Color.Red : Color.Gray, Spectators.DefaultVisibility);
-    CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, "+", UpdateEveryFrame(UiViewSpot(HostPlayer(), XOf(HostPlayer().menuCursor),
+    CreateInWorldText(HostPlayer().menuOpen ? HostPlayer() : null, "+", UpdateEveryFrame(SpotOnScreen(HostPlayer(), XOf(HostPlayer().menuCursor),
         YOf(HostPlayer().menuCursor), 2.9)), 2, Clipping.DoNotClip, InworldTextRev.VisibleToPositionStringAndColor, Color.Green, Spectators.DefaultVisibility);
 }
 
@@ -225,7 +225,7 @@ rule: "Host menu: the cursor follows the host's turning"
 Event.OngoingPlayer
 if (menuOpen == true)
 {
-    menuCursor = UiCursorFromFacing(EventPlayer(), openYaw, openPitch, 0.05);
+    menuCursor = CursorFromFacing(EventPlayer(), openYaw, openPitch, 0.05);
     Wait(0.016, WaitBehavior.IgnoreCondition);
     LoopIfConditionIsTrue();
 }
@@ -237,12 +237,12 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
     menuOpen = false;
     ClearStatus(EventPlayer(), Status.Rooted);
-    if (UiIsCursorOver(menuCursor, Vector(1.2, -0.9, 0), Vector(0.4, 0.15, 0)))
+    if (IsCursorOver(menuCursor, Vector(1.2, -0.9, 0), Vector(0.4, 0.15, 0)))
     {
         return;
     }
     playerOne = EventPlayer();
-    activeGame = UiListIndexAt(YOf(menuCursor), 0.6, 0.3, 5);
+    activeGame = ListIndexAt(YOf(menuCursor), 0.6, 0.3, 5);
 }
 
 // ---------- Starting and ending games ----------
@@ -252,32 +252,32 @@ void BuildConnectFour() "Board: Connect Four"
 {
     // Connect Four: 7 x 6 standing board, 42 spheres that show the pieces.
     boardOrigin = Vector(3.6, 0.8, 8);
-    c4Board = PuzzleNewBoard(42, 0);
+    c4Board = NewBoard(42, 0);
     for (loopIndex = 0; loopIndex < 42; loopIndex++)
     {
         CreateEffect(c4Board[EvaluateOnce(loopIndex)] != 0 ? AllPlayers(Team.All) : null, Effect.Sphere, c4Board[EvaluateOnce(loopIndex)] == 1 ? Color.Red :
-            Color.Yellow, EvaluateOnce(GridCellPosition(boardOrigin, GridColumn(loopIndex, 7), GridRow(loopIndex, 7), 1.2, Right(), Up())), 0.5,
+            Color.Yellow, EvaluateOnce(CellPosition(boardOrigin, ColumnOfCell(loopIndex, 7), RowOfCell(loopIndex, 7), 1.2, Right(), Up())), 0.5,
             EffectRev.VisibleToPositionRadiusAndColor);
     }
-    ShapeBox(Vector(4.3, 0.1, 7.7), Vector(-4.3, 7.5, 8.3), Color.Blue);
+    DrawBox(Vector(4.3, 0.1, 7.7), Vector(-4.3, 7.5, 8.3), Color.Blue);
 }
 
 void BuildTicTacToe() "Board: Tic-Tac-Toe"
 {
     // Tic-tac-toe: 3 x 3 floor board with 2.5 m squares.
     boardOrigin = Vector(2.5, 0.05, 4);
-    tttBoard = PuzzleNewBoard(9, 0);
-    ShapeRectangle(FloorCell(-0.5, -0.5, 2.5), FloorCell(2.5, 2.5, 2.5), Color.White);
-    ShapeLine(FloorCell(0.5, -0.5, 2.5), FloorCell(0.5, 2.5, 2.5));
-    ShapeLine(FloorCell(1.5, -0.5, 2.5), FloorCell(1.5, 2.5, 2.5));
-    ShapeLine(FloorCell(-0.5, 0.5, 2.5), FloorCell(2.5, 0.5, 2.5));
-    ShapeLine(FloorCell(-0.5, 1.5, 2.5), FloorCell(2.5, 1.5, 2.5));
+    tttBoard = NewBoard(9, 0);
+    DrawRectangle(FloorCell(-0.5, -0.5, 2.5), FloorCell(2.5, 2.5, 2.5), Color.White);
+    DrawLine(FloorCell(0.5, -0.5, 2.5), FloorCell(0.5, 2.5, 2.5));
+    DrawLine(FloorCell(1.5, -0.5, 2.5), FloorCell(1.5, 2.5, 2.5));
+    DrawLine(FloorCell(-0.5, 0.5, 2.5), FloorCell(2.5, 0.5, 2.5));
+    DrawLine(FloorCell(-0.5, 1.5, 2.5), FloorCell(2.5, 1.5, 2.5));
 }
 
 // The live 7-segment move counter next to the sliding tiles (21 beams), in its own subroutine to keep rules small.
 void BuildMoveCounter() "Board: Sliding Tiles move counter"
 {
-    ShapeNumber(Vector(-3.4, 1, 8), slideMoves, 1.2, Backward(), Color.Yellow);
+    DrawNumber(Vector(-3.4, 1, 8), slideMoves, 1.2, Backward(), Color.Yellow);
 }
 
 void BuildSlidingTiles() "Board: Sliding Tiles"
@@ -290,18 +290,18 @@ void BuildSlidingTiles() "Board: Sliding Tiles"
     for (loopIndex = 0; loopIndex < 40; loopIndex++)
     {
         cpuChoice = RandomValueInArray(FilteredArray([emptyIndex - 3, emptyIndex + 3, emptyIndex - 1, emptyIndex + 1], ArrayElement() >= 0 &&
-            ArrayElement() < 9 && PuzzleCanSlide(ArrayElement(), emptyIndex, 3)));
-        slideBoard = PuzzleWithSwap(slideBoard, cpuChoice, emptyIndex);
+            ArrayElement() < 9 && CanSlideTile(ArrayElement(), emptyIndex, 3)));
+        slideBoard = BoardWithSwap(slideBoard, cpuChoice, emptyIndex);
         emptyIndex = cpuChoice;
     }
     for (loopIndex = 0; loopIndex < 9; loopIndex++)
     {
         CreateInWorldText(AllPlayers(Team.All), slideBoard[EvaluateOnce(loopIndex)] == 0 ? " " : <"<0>", slideBoard[EvaluateOnce(loopIndex)]>,
-            EvaluateOnce(ShapeUprightPoint(boardOrigin, Backward(), GridColumn(loopIndex, 3) * 1.6, (2 - GridRow(loopIndex, 3)) * 1.6)), 4,
+            EvaluateOnce(UprightPoint(boardOrigin, Backward(), ColumnOfCell(loopIndex, 3) * 1.6, (2 - RowOfCell(loopIndex, 3)) * 1.6)), 4,
             Clipping.DoNotClip, InworldTextRev.VisibleToPositionStringAndColor, Color.White, Spectators.DefaultVisibility);
         ModifyVariable(boardTexts, Operation.AppendToArray, LastTextID());
     }
-    ShapeBox(Vector(2.5, 0.1, 7.8), Vector(-2.5, 4.3, 8.2), Color.Orange);
+    DrawBox(Vector(2.5, 0.1, 7.8), Vector(-2.5, 4.3, 8.2), Color.Orange);
     BuildMoveCounter();
 }
 
@@ -309,21 +309,21 @@ void BuildMinesweeper() "Board: Minesweeper"
 {
     // Minesweeper: 6 x 6 floor board with 1.5 m squares and 6 mines.
     boardOrigin = Vector(3.75, 0.05, 3);
-    mineBoard = PuzzleNewBoard(36, 0);
-    revealedBoard = PuzzleNewBoard(36, 0);
+    mineBoard = NewBoard(36, 0);
+    revealedBoard = NewBoard(36, 0);
     revealedCount = 0;
     flagsPlaced = 0;
-    minePicks = ArraySlice(RandomizedArray(ArrayIndexList(36)), 0, 6);
+    minePicks = ArraySlice(RandomizedArray(IndexArray(36)), 0, 6);
     for (loopIndex = 0; loopIndex < 6; loopIndex++)
     {
-        mineBoard = PuzzleWithCell(mineBoard, minePicks[loopIndex], 1);
+        mineBoard = BoardWithCell(mineBoard, minePicks[loopIndex], 1);
     }
     for (loopIndex = 0; loopIndex < 7; loopIndex++)
     {
-        ShapeLine(EvaluateOnce(FloorCell(loopIndex - 0.5, -0.5, 1.5)), EvaluateOnce(FloorCell(loopIndex - 0.5, 5.5, 1.5)), Color.Gray);
-        ShapeLine(EvaluateOnce(FloorCell(-0.5, loopIndex - 0.5, 1.5)), EvaluateOnce(FloorCell(5.5, loopIndex - 0.5, 1.5)), Color.Gray);
+        DrawLine(EvaluateOnce(FloorCell(loopIndex - 0.5, -0.5, 1.5)), EvaluateOnce(FloorCell(loopIndex - 0.5, 5.5, 1.5)), Color.Gray);
+        DrawLine(EvaluateOnce(FloorCell(-0.5, loopIndex - 0.5, 1.5)), EvaluateOnce(FloorCell(5.5, loopIndex - 0.5, 1.5)), Color.Gray);
     }
-    ShapeDigit(Vector(-5.25, 0.1, 7), Max(0, 6 - flagsPlaced), 1.5, Backward(), Color.Red);
+    DrawDigit(Vector(-5.25, 0.1, 7), Max(0, 6 - flagsPlaced), 1.5, Backward(), Color.Red);
 }
 
 void BuildSkillStop() "Board: Skill Stop"
@@ -344,7 +344,7 @@ if (activeGame >= 0)
     gameResult = 0;
     spinStart = 0;
     // A laser from the player's eyes to where they aim (1 beam).
-    ShapeLine(EyePosition(playerOne) + Vector(0, -0.3, 0), activeGame == 0 || activeGame == 2 ? AimOnStandingBoard() : InputAimPoint(playerOne, 40),
+    DrawLine(EyePosition(playerOne) + Vector(0, -0.3, 0), activeGame == 0 || activeGame == 2 ? AimOnStandingBoard() : AimPointOf(playerOne, 40),
         Color.Red);
     if (activeGame == 0)
     {
@@ -381,11 +381,11 @@ void EndGame() "End the game"
         if (prizeIndex == 0)
         {
             celebrationSpot = EyePosition(playerOne) + Vector(0, 1.5, 0);
-            ShapeStar(celebrationSpot, 1, Color.Yellow);
+            DrawStar(celebrationSpot, 1, Color.Yellow);
         }
         else if (prizeIndex == 1)
         {
-            FxConfetti(EyePosition(playerOne));
+            PlayConfetti(EyePosition(playerOne));
         }
         else if (prizeIndex == 2)
         {
@@ -397,11 +397,11 @@ void EndGame() "End the game"
         }
         else if (prizeIndex == 4)
         {
-            FxFireworks(PositionOf(playerOne));
+            PlayFireworks(PositionOf(playerOne));
         }
         else
         {
-            FxDingSound(playerOne);
+            PlayDingSound(playerOne);
             BigMessage(AllPlayers(Team.All), "High five!");
         }
         Wait(1.5, WaitBehavior.IgnoreCondition);
@@ -410,7 +410,7 @@ void EndGame() "End the game"
     else if (gameResult == 2)
     {
         celebrationSpot = EyePosition(playerOne) + Vector(0, 1.5, 0);
-        ShapeCross(celebrationSpot, 1, Color.Red);
+        DrawCross(celebrationSpot, 1, Color.Red);
         BigMessage(AllPlayers(Team.All), "Game over");
         Wait(3, WaitBehavior.IgnoreCondition);
     }
@@ -436,13 +436,13 @@ if (EntityExists(playerOne) == false)
 // Drops c4Piece into c4Column and checks for four in a row or a full board.
 void DropConnectFourPiece() "Connect Four: drop a piece"
 {
-    c4Row = PuzzleDropRow(c4Board, 7, 6, c4Column);
-    PuzzleDrop(c4Board, 7, 6, c4Column, c4Piece, 0);
-    if (PuzzleConnectFourAt(c4Board, 7, 6, c4Column, c4Row, c4Piece))
+    c4Row = LandingRow(c4Board, 7, 6, c4Column);
+    DropPiece(c4Board, 7, 6, c4Column, c4Piece, 0);
+    if (IsConnectFourAt(c4Board, 7, 6, c4Column, c4Row, c4Piece))
     {
         gameResult = c4Piece;
     }
-    else if (GridIsRowFull(c4Board, 5, 7) || PuzzleBoardIsFull(c4Board, 0))
+    else if (IsRowFull(c4Board, 5, 7) || IsBoardFull(c4Board, 0))
     {
         gameResult = 3;
     }
@@ -455,8 +455,8 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    aimedCell = GridCellAt(boardOrigin, AimOnStandingBoard(), 1.2, Right(), Up());
-    if (!GridIsInside(XOf(aimedCell), 0, 7, 6) || PuzzleColumnIsFull(c4Board, 7, 6, XOf(aimedCell)))
+    aimedCell = CellAtPosition(boardOrigin, AimOnStandingBoard(), 1.2, Right(), Up());
+    if (!IsInsideGrid(XOf(aimedCell), 0, 7, 6) || IsColumnFull(c4Board, 7, 6, XOf(aimedCell)))
     {
         SmallMessage(EventPlayer(), "Aim at a column with room");
         return;
@@ -464,7 +464,7 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
     c4Column = XOf(aimedCell);
     c4Piece = 1;
     DropConnectFourPiece();
-    if (GridIsLineOf(c4Board, 7, 6, 0, 0, 1, 0, 7, 1))
+    if (IsLineOf(c4Board, 7, 6, 0, 0, 1, 0, 7, 1))
     {
         SmallMessage(AllPlayers(Team.All), "The whole bottom row is red!");
     }
@@ -479,12 +479,12 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
     openColumns = [];
     for (loopIndex = 0; loopIndex < 7; loopIndex++)
     {
-        if (!PuzzleColumnIsFull(c4Board, 7, 6, loopIndex))
+        if (!IsColumnFull(c4Board, 7, 6, loopIndex))
         {
             ModifyVariable(openColumns, Operation.AppendToArray, loopIndex);
-            c4Row = PuzzleDropRow(c4Board, 7, 6, loopIndex);
-            testBoard = PuzzleWithCell(c4Board, GridIndex(loopIndex, c4Row, 7), 2);
-            if (PuzzleMatchThreeAt(testBoard, 7, 6, loopIndex, c4Row, 2))
+            c4Row = LandingRow(c4Board, 7, 6, loopIndex);
+            testBoard = BoardWithCell(c4Board, CellIndex(loopIndex, c4Row, 7), 2);
+            if (IsMatchThreeAt(testBoard, 7, 6, loopIndex, c4Row, 2))
             {
                 cpuChoice = loopIndex;
             }
@@ -508,19 +508,19 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    aimedCell = GridCellAt(boardOrigin, InputAimPoint(EventPlayer(), 40), 2.5, Right(), Forward());
-    if (!GridIsInside(XOf(aimedCell), YOf(aimedCell), 3, 3) || GridCellValue(tttBoard, XOf(aimedCell), YOf(aimedCell), 3) != 0)
+    aimedCell = CellAtPosition(boardOrigin, AimPointOf(EventPlayer(), 40), 2.5, Right(), Forward());
+    if (!IsInsideGrid(XOf(aimedCell), YOf(aimedCell), 3, 3) || CellValue(tttBoard, XOf(aimedCell), YOf(aimedCell), 3) != 0)
     {
         SmallMessage(EventPlayer(), "Aim at an empty square");
         return;
     }
-    tttBoard = PuzzleWithCell(tttBoard, GridIndex(XOf(aimedCell), YOf(aimedCell), 3), 1);
-    ShapeCross(EvaluateOnce(FloorCell(XOf(aimedCell), YOf(aimedCell), 2.5)), 0.8, Color.Red);
-    if (PuzzleTicTacToeWinner(tttBoard, 0) == 1)
+    tttBoard = BoardWithCell(tttBoard, CellIndex(XOf(aimedCell), YOf(aimedCell), 3), 1);
+    DrawCross(EvaluateOnce(FloorCell(XOf(aimedCell), YOf(aimedCell), 2.5)), 0.8, Color.Red);
+    if (TicTacToeWinner(tttBoard, 0) == 1)
     {
         gameResult = 1;
     }
-    else if (PuzzleBoardIsFull(tttBoard, 0))
+    else if (IsBoardFull(tttBoard, 0))
     {
         gameResult = 3;
     }
@@ -531,17 +531,17 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
     }
     // CPU: an empty square in the middle row if there is one, else any empty square.
     Wait(0.8, WaitBehavior.IgnoreCondition);
-    if (ArrayContains(GridBoardRow(tttBoard, 1, 3), 0))
+    if (ArrayContains(BoardRow(tttBoard, 1, 3), 0))
     {
-        cpuChoice = GridIndex(IndexOfArrayValue(GridBoardRow(tttBoard, 1, 3), 0), 1, 3);
+        cpuChoice = CellIndex(IndexOfArrayValue(BoardRow(tttBoard, 1, 3), 0), 1, 3);
     }
     else
     {
-        cpuChoice = RandomValueInArray(FilteredArray(ArrayIndexList(9), tttBoard[ArrayElement()] == 0));
+        cpuChoice = RandomValueInArray(FilteredArray(IndexArray(9), tttBoard[ArrayElement()] == 0));
     }
-    tttBoard = PuzzleWithCell(tttBoard, cpuChoice, 2);
-    ShapeHexagon(EvaluateOnce(FloorCell(GridColumn(cpuChoice, 3), GridRow(cpuChoice, 3), 2.5)), 0.8, Color.SkyBlue);
-    if (PuzzleTicTacToeWinner(tttBoard, 0) == 2)
+    tttBoard = BoardWithCell(tttBoard, cpuChoice, 2);
+    DrawHexagon(EvaluateOnce(FloorCell(ColumnOfCell(cpuChoice, 3), RowOfCell(cpuChoice, 3), 2.5)), 0.8, Color.SkyBlue);
+    if (TicTacToeWinner(tttBoard, 0) == 2)
     {
         gameResult = 2;
         EndGame();
@@ -557,17 +557,17 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    aimedCell = GridCellAt(boardOrigin, AimOnStandingBoard(), 1.6, Right(), Up());
-    cellIndex = GridIndex(XOf(aimedCell), 2 - YOf(aimedCell), 3);
-    if (!GridIsInside(XOf(aimedCell), YOf(aimedCell), 3, 3) || !PuzzleCanSlide(cellIndex, emptyIndex, 3))
+    aimedCell = CellAtPosition(boardOrigin, AimOnStandingBoard(), 1.6, Right(), Up());
+    cellIndex = CellIndex(XOf(aimedCell), 2 - YOf(aimedCell), 3);
+    if (!IsInsideGrid(XOf(aimedCell), YOf(aimedCell), 3, 3) || !CanSlideTile(cellIndex, emptyIndex, 3))
     {
         SmallMessage(EventPlayer(), "Aim at a tile next to the gap");
         return;
     }
-    PuzzleSwap(slideBoard, cellIndex, emptyIndex);
+    SwapCells(slideBoard, cellIndex, emptyIndex);
     emptyIndex = cellIndex;
     slideMoves += 1;
-    if (PuzzleIsSolved(slideBoard, solvedBoard))
+    if (IsBoardSolved(slideBoard, solvedBoard))
     {
         gameResult = 1;
         EndGame();
@@ -583,27 +583,27 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    aimedCell = GridCellAt(boardOrigin, InputAimPoint(EventPlayer(), 40), 1.5, Right(), Forward());
-    if (!GridIsInside(XOf(aimedCell), YOf(aimedCell), 6, 6) || GridCellValue(revealedBoard, XOf(aimedCell), YOf(aimedCell), 6) != 0)
+    aimedCell = CellAtPosition(boardOrigin, AimPointOf(EventPlayer(), 40), 1.5, Right(), Forward());
+    if (!IsInsideGrid(XOf(aimedCell), YOf(aimedCell), 6, 6) || CellValue(revealedBoard, XOf(aimedCell), YOf(aimedCell), 6) != 0)
     {
         return;
     }
-    cellIndex = GridIndex(XOf(aimedCell), YOf(aimedCell), 6);
+    cellIndex = CellIndex(XOf(aimedCell), YOf(aimedCell), 6);
     if (mineBoard[cellIndex] == 1)
     {
         // Boom: show where every mine was.
-        FxExplosion(FloorCell(XOf(aimedCell), YOf(aimedCell), 1.5), 3);
+        PlayExplosion(FloorCell(XOf(aimedCell), YOf(aimedCell), 1.5), 3);
         for (loopIndex = 0; loopIndex < 6; loopIndex++)
         {
-            ShapeCross(EvaluateOnce(FloorCell(GridColumn(minePicks[loopIndex], 6), GridRow(minePicks[loopIndex], 6), 1.5)), 0.6, Color.Red);
+            DrawCross(EvaluateOnce(FloorCell(ColumnOfCell(minePicks[loopIndex], 6), RowOfCell(minePicks[loopIndex], 6), 1.5)), 0.6, Color.Red);
         }
         gameResult = 2;
         EndGame();
         return;
     }
-    revealedBoard = PuzzleWithCell(revealedBoard, cellIndex, 1);
+    revealedBoard = BoardWithCell(revealedBoard, cellIndex, 1);
     revealedCount += 1;
-    HudWorldText(AllPlayers(Team.All), EvaluateOnce(<"<0>", PuzzleNeighborCount(mineBoard, 6, 6, XOf(aimedCell), YOf(aimedCell), 1)>),
+    CreateWorldText(AllPlayers(Team.All), EvaluateOnce(<"<0>", NeighborCount(mineBoard, 6, 6, XOf(aimedCell), YOf(aimedCell), 1)>),
         EvaluateOnce(FloorCell(XOf(aimedCell), YOf(aimedCell), 1.5) + Vector(0, 0.3, 0)), 2, Color.SkyBlue);
     ModifyVariable(boardTexts, Operation.AppendToArray, LastTextID());
     if (revealedCount >= 30)
@@ -620,10 +620,10 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
 {
-    aimedCell = GridCellAt(boardOrigin, InputAimPoint(EventPlayer(), 40), 1.5, Right(), Forward());
-    if (GridIsInside(XOf(aimedCell), YOf(aimedCell), 6, 6) && flagsPlaced < 10)
+    aimedCell = CellAtPosition(boardOrigin, AimPointOf(EventPlayer(), 40), 1.5, Right(), Forward());
+    if (IsInsideGrid(XOf(aimedCell), YOf(aimedCell), 6, 6) && flagsPlaced < 10)
     {
-        ShapePlus(EvaluateOnce(FloorCell(XOf(aimedCell), YOf(aimedCell), 1.5) + Vector(0, 0.1, 0)), 0.6, Color.Orange);
+        DrawPlus(EvaluateOnce(FloorCell(XOf(aimedCell), YOf(aimedCell), 1.5) + Vector(0, 0.1, 0)), 0.6, Color.Orange);
         flagsPlaced += 1;
     }
 }
@@ -637,13 +637,13 @@ if (EventPlayer() == playerOne)
 if (gameResult == 0)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    if (!UiIsInZone(SkillNeedle(), zoneStart, zoneSize))
+    if (!IsNeedleInZone(SkillNeedle(), zoneStart, zoneSize))
     {
         gameResult = 2;
         EndGame();
         return;
     }
-    FxDingSound(EventPlayer());
+    PlayDingSound(EventPlayer());
     if (skillRound == 3)
     {
         gameResult = 1;

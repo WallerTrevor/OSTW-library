@@ -32,27 +32,27 @@ globalvar define zombieCell;
 
 rule: "Setup: scan the grid around the middle of the map"
 {
-    MatchDisableDefaults(true);
+    DisableBuiltInGameMode(true);
     // Workshop Expanse: the open floor around (0, 0, 0). Other maps: the map data's middle, or the origin.
-    fieldOrigin = (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night) ? Vector(0, 0, 0) : (MapIsKnown() ? MapCenter() :
+    fieldOrigin = (IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night) ? Vector(0, 0, 0) : (HasMapData() ? CurrentMapCenter() :
         NearestWalkablePosition(Vector(0, 0, 0)))) - Vector(Columns * CellSize / 2, 0, Rows * CellSize / 2);
-    FlowFieldScan(cells, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
+    ScanFlowField(cells, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
     fieldReady = true;
     for (loopIndex = 0; loopIndex < Zombies; loopIndex++)
     {
-        BotSpawn(Hero.Reaper, Team.Team2, cells[RandomInteger(0, Columns * Rows - 1)], Forward());
+        SpawnBot(Hero.Reaper, Team.Team2, cells[RandomInteger(0, Columns * Rows - 1)], Forward());
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
-    HudHeader(AllPlayers(Team.All), <"Hunted: <0>   (<1> steps away for the closest zombie)", hunted, FlowFieldStepsAt(distances, fieldOrigin,
+    CreateHeaderHudText(AllPlayers(Team.All), <"Hunted: <0>   (<1> steps away for the closest zombie)", hunted, FlowFieldStepsAt(distances, fieldOrigin,
         PositionOf(FirstOf(SortedArray(AllLivingPlayers(Team.Team2), DistanceBetween(ArrayElement(), hunted)))), Columns, Rows, CellSize)>, Location.Top, 0,
         Color.Red);
-    HudButtonHint(AllPlayers(Team.Team1), Button.Interact, "drop a barricade on the floor cell you look at", Location.Right, 0);
+    CreateButtonHintHudText(AllPlayers(Team.Team1), Button.Interact, "drop a barricade on the floor cell you look at", Location.Right, 0);
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 rule: "Keep the field pointed at the closest living player (rebuilt every 2 seconds)"
@@ -62,7 +62,7 @@ if (fieldReady == true)
         Rows * CellSize / 2))));
     if (hunted != null)
     {
-        FlowFieldBuild(distances, spreadCounter, linkRight, linkUp, FlowFieldCellAt(fieldOrigin, PositionOf(hunted), Columns, Rows, CellSize), Columns, 60);
+        BuildFlowField(distances, spreadCounter, linkRight, linkUp, FlowFieldCellAt(fieldOrigin, PositionOf(hunted), Columns, Rows, CellSize), Columns, 60);
     }
     Wait(2, WaitBehavior.IgnoreCondition);
     Loop();
@@ -71,7 +71,7 @@ if (fieldReady == true)
 rule: "Between rebuilds, spread the field one more step 4 times a second (new barricades take effect sooner)"
 if (fieldReady == true)
 {
-    FlowFieldSpread(distances, linkRight, linkUp, Columns);
+    SpreadFlowField(distances, linkRight, linkUp, Columns);
     closestZombie = FirstOf(SortedArray(AllLivingPlayers(Team.Team2), DistanceBetween(ArrayElement(), hunted)));
     zombieCell = FlowFieldCellAt(fieldOrigin, PositionOf(closestZombie), Columns, Rows, CellSize);
     Wait(0.25, WaitBehavior.IgnoreCondition);
@@ -98,16 +98,16 @@ if (fieldReady == true)
 {
     if (hunted != null && DistanceBetween(EventPlayer(), hunted) < 3)
     {
-        BotLookAt(EventPlayer(), EyePosition(hunted));
-        BotWalkTo(EventPlayer(), PositionOf(hunted), 1);
+        TurnBotToward(EventPlayer(), EyePosition(hunted));
+        WalkBotTo(EventPlayer(), PositionOf(hunted), 1);
         PressButton(EventPlayer(), Button.Melee);
     }
     else
     {
-        FlowFieldWalk(EventPlayer(), cells, distances, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
+        WalkFlowField(EventPlayer(), cells, distances, linkRight, linkUp, fieldOrigin, Columns, Rows, CellSize);
         if (hunted != null)
         {
-            BotLookAt(EventPlayer(), EyePosition(hunted));
+            TurnBotToward(EventPlayer(), EyePosition(hunted));
         }
     }
     Wait(0.25, WaitBehavior.IgnoreCondition);
@@ -120,13 +120,13 @@ Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (fieldReady == true)
 {
-    barricadeCell = FlowFieldCellAt(fieldOrigin, InputAimPoint(EventPlayer(), 30), Columns, Rows, CellSize);
-    if (!FlowFieldIsOpen(cells, fieldOrigin, barricadeCell, Columns, CellSize))
+    barricadeCell = FlowFieldCellAt(fieldOrigin, AimPointOf(EventPlayer(), 30), Columns, Rows, CellSize);
+    if (!IsFlowFieldCellOpen(cells, fieldOrigin, barricadeCell, Columns, CellSize))
     {
         SmallMessage(EventPlayer(), "Nobody can stand there anyway");
         Abort();
     }
-    FlowFieldBlockCell(linkRight, linkUp, barricadeCell, Columns);
+    BlockFlowFieldCell(linkRight, linkUp, barricadeCell, Columns);
     CreateEffect(AllPlayers(Team.All), Effect.Sphere, Color.Orange, EvaluateOnce(FlowFieldCellCenter(fieldOrigin, barricadeCell, Columns, CellSize) + Vector(0, 0.5, 0)),
         CellSize / 2, EffectRev.VisibleTo);
     SmallMessage(EventPlayer(), "Barricade placed: the zombies will go around it");

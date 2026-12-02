@@ -1,5 +1,5 @@
 import "../library.ostw";
-import "../game kits/library.ostw";
+import "../../OSTW game kits/library.ostw";     // the OSTW game kits repository, in a folder next to this library's
 import "party-rotation.lobby";
 
 // ============================================================================
@@ -70,88 +70,88 @@ playervar define bestPath;
 
 rule: "Match: read the workshop settings"
 {
-    MatchDisableDefaults();
+    DisableBuiltInGameMode();
     flagDropped = FlagHidden;
-    scoreToWin = SettingScoreToWin(4);
-    totalRounds = SettingRounds(6);
-    roundLength = SettingRoundMinutes(2) * 60;
-    raceLaps = SettingWholeNumber("Race", "Laps", 2, 1, 5, 0);
-    potatoFuse = SettingNumber("Hot potato", "Fuse (seconds)", 15, 5, 60, 0);
-    matchEnding = SettingWholeNumber("Match", "Ending: 0 first to the score, 1 most points, 2 best player", 0, 0, 2, 0);
-    roundOrder = SettingSwitch("Rounds", "Shuffle the round order", false, 0) ? RandomizedArray([0, 1, 2, 3, 4, 5]) : [0, 1, 2, 3, 4, 5];
+    scoreToWin = ScoreToWinSetting(4);
+    totalRounds = RoundsSetting(6);
+    roundLength = RoundMinutesSetting(2) * 60;
+    raceLaps = WholeNumberSetting("Race", "Laps", 2, 1, 5, 0);
+    potatoFuse = NumberSetting("Hot potato", "Fuse (seconds)", 15, 5, 60, 0);
+    matchEnding = WholeNumberSetting("Match", "Ending: 0 first to the score, 1 most points, 2 best player", 0, 0, 2, 0);
+    roundOrder = SwitchSetting("Rounds", "Shuffle the round order", false, 0) ? RandomizedArray([0, 1, 2, 3, 4, 5]) : [0, 1, 2, 3, 4, 5];
 }
 
 rule: "Players: the Players settings and the respawn time"
 Event.OngoingPlayer
 if (HasSpawned(EventPlayer()) == true)
 {
-    SettingApplyPlayerStats(EventPlayer());
-    SetRespawnMaxTime(EventPlayer(), SettingRespawnSeconds(3));
+    ApplyPlayerSettings(EventPlayer());
+    SetRespawnMaxTime(EventPlayer(), RespawnSecondsSetting(3));
 }
 
 rule: "HUD: the round, the score and the teams"
 {
     CreateHudText(phase >= 1 ? AllPlayers(Team.All) : null, <"<0>   <1>", RoundNumberText(roundNumber, totalRounds), RoundTypeNames[roundType]>,
-        <"Teams <0>   <1> left in the round (<2> s)", ScoreTeamsText(), RoundTimeText(roundStart, roundLength), MathCeiling(RoundTimeLeft(roundStart, roundLength))>,
-        RoundIsLast(roundNumber, totalRounds) ? "Final round!" : <"First team to <0> round wins", scoreToWin>,
+        <"Teams <0>   <1> left in the round (<2> s)", TeamScoresText(), RoundTimeText(roundStart, roundLength), RoundUp(RoundTimeLeft(roundStart, roundLength))>,
+        IsLastRound(roundNumber, totalRounds) ? "Final round!" : <"First team to <0> round wins", scoreToWin>,
         Location.Top, 1, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    HudProgressBar(phase == 2 ? AllPlayers(Team.All) : null, RoundProgress(roundStart, roundLength) * 100, "round", Location.Top, 2, Color.White);
-    CreateHudText(SettingShowHints() && phase == 2 ? AllPlayers(Team.All) : null, null, null, RoundTypeHints[roundType], Location.Top, 3, Color.White, Color.White,
+    CreateProgressBarHud(phase == 2 ? AllPlayers(Team.All) : null, RoundProgress(roundStart, roundLength) * 100, "round", Location.Top, 2, Color.White);
+    CreateHudText(ShowHintsSetting() && phase == 2 ? AllPlayers(Team.All) : null, null, null, RoundTypeHints[roundType], Location.Top, 3, Color.White, Color.White,
         Color.SkyBlue, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    CreateHudText(AllPlayers(Team.All), <"Leading: <0>", TeamName(ScoreLeadingTeam())>, <"<0>  (ahead by <1>)", ScoreTeamsText(), ScoreTeamGap()>,
-        <"Match clock <0>   being played: <1>", MatchTimeText(), MatchIsPlaying()>,
+    CreateHudText(AllPlayers(Team.All), <"Leading: <0>", TeamName(LeadingTeam())>, <"<0>  (ahead by <1>)", TeamScoresText(), TeamScoreGap()>,
+        <"Match clock <0>   being played: <1>", MatchTimeText(), IsMatchPlaying()>,
         Location.Right, 0, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    CreateHudText(AllPlayers(Team.All), null, <"<0>: <1> alive   <2>", TeamName(Team.Team1), TeamAliveCount(Team.Team1), <"<0>: <1> alive", TeamName(Team.Team2),
-        TeamAliveCount(Team.Team2)>>,
-        TeamIsUneven(1) ? <"Uneven by <0>: <1> moves to <2> at the next break", TeamSizeGap(), TeamPlayerToMove(), TeamName(TeamSmaller())> :
-        <"Bigger team: <0>", TeamName(TeamBigger())>,
+    CreateHudText(AllPlayers(Team.All), null, <"<0>: <1> alive   <2>", TeamName(Team.Team1), AliveCountOf(Team.Team1), <"<0>: <1> alive", TeamName(Team.Team2),
+        AliveCountOf(Team.Team2)>>,
+        AreTeamsUneven(1) ? <"Uneven by <0>: <1> moves to <2> at the next break", TeamSizeGap(), PlayerToBalance(), TeamName(SmallerTeam())> :
+        <"Bigger team: <0>", TeamName(BiggerTeam())>,
         Location.Right, 1, Color.White, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    CreateHudText(AllPlayers(Team.All), "Players", <"1. <0>   2. <1>", ScorePlayerLine(ScoreRanking(AllPlayers(Team.All))[0]),
-        ScorePlayerLine(ScoreRanking(AllPlayers(Team.All))[1])>,
+    CreateHudText(AllPlayers(Team.All), "Players", <"1. <0>   2. <1>", ScoreLine(ScoreRanking(AllPlayers(Team.All))[0]),
+        ScoreLine(ScoreRanking(AllPlayers(Team.All))[1])>,
         <"You: <0> (place <1>)   best <2>", ScoreRankText(LocalPlayer(), AllPlayers(Team.All)), ScoreRankOf(LocalPlayer(), AllPlayers(Team.All)),
-        <"<0>, tied for first: <1>", ScoreHighest(AllPlayers(Team.All)), ScoreIsTiedForFirst(AllPlayers(Team.All))>>,
+        <"<0>, tied for first: <1>", HighestScore(AllPlayers(Team.All)), IsTiedForFirst(AllPlayers(Team.All))>>,
         Location.Right, 2, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    CreateHudText(SettingDebug() ? AllPlayers(Team.All) : null, <"Debug: phase <0>, round type <1>, decided <2>", phase, roundType, roundDecided>,
-        <"Move speed <0>%  gravity <1>%  damage <2>%", SettingMoveSpeedPercent(), SettingGravityPercent(), SettingDamagePercent()>,
-        <"Health <0>%   team 1 has a Mercy: <1>", SettingHealthPercent(), TeamHasHero(Team.Team1, Hero.Mercy)>,
+    CreateHudText(DebugSetting() ? AllPlayers(Team.All) : null, <"Debug: phase <0>, round type <1>, decided <2>", phase, roundType, roundDecided>,
+        <"Move speed <0>%  gravity <1>%  damage <2>%", MoveSpeedSetting(), GravitySetting(), DamageSetting()>,
+        <"Health <0>%   team 1 has a Mercy: <1>", HealthSetting(), TeamHasHero(Team.Team1, Hero.Mercy)>,
         Location.Left, 0, Color.Orange, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
 
 // ---------- The round loop ----------
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 rule: "Match: play the rounds"
 if (IsGameInProgress() == true)
-if (PlayerHumanCount(Team.All) > 0)
+if (NumberOfHumansOn(Team.All) > 0)
 {
-    ScoreResetAll();
-    MatchSetMinutes(totalRounds * (roundLength / 60 + 1) + 2);
-    while (roundNumber < totalRounds && !ScoreTeamReached(scoreToWin))
+    ResetAllScores();
+    SetMatchMinutes(totalRounds * (roundLength / 60 + 1) + 2);
+    while (roundNumber < totalRounds && !HasTeamReachedScore(scoreToWin))
     {
         phase = 1;
         roundType = roundOrder[roundNumber % 6];
-        MatchPauseClock();
-        TeamBalanceOnce(1);
-        RoundRespawnEveryone();
-        RoundBreak(5, <"Next up: <0>", RoundTypeNames[roundType]>);
+        PauseMatchClock();
+        BalanceTeams(1);
+        RespawnEveryone();
+        PauseBetweenRounds(5, <"Next up: <0>", RoundTypeNames[roundType]>);
         roundDecided = false;
         roundWinner = null;
         roundScored = false;
-        RoundStartNext(roundNumber, roundStart, totalRounds);
+        StartNextRound(roundNumber, roundStart, totalRounds);
         // Line everyone up: racers on one line, everyone else on their team's side.
         for (loopIndex = 0; loopIndex < CountOf(AllPlayers(Team.All)); loopIndex++)
         {
-            Teleport(AllPlayers(Team.All)[loopIndex], PlayerSlotSpreadSpot(TeamOf(AllPlayers(Team.All)[loopIndex]) == Team.Team1 ? (roundType == 0 ? RaceLine :
+            Teleport(AllPlayers(Team.All)[loopIndex], SpotForSlot(TeamOf(AllPlayers(Team.All)[loopIndex]) == Team.Team1 ? (roundType == 0 ? RaceLine :
                 Team1Line) : (roundType == 0 ? RaceLine - Vector(0, 0, 3) : Team2Line), AllPlayers(Team.All)[loopIndex], 1.5));
         }
-        MatchResumeClock();
+        ResumeMatchClock();
         phase = 2;
-        WaitUntil(roundDecided || RoundIsOver(roundStart, roundLength), 99999);
+        WaitUntil(roundDecided || IsRoundOver(roundStart, roundLength), 99999);
         if (!roundDecided)
         {
             // Time ran out: each kind of round decides its own way.
@@ -166,22 +166,22 @@ if (PlayerHumanCount(Team.All) > 0)
             else if (roundType == 3 && potatoIt != null)
             {
                 roundWinner = OppositeTeamOf(TeamOf(potatoIt));
-                TagBombExplode(potatoIt);
+                ExplodeBomb(potatoIt);
             }
             else if (roundType == 4)
             {
-                roundWinner = TagSurvivorsLeft() > 0 ? Team.Team1 : Team.Team2;
+                roundWinner = SurvivorsLeft() > 0 ? Team.Team1 : Team.Team2;
             }
             else if (roundType == 5)
             {
-                roundWinner = TeamAliveCount(Team.Team1) > TeamAliveCount(Team.Team2) ? Team.Team1 : (TeamAliveCount(Team.Team2) > TeamAliveCount(Team.Team1) ?
+                roundWinner = AliveCountOf(Team.Team1) > AliveCountOf(Team.Team2) ? Team.Team1 : (AliveCountOf(Team.Team2) > AliveCountOf(Team.Team1) ?
                     Team.Team2 : null);
             }
         }
         phase = 3;
         if (roundWinner != null && !roundScored)
         {
-            RoundAwardTeam(roundWinner);
+            AwardRoundToTeam(roundWinner);
         }
         else if (roundWinner == null)
         {
@@ -190,42 +190,42 @@ if (PlayerHumanCount(Team.All) > 0)
         // Infected players go back to their own team.
         for (loopIndex = 0; loopIndex < CountOf(infected); loopIndex++)
         {
-            TeamSwap(infected[loopIndex]);
+            SwapTeam(infected[loopIndex]);
         }
         infected = [];
         Wait(3, WaitBehavior.IgnoreCondition);
     }
     phase = 4;
-    MatchPauseClock();
+    PauseMatchClock();
     if (matchEnding == 2)
     {
-        if (ScoreIsTiedForFirst(AllPlayers(Team.All)))
+        if (IsTiedForFirst(AllPlayers(Team.All)))
         {
-            MatchEndByPlayerScore();
+            EndMatchByPlayerScore();
         }
         else
         {
-            MatchWinPlayer(FirstOf(ScoreRanking(AllPlayers(Team.All))));
+            EndMatchWithWinner(FirstOf(ScoreRanking(AllPlayers(Team.All))));
         }
     }
     else if (matchEnding == 1)
     {
-        if (ScoreTeamGap() == 0)
+        if (TeamScoreGap() == 0)
         {
-            MatchDraw();
+            EndMatchInDraw();
         }
         else
         {
-            MatchEndByTeamScore();
+            EndMatchByTeamScore();
         }
     }
-    else if (ScoreTeamReached(scoreToWin))
+    else if (HasTeamReachedScore(scoreToWin))
     {
-        MatchWinTeam(ScoreLeadingTeam());
+        EndMatchWithWinningTeam(LeadingTeam());
     }
     else
     {
-        MatchEndByTeamScore();
+        EndMatchByTeamScore();
     }
 }
 
@@ -235,20 +235,20 @@ rule: "Race: each racer's checkpoint, ghost and readouts"
 Event.OngoingPlayer
 if (HasSpawned(EventPlayer()) == true)
 {
-    RaceShowCheckpoint(phase == 2 && roundType == 0 ? EventPlayer() : null, RaceNextCheckpoint(Checkpoints, EventPlayer().reached), 3, Color.Yellow);
-    RaceShowGhost(phase == 2 && roundType == 0 && CountOf(EventPlayer().bestPath) > 0 ? EventPlayer() : null, EventPlayer().bestPath, EventPlayer().lapStart, 0.2,
+    ShowCheckpoint(phase == 2 && roundType == 0 ? EventPlayer() : null, NextCheckpoint(Checkpoints, EventPlayer().reached), 3, Color.Yellow);
+    ShowGhost(phase == 2 && roundType == 0 && CountOf(EventPlayer().bestPath) > 0 ? EventPlayer() : null, EventPlayer().bestPath, EventPlayer().lapStart, 0.2,
         Color.SkyBlue);
 }
 
 rule: "Race: the readouts"
 {
-    CreateHudText(phase == 2 && roundType == 0 ? AllPlayers(Team.All) : null, <"<0>   <1>", RaceLapText(RaceLap(LocalPlayer().reached, 6), raceLaps),
-        RacePlaceText(RacePlace(LocalPlayer(), AllPlayers(Team.All), ArrayElement().raceScore), CountOf(AllPlayers(Team.All)))>,
-        <"This lap <0>   <1> on your best   your ghost is <2> m away", TextStopwatch(RaceLapTime(LocalPlayer().lapStart)),
-        RaceSplitText(RaceLapTime(LocalPlayer().lapStart), LocalPlayer().bestLap),
-        MathRound(DistanceBetween(LocalPlayer(), RaceGhostPosition(LocalPlayer().bestPath, LocalPlayer().lapStart, 0.2)))>, null,
+    CreateHudText(phase == 2 && roundType == 0 ? AllPlayers(Team.All) : null, <"<0>   <1>", LapText(CurrentLap(LocalPlayer().reached, 6), raceLaps),
+        PlaceText(RacePlace(LocalPlayer(), AllPlayers(Team.All), ArrayElement().raceScore), CountOf(AllPlayers(Team.All)))>,
+        <"This lap <0>   <1> on your best   your ghost is <2> m away", StopwatchText(LapTime(LocalPlayer().lapStart)),
+        SplitText(LapTime(LocalPlayer().lapStart), LocalPlayer().bestLap),
+        RoundToNearest(DistanceBetween(LocalPlayer(), GhostPosition(LocalPlayer().bestPath, LocalPlayer().lapStart, 0.2)))>, null,
         Location.Left, 1, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
-    HudProgressBar(phase == 2 && roundType == 0 ? AllPlayers(Team.All) : null, RaceProgress(LocalPlayer().reached, 6, raceLaps) * 100, "your race", Location.Left, 2,
+    CreateProgressBarHud(phase == 2 && roundType == 0 ? AllPlayers(Team.All) : null, RaceProgress(LocalPlayer().reached, 6, raceLaps) * 100, "your race", Location.Left, 2,
         Color.Yellow);
 }
 
@@ -262,11 +262,11 @@ if (roundType == 0)
     EventPlayer().path = [];
     EventPlayer().bestPath = [];
     EventPlayer().lapStart = TotalTimeElapsed() + 3;
-    RaceStartCountdown(EventPlayer());
+    StartRaceCountdown(EventPlayer());
     while (phase == 2 && roundType == 0)
     {
-        RaceRecordStep(EventPlayer().path, EventPlayer());
-        EventPlayer().raceScore = RaceScore(EventPlayer(), EventPlayer().reached, RaceNextCheckpoint(Checkpoints, EventPlayer().reached));
+        RecordGhostStep(EventPlayer().path, EventPlayer());
+        EventPlayer().raceScore = RaceScore(EventPlayer(), EventPlayer().reached, NextCheckpoint(Checkpoints, EventPlayer().reached));
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
 }
@@ -275,10 +275,10 @@ rule: "Race: touching your next checkpoint"
 Event.OngoingPlayer
 if (phase == 2)
 if (roundType == 0)
-if (RaceIsAtCheckpoint(EventPlayer(), RaceNextCheckpoint(Checkpoints, EventPlayer().reached), 3) == true)
+if (IsAtCheckpoint(EventPlayer(), NextCheckpoint(Checkpoints, EventPlayer().reached), 3) == true)
 {
     EventPlayer().lapBefore = EventPlayer().bestLap;
-    RaceReachCheckpoint(EventPlayer().reached, EventPlayer().lapStart, EventPlayer().bestLap, EventPlayer(), 6);
+    ReachCheckpoint(EventPlayer().reached, EventPlayer().lapStart, EventPlayer().bestLap, EventPlayer(), 6);
     if (EventPlayer().reached % 6 == 0)
     {
         // A new best lap becomes the ghost to race next time.
@@ -288,11 +288,11 @@ if (RaceIsAtCheckpoint(EventPlayer(), RaceNextCheckpoint(Checkpoints, EventPlaye
         }
         EventPlayer().path = [];
     }
-    if (RaceIsFinished(EventPlayer().reached, 6, raceLaps) && !roundDecided)
+    if (HasFinishedRace(EventPlayer().reached, 6, raceLaps) && !roundDecided)
     {
         roundDecided = true;
         roundWinner = TeamOf(EventPlayer());
-        RoundAwardPlayer(EventPlayer());
+        AwardRoundToPlayer(EventPlayer());
     }
 }
 
@@ -300,14 +300,14 @@ if (RaceIsAtCheckpoint(EventPlayer(), RaceNextCheckpoint(Checkpoints, EventPlaye
 
 rule: "Hill: the point (shown during hill rounds)"
 {
-    ObjectiveShow(Hill, 4, Max(hillTeam1, hillTeam2), "King of the Hill", hillTeam1 >= hillTeam2 ? Color.Team1 : Color.Team2,
+    ShowObjective(Hill, 4, Max(hillTeam1, hillTeam2), "King of the Hill", hillTeam1 >= hillTeam2 ? Color.Team1 : Color.Team2,
         phase == 2 && roundType == 1 ? AllPlayers(Team.All) : null);
-    CreateHudText(phase == 2 && roundType == 1 ? AllPlayers(Team.All) : null, <"Team 1 <0>   team 2 <1>   on the point: <2>", ObjectiveProgressText(hillTeam1),
-        ObjectiveProgressText(hillTeam2), TeamName(ObjectiveTeamOnPoint(Hill, 4))>,
-        <"Contested <0>   team 1 there <1>, team 2 there <2>", ObjectiveIsContested(Hill, 4), ObjectiveCountOnPoint(Hill, 4, Team.Team1),
-        ObjectiveCountOnPoint(Hill, 4, Team.Team2)>,
-        <"Everyone on it: <0>. From 50%, a step with 2 players gives <1>; draining gives <2>", CountOf(ObjectivePlayersOnPoint(Hill, 4, Team.All)),
-        MathRoundDecimals(ObjectiveProgressStep(50, 2, 15, 0.1, 3), 2), MathRoundDecimals(ObjectiveDrainStep(50, 30, 0.1), 2)>,
+    CreateHudText(phase == 2 && roundType == 1 ? AllPlayers(Team.All) : null, <"Team 1 <0>   team 2 <1>   on the point: <2>", ProgressText(hillTeam1),
+        ProgressText(hillTeam2), TeamName(TeamOnPoint(Hill, 4))>,
+        <"Contested <0>   team 1 there <1>, team 2 there <2>", IsPointContested(Hill, 4), NumberOnPoint(Hill, 4, Team.Team1),
+        NumberOnPoint(Hill, 4, Team.Team2)>,
+        <"Everyone on it: <0>. From 50%, a step with 2 players gives <1>; draining gives <2>", CountOf(PlayersOnPoint(Hill, 4, Team.All)),
+        RoundToDecimals(ProgressAfterCaptureStep(50, 2, 15, 0.1, 3), 2), RoundToDecimals(ProgressAfterDrainStep(50, 30, 0.1), 2)>,
         Location.Left, 1, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
 
@@ -319,8 +319,8 @@ if (roundType == 1)
     hillTeam2 = 0;
     while (phase == 2 && roundType == 1)
     {
-        ObjectiveCaptureStep(hillTeam1, Hill, 4, Team.Team1, 15, 0.1);
-        ObjectiveCaptureStep(hillTeam2, Hill, 4, Team.Team2, 15, 0.1);
+        CaptureStep(hillTeam1, Hill, 4, Team.Team1, 15, 0.1);
+        CaptureStep(hillTeam2, Hill, 4, Team.Team2, 15, 0.1);
         if (!roundDecided && hillTeam1 >= 100)
         {
             roundDecided = true;
@@ -339,11 +339,11 @@ if (roundType == 1)
 
 rule: "Flag: the flag and the two bases"
 {
-    FlagShow(flagCarrier, flagDropped, Color.Yellow);
+    ShowFlag(flagCarrier, flagDropped, Color.Yellow);
     CreateEffect(phase == 2 && roundType == 2 ? AllPlayers(Team.All) : null, Effect.Ring, Color.Team1, Team1Base, 3, EffectRev.VisibleTo);
     CreateEffect(phase == 2 && roundType == 2 ? AllPlayers(Team.All) : null, Effect.Ring, Color.Team2, Team2Base, 3, EffectRev.VisibleTo);
-    CreateHudText(phase == 2 && roundType == 2 ? AllPlayers(Team.All) : null, <"The flag is <0>", FlagIsCarried(flagCarrier) ? <"carried by <0>", flagCarrier> :
-        (FlagIsHome(flagCarrier, flagDropped, FlagHome) ? "at home" : "on the ground")>, <"It's <0> m from you", MathRound(DistanceBetween(LocalPlayer(),
+    CreateHudText(phase == 2 && roundType == 2 ? AllPlayers(Team.All) : null, <"The flag is <0>", IsFlagCarried(flagCarrier) ? <"carried by <0>", flagCarrier> :
+        (IsFlagHome(flagCarrier, flagDropped, FlagHome) ? "at home" : "on the ground")>, <"It's <0> m from you", RoundToNearest(DistanceBetween(LocalPlayer(),
         FlagSpot(flagCarrier, flagDropped)))>, null,
         Location.Left, 1, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
@@ -356,17 +356,17 @@ if (roundType == 2)
     flagDropped = FlagHome;
     while (phase == 2 && roundType == 2)
     {
-        if (!FlagIsCarried(flagCarrier) && FlagGrabber(flagDropped, Team.All, 2) != null)
+        if (!IsFlagCarried(flagCarrier) && PlayerGrabbingFlag(flagDropped, Team.All, 2) != null)
         {
-            FlagPickUp(flagCarrier, FlagGrabber(flagDropped, Team.All, 2));
+            PickUpFlag(flagCarrier, PlayerGrabbingFlag(flagDropped, Team.All, 2));
         }
-        if (FlagIsCarried(flagCarrier) && FlagIsCaptured(flagCarrier, TeamOf(flagCarrier) == Team.Team1 ? Team1Base : Team2Base, 3) && !roundDecided)
+        if (IsFlagCarried(flagCarrier) && IsFlagCaptured(flagCarrier, TeamOf(flagCarrier) == Team.Team1 ? Team1Base : Team2Base, 3) && !roundDecided)
         {
-            ScoreAdd(flagCarrier, 1);
+            AddScore(flagCarrier, 1);
             roundWinner = TeamOf(flagCarrier);
             roundScored = true;
             roundDecided = true;
-            FlagCapture(flagCarrier, flagDropped, FlagHome, roundWinner);
+            CaptureFlag(flagCarrier, flagDropped, FlagHome, roundWinner);
         }
         Wait(0.1, WaitBehavior.IgnoreCondition);
     }
@@ -378,26 +378,26 @@ rule: "Flag: the carrier drops it when they die"
 Event.OnDeath
 if (EventPlayer() == flagCarrier)
 {
-    FlagDrop(flagCarrier, flagDropped);
+    DropFlag(flagCarrier, flagDropped);
 }
 
 rule: "Flag: a dropped flag goes home after 10 seconds"
 if (phase == 2)
 if (roundType == 2)
-if (FlagIsCarried(flagCarrier) == false)
-if (FlagIsHome(flagCarrier, flagDropped, FlagHome) == false)
+if (IsFlagCarried(flagCarrier) == false)
+if (IsFlagHome(flagCarrier, flagDropped, FlagHome) == false)
 {
     Wait(10, WaitBehavior.AbortWhenFalse);
-    FlagReturn(flagCarrier, flagDropped, FlagHome);
+    ReturnFlag(flagCarrier, flagDropped, FlagHome);
 }
 
 // ---------- Hot Potato ----------
 
 rule: "Hot potato: the skull over whoever is it, and the readouts"
 {
-    TagMarkIt(potatoIt, phase == 2 && roundType == 3 ? AllPlayers(Team.All) : null);
-    CreateHudText(phase == 2 && roundType == 3 ? AllPlayers(Team.All) : null, <"<0> has the bomb: <1> s left", potatoIt, MathCeiling(TagFuseLeft(potatoLitAt,
-        potatoFuse))>, TagIsProtected(potatoTaggedAt, 1) ? "They just got it: no passing back yet" : "Melee someone within 2.5 m to pass it", null,
+    MarkIt(potatoIt, phase == 2 && roundType == 3 ? AllPlayers(Team.All) : null);
+    CreateHudText(phase == 2 && roundType == 3 ? AllPlayers(Team.All) : null, <"<0> has the bomb: <1> s left", potatoIt, RoundUp(FuseTimeLeft(potatoLitAt,
+        potatoFuse))>, IsTagProtected(potatoTaggedAt, 1) ? "They just got it: no passing back yet" : "Melee someone within 2.5 m to pass it", null,
         Location.Left, 1, Color.Red, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
 
@@ -406,13 +406,13 @@ if (phase == 2)
 if (roundType == 3)
 {
     potatoLitAt = TotalTimeElapsed();
-    TagPass(potatoIt, potatoTaggedAt, PlayerRandomLiving(Team.All));
+    PassTag(potatoIt, potatoTaggedAt, RandomLivingPlayer(Team.All));
     StartForcingPlayerOutlines(potatoIt, AllPlayers(Team.All), true, Color.Red, OutlineType.Always);
-    WaitUntil(TagFuseLeft(potatoLitAt, potatoFuse) <= 0 || phase != 2, 99999);
+    WaitUntil(FuseTimeLeft(potatoLitAt, potatoFuse) <= 0 || phase != 2, 99999);
     if (phase == 2 && !roundDecided)
     {
         roundWinner = OppositeTeamOf(TeamOf(potatoIt));
-        TagBombExplode(potatoIt);
+        ExplodeBomb(potatoIt);
         roundDecided = true;
     }
     StopForcingPlayerOutlines(AllPlayers(Team.All), AllPlayers(Team.All));
@@ -423,11 +423,11 @@ rule: "Hot potato: Melee passes the bomb to the closest player in reach"
 Event.OngoingPlayer
 if (EventPlayer() == potatoIt)
 if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
-if (TagTargetInReach(EventPlayer(), 2.5) != null)
-if (TagIsProtected(potatoTaggedAt, 1) == false)
+if (PlayerInTagReach(EventPlayer(), 2.5) != null)
+if (IsTagProtected(potatoTaggedAt, 1) == false)
 {
     StopForcingPlayerOutlines(EventPlayer(), AllPlayers(Team.All));
-    TagPass(potatoIt, potatoTaggedAt, TagTargetInReach(EventPlayer(), 2.5));
+    PassTag(potatoIt, potatoTaggedAt, PlayerInTagReach(EventPlayer(), 2.5));
     StartForcingPlayerOutlines(potatoIt, AllPlayers(Team.All), true, Color.Red, OutlineType.Always);
 }
 
@@ -435,8 +435,8 @@ if (TagIsProtected(potatoTaggedAt, 1) == false)
 
 rule: "Infection: the readouts"
 {
-    CreateHudText(phase == 2 && roundType == 4 ? AllPlayers(Team.All) : null, <"Survivors left: <0>", TagSurvivorsLeft()>,
-        TagInfectedWin() ? "Everyone is infected!" : "Team 2: Melee a survivor next to you", null,
+    CreateHudText(phase == 2 && roundType == 4 ? AllPlayers(Team.All) : null, <"Survivors left: <0>", SurvivorsLeft()>,
+        HaveInfectedWon() ? "Everyone is infected!" : "Team 2: Melee a survivor next to you", null,
         Location.Left, 1, Color.Green, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
 
@@ -445,9 +445,9 @@ if (phase == 2)
 if (roundType == 4)
 {
     infected = [];
-    TagBlindSeekers(AllPlayers(Team.Team2), 5);
-    WaitUntil(TagInfectedWin() || phase != 2, 99999);
-    if (phase == 2 && !roundDecided && TagInfectedWin())
+    BlindSeekers(AllPlayers(Team.Team2), 5);
+    WaitUntil(HaveInfectedWon() || phase != 2, 99999);
+    if (phase == 2 && !roundDecided && HaveInfectedWon())
     {
         roundWinner = Team.Team2;
         roundDecided = true;
@@ -461,12 +461,12 @@ if (roundType == 4)
 if (TeamOf(EventPlayer()) == Team.Team2)
 if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
 {
-    infectTarget = TagTargetInReach(EventPlayer(), 2.5);
+    infectTarget = PlayerInTagReach(EventPlayer(), 2.5);
     if (infectTarget != null && TeamOf(infectTarget) == Team.Team1)
     {
         infected = Append(infected, infectTarget);
-        TagInfect(infectTarget);
-        ScoreAdd(EventPlayer(), 1);
+        Infect(infectTarget);
+        AddScore(EventPlayer(), 1);
     }
 }
 
@@ -474,8 +474,8 @@ if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
 
 rule: "Elimination: the readouts"
 {
-    CreateHudText(phase == 2 && roundType == 5 ? AllPlayers(Team.All) : null, <"Alive: team 1 <0>, team 2 <1>", TeamAliveCount(Team.Team1), TeamAliveCount(Team.Team2)>,
-        <"Team 1 wiped <0>   team 2 wiped <1>   a team is out: <2>", RoundTeamIsWiped(Team.Team1), TeamIsWiped(Team.Team2), RoundHasEliminationWinner()>, null,
+    CreateHudText(phase == 2 && roundType == 5 ? AllPlayers(Team.All) : null, <"Alive: team 1 <0>, team 2 <1>", AliveCountOf(Team.Team1), AliveCountOf(Team.Team2)>,
+        <"Team 1 wiped <0>   team 2 wiped <1>   a team is out: <2>", IsTeamEliminated(Team.Team1), IsTeamWiped(Team.Team2), HasEliminationWinner()>, null,
         Location.Left, 1, Color.Red, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.DefaultVisibility);
 }
 
@@ -484,20 +484,20 @@ if (phase == 2)
 if (roundType == 5)
 {
     DisableRespawning(AllPlayers(Team.All));
-    WaitUntil(RoundHasEliminationWinner() || phase != 2, 99999);
+    WaitUntil(HasEliminationWinner() || phase != 2, 99999);
     if (phase == 2 && !roundDecided)
     {
-        roundWinner = RoundEliminationWinner();
+        roundWinner = EliminationWinner();
         roundDecided = true;
         // The last player standing gets a point of their own.
-        if (RoundOneLeftStanding())
+        if (IsOneLeftStanding())
         {
-            RoundAwardPlayer(RoundLastStanding());
+            AwardRoundToPlayer(LastPlayerStanding());
         }
         // A flawless win (nobody on the winning team died) is worth an extra point.
-        if (roundWinner != null && TeamAliveCount(roundWinner) == NumberOfPlayers(roundWinner))
+        if (roundWinner != null && AliveCountOf(roundWinner) == NumberOfPlayers(roundWinner))
         {
-            ScoreAddTeam(roundWinner, 1);
+            AddTeamScore(roundWinner, 1);
             BigMessage(AllPlayers(Team.All), "Flawless! +1 bonus point");
         }
     }

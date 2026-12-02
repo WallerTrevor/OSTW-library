@@ -75,15 +75,15 @@ playervar define interestAmount;
 playervar define monsterTarget;
 
 // What a shop item costs this player: it rises each time they buy it, and their level takes up to 30% off.
-Number PriceFor(Player player, Number item): RoundToInteger(ShopDiscountedPrice(ShopScaledPrice(ShopPrices[item], player.timesBought[item], 1.2),
+Number PriceFor(Player player, Number item): RoundToInteger(DiscountedPrice(ScaledPrice(ShopPrices[item], player.timesBought[item], 1.2),
     Min(30, (LevelFromXp(player.xp) - 1) * 5)), Rounding.Nearest);
 
 // ---------- Setup ----------
 
 rule: "Setup: town, shop, altar, chest and pickups"
 {
-    MatchDisableDefaults(true);
-    RichTextSetup(bracket);
+    DisableBuiltInGameMode(true);
+    SetUpRichText(bracket);
     townCenter = NearestWalkablePosition(Vector(0, 0, 0));
     shopSpot = townCenter + Vector(8, 0, 0);
     shopTagSpots = [shopSpot + Vector(1, 2, -2), shopSpot + Vector(1, 2, 0), shopSpot + Vector(1, 2, 2)];
@@ -92,50 +92,50 @@ rule: "Setup: town, shop, altar, chest and pickups"
     chestSpot = NearestWalkablePosition(townCenter + Vector(0, 0, -40));
     pickupSpots = [NearestWalkablePosition(townCenter + Vector(25, 0, -20)), NearestWalkablePosition(townCenter + Vector(-25, 0, -20)),
         NearestWalkablePosition(townCenter + Vector(25, 0, 20)), NearestWalkablePosition(townCenter + Vector(-25, 0, 20))];
-    ShopCounter(shopSpot, "Shop", Color.Yellow);
+    ShowShopCounter(shopSpot, "Shop", Color.Yellow);
     for (loopIndex = 0; loopIndex < 3; loopIndex++)
     {
-        ShopPriceTag(EvaluateOnce(shopTagSpots[loopIndex]), EvaluateOnce(ItemNames[loopIndex]), EvaluateOnce(ShopPrices[loopIndex]));
-        FxRingAt(EvaluateOnce(altarSpots[loopIndex]), 1, Color.Purple);
-        HudWorldText(AllPlayers(Team.All), EvaluateOnce(["Damage rune", "Health rune", "Speed rune"][loopIndex]), EvaluateOnce(altarSpots[loopIndex] +
+        ShowPriceTag(EvaluateOnce(shopTagSpots[loopIndex]), EvaluateOnce(ItemNames[loopIndex]), EvaluateOnce(ShopPrices[loopIndex]));
+        CreateRingEffect(EvaluateOnce(altarSpots[loopIndex]), 1, Color.Purple);
+        CreateWorldText(AllPlayers(Team.All), EvaluateOnce(["Damage rune", "Health rune", "Speed rune"][loopIndex]), EvaluateOnce(altarSpots[loopIndex] +
             Vector(0, 1.5, 0)), 1.3, Color.Purple);
     }
-    FxRingAt(townCenter, 12, Color.SkyBlue);
-    InteractMarkSpot(chestSpot, Color.Yellow);
-    InteractPrompt(chestSpot, "Open the chest (needs the Dungeon Key)", 3);
-    InteractPrompt(elderSpot + Vector(0, 1.5, 0), "Talk to the Elder", 3);
-    PickupShow(pickupSpots[0], healthTakenAt, 10, Color.Green, Icon.Plus);
-    PickupShow(pickupSpots[1], ammoTakenAt, 10, Color.Yellow, Icon.Bolt);
-    PickupShow(pickupSpots[2], ultTakenAt, 20, Color.SkyBlue, Icon.Spiral);
-    PickupShow(pickupSpots[3], powerTakenAt, 30, Color.Red, Icon.Fire);
-    HudWorldText(PickupIsAvailable(powerTakenAt, 30) ? null : AllPlayers(Team.All), <"Power-up in <0>s", RoundToInteger(PickupRespawnLeft(powerTakenAt, 30),
+    CreateRingEffect(townCenter, 12, Color.SkyBlue);
+    MarkInteractableSpot(chestSpot, Color.Yellow);
+    ShowInteractPrompt(chestSpot, "Open the chest (needs the Dungeon Key)", 3);
+    ShowInteractPrompt(elderSpot + Vector(0, 1.5, 0), "Talk to the Elder", 3);
+    ShowPickup(pickupSpots[0], healthTakenAt, 10, Color.Green, Icon.Plus);
+    ShowPickup(pickupSpots[1], ammoTakenAt, 10, Color.Yellow, Icon.Bolt);
+    ShowPickup(pickupSpots[2], ultTakenAt, 20, Color.SkyBlue, Icon.Spiral);
+    ShowPickup(pickupSpots[3], powerTakenAt, 30, Color.Red, Icon.Fire);
+    CreateWorldText(IsPickupAvailable(powerTakenAt, 30) ? null : AllPlayers(Team.All), <"Power-up in <0>s", RoundToInteger(PickupRespawnTimeLeft(powerTakenAt, 30),
         Rounding.Up)>, pickupSpots[3] + Vector(0, 2, 0), 1.2, Color.Red);
     // HUD everyone sees
-    HudTitle(AllPlayers(Team.All), <"<0><1>The Sunken Keep", RichTextTexture(bracket, "0C0000000002A9FA"), RichTextColorTag(bracket, "FFD700FF")>,
-        <"<0>, <1>, <2>", RichTextBlue(bracket, "slay monsters"), RichTextPurple(bracket, "beat the Keep Warden"), RichTextOrange(bracket, "open the chest")>,
+    CreateTitleHudText(AllPlayers(Team.All), <"<0><1>The Sunken Keep", TextureTag(bracket, "0C0000000002A9FA"), ColorTag(bracket, "FFD700FF")>,
+        <"<0>, <1>, <2>", BlueText(bracket, "slay monsters"), PurpleText(bracket, "beat the Keep Warden"), OrangeText(bracket, "open the chest")>,
         Location.Top, -20, Color.White, Color.White);
-    HudSmall(AllPlayers(Team.All), TextLines3(RichTextKeyHint(bracket, Button.Interact, "pick up, buy, upgrade, talk"), RichTextKeyHint(bracket, Button.Crouch,
-        "+ Interact: use the item (sells it at the shop)"), RichTextKeyHint(bracket, Button.Melee, "+ Crouch: drop the item")), Location.Right, 10);
-    HudSmall(AllPlayers(Team.All), RichTextGray(bracket, "The town is safe: monsters won't follow you in"), Location.Right, 11);
-    HudSmall(AllPlayers(Team.All), <"Health: <0>", RichTextHealthNumber(bracket, LocalPlayer())>, Location.Left, 20);
+    CreateSmallHudText(AllPlayers(Team.All), ThreeLinesText(KeyHintText(bracket, Button.Interact, "pick up, buy, upgrade, talk"), KeyHintText(bracket, Button.Crouch,
+        "+ Interact: use the item (sells it at the shop)"), KeyHintText(bracket, Button.Melee, "+ Crouch: drop the item")), Location.Right, 10);
+    CreateSmallHudText(AllPlayers(Team.All), GrayText(bracket, "The town is safe: monsters won't follow you in"), Location.Right, 11);
+    CreateSmallHudText(AllPlayers(Team.All), <"Health: <0>", ColoredHealthNumber(bracket, LocalPlayer())>, Location.Left, 20);
     // The Elder and the monsters
-    BotSpawn(Hero.Zenyatta, Team.Team1, elderSpot, Backward());
+    SpawnBot(Hero.Zenyatta, Team.Team1, elderSpot, Backward());
     elderBot = LastCreatedEntity();
     StartForcingDummyBotName(elderBot, "Elder");
     for (loopIndex = 0; loopIndex < 5; loopIndex++)
     {
-        BotSpawn(MonsterHeroes[loopIndex], Team.Team2, EvaluateOnce(NearestWalkablePosition(RandomPointInRing(townCenter, 20, 45))), Forward());
+        SpawnBot(MonsterHeroes[loopIndex], Team.Team2, EvaluateOnce(NearestWalkablePosition(RandomPointInRing(townCenter, 20, 45))), Forward());
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
-    BotSpawn(Hero.Roadhog, Team.Team2, chestSpot + Vector(0, 0, 6), Forward());
+    SpawnBot(Hero.Roadhog, Team.Team2, chestSpot + Vector(0, 0, 6), Forward());
     bossBot = LastCreatedEntity();
     StartForcingDummyBotName(bossBot, "Keep Warden");
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 rule: "The Elder can't be hurt and stays put; the boss is extra tough"
@@ -167,55 +167,55 @@ if (introDone == false)
     introDone = true;
     timesBought = [0, 0, 0];
     items = [];
-    InventoryAdd(items, 0);
+    AddToInventory(items, 0);
     Teleport(EventPlayer(), townCenter);
-    LevelShowBar(EventPlayer(), xp, 100, 50, 0);
-    MoneyShowHud(EventPlayer(), gold, "$", 1);
-    HudLine(EventPlayer(), <"Bag: <0>  (<1> free)", CountOf(items) > 0 ? InventorySlotText(items, selectedSlot, ItemNames) : "empty",
+    ShowLevelBar(EventPlayer(), xp, 100, 50, 0);
+    ShowMoneyHud(EventPlayer(), gold, "$", 1);
+    CreateLineHudText(EventPlayer(), <"Bag: <0>  (<1> free)", CountOf(items) > 0 ? InventorySlotText(items, selectedSlot, ItemNames) : "empty",
         InventorySpaceLeft(items, BagSize)>, Location.Left, 2);
-    HudSmall(EventPlayer(), <"Bones: <0>   Health potions: <1>", InventoryStackCount(materialIds, materialCounts, 0), InventoryCountOf(items, 0)>,
+    CreateSmallHudText(EventPlayer(), <"Bones: <0>   Health potions: <1>", StackCount(materialIds, materialCounts, 0), InventoryCountOf(items, 0)>,
         Location.Left, 3);
-    HudSmall(EventPlayer(), <"<0>: <1> to go (level <2> at <3> total XP)", LevelXpText(xp, 100, 50), LevelXpForNext(LevelFromXp(xp)) - LevelXpIntoLevel(xp),
-        LevelFromXp(xp) + 1, LevelTotalXp(LevelFromXp(xp) + 1)>, Location.Left, 4);
-    AchievementShowProgress(EventPlayer(), "Monster Slayer", kills, 25, 5);
-    HudSmall(EventPlayer(), TextLines2(AchievementProgressText("Treasure Hoard", gold, 1000), AchievementProgressText("Full Bag", CountOf(items), BagSize)),
+    CreateSmallHudText(EventPlayer(), <"<0>: <1> to go (level <2> at <3> total XP)", XpText(xp, 100, 50), XpForNextLevel(LevelFromXp(xp)) - XpIntoLevel(xp),
+        LevelFromXp(xp) + 1, TotalXpForLevel(LevelFromXp(xp) + 1)>, Location.Left, 4);
+    ShowAchievementProgress(EventPlayer(), "Monster Slayer", kills, 25, 5);
+    CreateSmallHudText(EventPlayer(), TwoLinesText(AchievementProgressText("Treasure Hoard", gold, 1000), AchievementProgressText("Full Bag", CountOf(items), BagSize)),
         Location.Left, 6);
-    HudSmall(EventPlayer(), <"Damage <0>%  Health <1>%  Speed <2>%", UpgradeValue(damageLevel, 100, 10), UpgradeValue(healthLevel, 100, 10),
+    CreateSmallHudText(EventPlayer(), <"Damage <0>%  Health <1>%  Speed <2>%", UpgradeValue(damageLevel, 100, 10), UpgradeValue(healthLevel, 100, 10),
         UpgradeValue(speedLevel, 100, 10)>, Location.Left, 7);
-    HudLine(ShopIsAtCounter(EventPlayer(), shopSpot, 4) ? EventPlayer() : null, TextLines3(ShopItemLine(ItemNames[0], PriceFor(EventPlayer(), 0), gold),
+    CreateLineHudText(IsAtShopCounter(EventPlayer(), shopSpot, 4) ? EventPlayer() : null, ThreeLinesText(ShopItemLine(ItemNames[0], PriceFor(EventPlayer(), 0), gold),
         ShopItemLine(ItemNames[1], PriceFor(EventPlayer(), 1), gold), ShopItemLine(ItemNames[2], PriceFor(EventPlayer(), 2), gold)), Location.Right, 0);
-    HudSmall(ShopIsAtCounter(EventPlayer(), shopSpot, 4) ? EventPlayer() : null, ShopCanAfford(gold, PriceFor(EventPlayer(), 0)) ?
+    CreateSmallHudText(IsAtShopCounter(EventPlayer(), shopSpot, 4) ? EventPlayer() : null, CanAfford(gold, PriceFor(EventPlayer(), 0)) ?
         "Look at a price tag and press Interact to buy" : "Not enough gold for anything yet", Location.Right, 1);
-    HudLine(InteractIsNear(EventPlayer(), altarSpots[1], 6) ? EventPlayer() : null, TextLines3(UpgradeLine("Damage", damageLevel, 5, UpgradeCost(damageLevel,
+    CreateLineHudText(IsInInteractRange(EventPlayer(), altarSpots[1], 6) ? EventPlayer() : null, ThreeLinesText(UpgradeLine("Damage", damageLevel, 5, UpgradeCost(damageLevel,
         100, 1.5)), UpgradeLine("Health", healthLevel, 5, UpgradeCost(healthLevel, 100, 1.5)), UpgradeLine("Speed", speedLevel, 5, UpgradeCost(speedLevel,
         100, 1.5))), Location.Right, 2);
-    InteractHoldBar(EventPlayer(), chestHoldStart, 3, "Opening the chest");
+    ShowInteractHoldBar(EventPlayer(), chestHoldStart, 3, "Opening the chest");
     // The intro: a title, a look around the town, then the Elder explains the quest.
-    CutsceneBegin(EventPlayer());
-    CutsceneTitle(EventPlayer(), "The Sunken Keep", "Chapter 1: the Elder's request", 3);
-    CutsceneOrbit(EventPlayer(), townCenter, 14, 6, 4, 180, 0);
-    CutscenePan(EventPlayer(), townCenter + Vector(20, 8, 0), townCenter + Vector(5, 3, -10), chestSpot, 3);
-    CutsceneLookAcross(EventPlayer(), townCenter + Vector(0, 4, -10), pickupSpots[0], pickupSpots[1], 3);
-    CutsceneShot(EventPlayer(), CutsceneFaceShot(elderBot, 3), EyePosition(elderBot), 1.5);
-    DialogueSayOverHead(talkTextId, EventPlayer(), elderBot, "Monsters have taken the old keep...", 40);
-    CutsceneShot(EventPlayer(), CutsceneTwoShotEye(EventPlayer(), elderBot, 6), CutsceneTwoShotLook(EventPlayer(), elderBot), 0.5);
-    DialogueSay(talkTextId, EventPlayer(), "Elder", "Beat the Keep Warden, take his key and open the chest in the south.", 40, Color.Yellow);
-    CutsceneShot(EventPlayer(), CutsceneLowAngle(EventPlayer(), 4), EyePosition(EventPlayer()), 1.5);
-    CutsceneShot(EventPlayer(), CutsceneOverShoulder(EventPlayer(), 0.8, 2.5), chestSpot, 1.5);
+    BeginCutscene(EventPlayer());
+    ShowTitleCard(EventPlayer(), "The Sunken Keep", "Chapter 1: the Elder's request", 3);
+    CircleCameraAround(EventPlayer(), townCenter, 14, 6, 4, 180, 0);
+    PanCamera(EventPlayer(), townCenter + Vector(20, 8, 0), townCenter + Vector(5, 3, -10), chestSpot, 3);
+    LookAcross(EventPlayer(), townCenter + Vector(0, 4, -10), pickupSpots[0], pickupSpots[1], 3);
+    HoldShot(EventPlayer(), FaceShot(elderBot, 3), EyePosition(elderBot), 1.5);
+    SayLineOverHead(talkTextId, EventPlayer(), elderBot, "Monsters have taken the old keep...", 40);
+    HoldShot(EventPlayer(), TwoShotEye(EventPlayer(), elderBot, 6), TwoShotLookAt(EventPlayer(), elderBot), 0.5);
+    SayLine(talkTextId, EventPlayer(), "Elder", "Beat the Keep Warden, take his key and open the chest in the south.", 40, Color.Yellow);
+    HoldShot(EventPlayer(), LowAngleShot(EventPlayer(), 4), EyePosition(EventPlayer()), 1.5);
+    HoldShot(EventPlayer(), OverShoulderShot(EventPlayer(), 0.8, 2.5), chestSpot, 1.5);
     SmallMessage(EventPlayer(), "Press Interact to continue");
-    DialogueWaitForInteract(EventPlayer(), 10);
-    CutsceneEnd(EventPlayer());
-    DialogueChoice(choiceTextId, EventPlayer(), "Elder: take a Swift Potion for the road?", "Yes, thanks", "No, I'm fine");
+    WaitForInteract(EventPlayer(), 10);
+    EndCutscene(EventPlayer());
+    AskChoice(choiceTextId, EventPlayer(), "Elder: take a Swift Potion for the road?", "Yes, thanks", "No, I'm fine");
     WaitUntil(IsButtonHeld(EventPlayer(), Button.PrimaryFire) || IsButtonHeld(EventPlayer(), Button.SecondaryFire), 15);
     DestroyHudText(choiceTextId);
     if (IsButtonHeld(EventPlayer(), Button.PrimaryFire))
     {
-        InventoryAddIfRoom(items, 1, BagSize, EventPlayer());
-        DialogueSubtitle(EventPlayer(), "Elder", "Drink it when you need to run!");
+        AddToInventoryIfRoom(items, 1, BagSize, EventPlayer());
+        ShowSubtitle(EventPlayer(), "Elder", "Drink it when you need to run!");
     }
     else
     {
-        DialogueSubtitle(EventPlayer(), "Elder", "Suit yourself.");
+        ShowSubtitle(EventPlayer(), "Elder", "Suit yourself.");
     }
 }
 
@@ -223,9 +223,9 @@ rule: "Talk to the Elder again"
 Event.OngoingPlayer
 Team.Team1
 if (IsDummyBot(EventPlayer()) == false)
-if (InteractPressed(EventPlayer(), elderSpot + Vector(0, 1.5, 0), 3) == true)
+if (IsInteractingWith(EventPlayer(), elderSpot + Vector(0, 1.5, 0), 3) == true)
 {
-    DialogueSayOverHead(talkTextId, EventPlayer(), elderBot, chestOpened ? "You did it! The keep is safe." : (InventoryHas(items, 5) ?
+    SayLineOverHead(talkTextId, EventPlayer(), elderBot, chestOpened ? "You did it! The keep is safe." : (InventoryHas(items, 5) ?
         "The key! The chest is in the south." : "The Keep Warden has the key. He's the big one by the chest."), 40);
     SmallMessage(EventPlayer(), DialogueLine("Elder", "Rest in town if you're hurt; you earn gold there too."));
     Wait(DialogueReadSeconds("Rest in town if you're hurt; you earn gold there too.", 40, 1.5), WaitBehavior.IgnoreCondition);
@@ -243,13 +243,13 @@ if (IsAlive(EventPlayer()) == true)
         townCenter) > 12 && DistanceBetween(ArrayElement(), EventPlayer()) < 35), DistanceBetween(EventPlayer(), ArrayElement())));
     if (monsterTarget != null)
     {
-        BotWalkTo(EventPlayer(), PositionOf(monsterTarget), 5);
-        BotAimAt(EventPlayer(), monsterTarget);
+        WalkBotTo(EventPlayer(), PositionOf(monsterTarget), 5);
+        AimBotAt(EventPlayer(), monsterTarget);
         StartHoldingButton(EventPlayer(), Button.PrimaryFire);
     }
     else
     {
-        BotStop(EventPlayer());
+        StopBot(EventPlayer());
         StopHoldingButton(EventPlayer(), Button.PrimaryFire);
     }
     Wait(1, WaitBehavior.IgnoreCondition);
@@ -275,31 +275,31 @@ if (IsDummyBot(Victim()) == true)
 {
     kills += 1;
     killStreak += 1;
-    LevelAddXp(xp, EventPlayer(), Victim() == bossBot ? 300 : 40, 100, 50);
-    MoneyGive(gold, EventPlayer(), MoneyKillReward(killStreak, 20, 5), "$");
-    InventoryStackAdd(materialIds, materialCounts, 0, 1);
-    AchievementCheck(slayerUnlocked, EventPlayer(), kills, 25, "Monster Slayer");
-    AchievementCheck(hoardUnlocked, EventPlayer(), gold, 1000, "Treasure Hoard");
-    SmallMessage(EventPlayer(), <"<0> <1>", RichTextRed(bracket, "Slain:"), RichTextTeamName(bracket, Victim())>);
+    AddXp(xp, EventPlayer(), Victim() == bossBot ? 300 : 40, 100, 50);
+    GiveMoney(gold, EventPlayer(), KillReward(killStreak, 20, 5), "$");
+    AddToStack(materialIds, materialCounts, 0, 1);
+    CheckAchievement(slayerUnlocked, EventPlayer(), kills, 25, "Monster Slayer");
+    CheckAchievement(hoardUnlocked, EventPlayer(), gold, 1000, "Treasure Hoard");
+    SmallMessage(EventPlayer(), <"<0> <1>", RedText(bracket, "Slain:"), ColoredTeamName(bracket, Victim())>);
     deathSpot = PositionOf(Victim());
     if (Victim() == bossBot)
     {
         // The boss drops the key, and everyone shares the bounty.
-        lootSpot = LootScatterSpot(deathSpot, 2);
-        InventoryDrop(dropItems, dropSpots, dropEffects, dropTexts, 5, "Dungeon Key", lootSpot, LootRarityColor(4));
-        bountyShare = MoneyShare(600, CountOf(FilteredArray(AllPlayers(Team.Team1), !IsDummyBot(ArrayElement()))));
+        lootSpot = LootDropSpot(deathSpot, 2);
+        DropItem(dropItems, dropSpots, dropEffects, dropTexts, 5, "Dungeon Key", lootSpot, RarityColor(4));
+        bountyShare = EvenShare(600, CountOf(FilteredArray(AllPlayers(Team.Team1), !IsDummyBot(ArrayElement()))));
         bountyTime = TotalTimeElapsed();
-        BigMessage(AllPlayers(Team.All), <"<0> fell! <1>", RichTextPurple(bracket, "The Keep Warden"), RichTextYellow(bracket, "He dropped the key")>);
+        BigMessage(AllPlayers(Team.All), <"<0> fell! <1>", PurpleText(bracket, "The Keep Warden"), YellowText(bracket, "He dropped the key")>);
         return;
     }
     if (RandomChance(0.5) && CountOf(dropItems) < 10)
     {
-        lootRarity = LootRollRarity(LevelFromXp(xp) * 2);
+        lootRarity = RandomRarity(LevelFromXp(xp) * 2);
         lootItem = [0, RandomValueInArray([1, 4]), 2, 3, 3][lootRarity];
-        lootSpot = LootScatterSpot(deathSpot, 2);
-        InventoryDrop(dropItems, dropSpots, dropEffects, dropTexts, lootItem, EvaluateOnce(ItemNames[lootItem]), lootSpot, LootRarityColor(lootRarity));
-        SmallMessage(AllPlayers(Team.Team1), <"Loot: <0> (<1>)", RichTextRarity(bracket, lootRarity, ItemNames[lootItem]), RichTextColored(bracket,
-            LootRarityHex(lootRarity), LootRarityName(lootRarity))>);
+        lootSpot = LootDropSpot(deathSpot, 2);
+        DropItem(dropItems, dropSpots, dropEffects, dropTexts, lootItem, EvaluateOnce(ItemNames[lootItem]), lootSpot, RarityColor(lootRarity));
+        SmallMessage(AllPlayers(Team.Team1), <"Loot: <0> (<1>)", RarityText(bracket, lootRarity, ItemNames[lootItem]), ColoredText(bracket,
+            RarityHex(lootRarity), RarityName(lootRarity))>);
     }
 }
 
@@ -310,7 +310,7 @@ if (IsDummyBot(EventPlayer()) == false)
 if (bountyTime > bountyCollected)
 {
     bountyCollected = bountyTime;
-    MoneyGive(gold, EventPlayer(), bountyShare, "$");
+    GiveMoney(gold, EventPlayer(), bountyShare, "$");
     SmallMessage(EventPlayer(), <"Boss bounty: <0> each", MoneyText(bountyShare, "$")>);
 }
 
@@ -319,11 +319,11 @@ Event.OnDeath
 Team.Team1
 if (IsDummyBot(EventPlayer()) == false)
 {
-    MoneyTake(gold, RoundToInteger(gold * 0.1, Rounding.Up));
+    TakeMoney(gold, RoundToInteger(gold * 0.1, Rounding.Up));
     killStreak = 0;
     if (InventoryHas(items, 4))
     {
-        InventoryRemoveAll(items, 4);
+        RemoveAllFromInventory(items, 4);
         SmallMessage(EventPlayer(), "Your bombs went off when you fell!");
     }
     selectedSlot = 0;
@@ -333,7 +333,7 @@ rule: "Damage numbers"
 Event.OnDamageDealt
 Team.Team1
 {
-    HudFloatingText(floatingTextId, EventPlayer(), EvaluateOnce(RichTextDamageNumber(bracket, RoundToInteger(EventDamage(), Rounding.Nearest))),
+    ShowFloatingText(floatingTextId, EventPlayer(), EvaluateOnce(DamageNumberText(bracket, RoundToInteger(EventDamage(), Rounding.Nearest))),
         EvaluateOnce(EyePosition(Victim())), 0.8, Color.White);
 }
 
@@ -341,7 +341,7 @@ rule: "Healing numbers"
 Event.OnHealingDealt
 Team.Team1
 {
-    HudFloatingText(floatingTextId, EventPlayer(), EvaluateOnce(RichTextHealNumber(bracket, RoundToInteger(EventHealing(), Rounding.Nearest))),
+    ShowFloatingText(floatingTextId, EventPlayer(), EvaluateOnce(HealNumberText(bracket, RoundToInteger(EventHealing(), Rounding.Nearest))),
         EvaluateOnce(EyePosition(Healee())), 0.8, Color.White);
 }
 
@@ -352,17 +352,17 @@ Event.OngoingPlayer
 Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
-if (InventoryDropInReach(dropSpots, EventPlayer(), 2) >= 0)
+if (DroppedItemInReach(dropSpots, EventPlayer(), 2) >= 0)
 {
-    if (InventoryIsFull(items, BagSize))
+    if (IsInventoryFull(items, BagSize))
     {
         SmallMessage(EventPlayer(), "Your bag is full");
         return;
     }
-    reachIndex = InventoryDropInReach(dropSpots, EventPlayer(), 2);
-    SmallMessage(EventPlayer(), <"Picked up <0>", RichTextRarity(bracket, ItemRarities[dropItems[reachIndex]], ItemNames[dropItems[reachIndex]])>);
-    InventoryPickUp(dropItems, dropSpots, dropEffects, dropTexts, items, reachIndex);
-    AchievementCheck(bagUnlocked, EventPlayer(), CountOf(items), BagSize, "Full Bag");
+    reachIndex = DroppedItemInReach(dropSpots, EventPlayer(), 2);
+    SmallMessage(EventPlayer(), <"Picked up <0>", RarityText(bracket, ItemRarities[dropItems[reachIndex]], ItemNames[dropItems[reachIndex]])>);
+    PickUpItem(dropItems, dropSpots, dropEffects, dropTexts, items, reachIndex);
+    CheckAchievement(bagUnlocked, EventPlayer(), CountOf(items), BagSize, "Full Bag");
 }
 
 rule: "Crouch + Primary Fire: next item"
@@ -371,7 +371,7 @@ Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 if (IsButtonHeld(EventPlayer(), Button.PrimaryFire) == true)
 {
-    selectedSlot = InventoryNextSlot(items, selectedSlot);
+    selectedSlot = NextInventorySlot(items, selectedSlot);
 }
 
 rule: "Crouch + Secondary Fire: previous item"
@@ -380,7 +380,7 @@ Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
 {
-    selectedSlot = InventoryPreviousSlot(items, selectedSlot);
+    selectedSlot = PreviousInventorySlot(items, selectedSlot);
 }
 
 rule: "Crouch + Interact: use the picked item (away from the shop)"
@@ -388,36 +388,36 @@ Event.OngoingPlayer
 Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
-if (ShopIsAtCounter(EventPlayer(), shopSpot, 4) == false)
+if (IsAtShopCounter(EventPlayer(), shopSpot, 4) == false)
 if (CountOf(items) > 0)
 {
     if (items[selectedSlot] == 0)
     {
         Heal(EventPlayer(), null, 150);
-        InventoryRemoveSlot(items, selectedSlot);
+        RemoveInventorySlot(items, selectedSlot);
     }
     else if (items[selectedSlot] == 1)
     {
-        InventoryRemoveOne(items, 1);
+        RemoveOneFromInventory(items, 1);
         SetMoveSpeed(EventPlayer(), UpgradeValue(speedLevel, 100, 10) + 50);
-        SmallMessage(EventPlayer(), RichTextGreen(bracket, "Swift for 8 seconds!"));
+        SmallMessage(EventPlayer(), GreenText(bracket, "Swift for 8 seconds!"));
         Wait(8, WaitBehavior.IgnoreCondition);
-        UpgradeApplyStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
+        ApplyUpgradeStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
     }
     else if (items[selectedSlot] == 2)
     {
-        InventoryRemoveOne(items, 2);
+        RemoveOneFromInventory(items, 2);
         SetDamageDealt(EventPlayer(), UpgradeValue(damageLevel, 100, 10) + 50);
-        SmallMessage(EventPlayer(), RichTextOrange(bracket, "Power for 8 seconds!"));
+        SmallMessage(EventPlayer(), OrangeText(bracket, "Power for 8 seconds!"));
         Wait(8, WaitBehavior.IgnoreCondition);
-        UpgradeApplyStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
+        ApplyUpgradeStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
     }
     else if (items[selectedSlot] == 4)
     {
         // A bomb blows up where you aim.
-        InventoryRemoveOne(items, 4);
+        RemoveOneFromInventory(items, 4);
         lootSpot = RayCastHitPosition(EyePosition(EventPlayer()), EyePosition(EventPlayer()) + FacingDirectionOf(EventPlayer()) * 15, null, EventPlayer(), true);
-        FxExplosion(lootSpot, 5);
+        PlayExplosion(lootSpot, 5);
         Damage(PlayersWithinRadius(lootSpot, 5, Team.Team2, RadiusLOS.Off), EventPlayer(), 120);
     }
     else
@@ -435,9 +435,9 @@ if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
 if (CountOf(items) > 0)
 {
     lootSpot = PositionOf(EventPlayer()) + FacingDirectionOf(EventPlayer()) * 1.5;
-    InventoryDrop(dropItems, dropSpots, dropEffects, dropTexts, items[selectedSlot], EvaluateOnce(ItemNames[items[selectedSlot]]), lootSpot,
-        LootRarityColor(ItemRarities[items[selectedSlot]]));
-    InventoryRemoveSlot(items, selectedSlot);
+    DropItem(dropItems, dropSpots, dropEffects, dropTexts, items[selectedSlot], EvaluateOnce(ItemNames[items[selectedSlot]]), lootSpot,
+        RarityColor(ItemRarities[items[selectedSlot]]));
+    RemoveInventorySlot(items, selectedSlot);
     selectedSlot = Min(selectedSlot, Max(0, CountOf(items) - 1));
 }
 
@@ -446,23 +446,23 @@ if (CountOf(items) > 0)
 rule: "Shop: Interact buys the item whose price tag you look at"
 Event.OngoingPlayer
 Team.Team1
-if (ShopIsAtCounter(EventPlayer(), shopSpot, 4) == true)
+if (IsAtShopCounter(EventPlayer(), shopSpot, 4) == true)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 {
-    shopChoice = UiLookedAtIndex(EventPlayer(), shopTagSpots, 15);
+    shopChoice = LookedAtIndex(EventPlayer(), shopTagSpots, 15);
     if (shopChoice < 0)
     {
         return;
     }
-    if (InventoryIsFull(items, BagSize))
+    if (IsInventoryFull(items, BagSize))
     {
         SmallMessage(EventPlayer(), "Your bag is full");
         return;
     }
     itemPrice = PriceFor(EventPlayer(), shopChoice);
     bagCountBefore = CountOf(items);
-    ShopBuy(gold, items, shopChoice, itemPrice, EventPlayer());
+    BuyItem(gold, items, shopChoice, itemPrice, EventPlayer());
     if (CountOf(items) > bagCountBefore)
     {
         timesBought[shopChoice] += 1;
@@ -472,19 +472,19 @@ if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 rule: "Shop: Crouch + Interact sells rubies and bones"
 Event.OngoingPlayer
 Team.Team1
-if (ShopIsAtCounter(EventPlayer(), shopSpot, 4) == true)
+if (IsAtShopCounter(EventPlayer(), shopSpot, 4) == true)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 {
     if (InventoryHas(items, 3))
     {
-        ShopSell(gold, items, 3, ShopSellPrice(200, 50), EventPlayer());
-        SmallMessage(EventPlayer(), <"Sold a ruby for <0>", ShopPriceText(ShopSellPrice(200, 50), "gold")>);
+        SellItem(gold, items, 3, SellPrice(200, 50), EventPlayer());
+        SmallMessage(EventPlayer(), <"Sold a ruby for <0>", PriceText(SellPrice(200, 50), "gold")>);
     }
-    else if (InventoryStackCount(materialIds, materialCounts, 0) >= 5)
+    else if (StackCount(materialIds, materialCounts, 0) >= 5)
     {
-        InventoryStackTake(materialIds, materialCounts, 0, 5);
-        MoneyGive(gold, EventPlayer(), 25, "$");
+        TakeFromStack(materialIds, materialCounts, 0, 5);
+        GiveMoney(gold, EventPlayer(), 25, "$");
     }
     else
     {
@@ -496,28 +496,28 @@ rule: "Altar: Interact while looking at a rune buys that upgrade"
 Event.OngoingPlayer
 Team.Team1
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
-if (IsTrueForAny(altarSpots, InteractIsLooking(EventPlayer(), ArrayElement(), 2.5, 30)) == true)
+if (IsTrueForAny(altarSpots, IsLookingToInteract(EventPlayer(), ArrayElement(), 2.5, 30)) == true)
 {
-    altarChoice = IndexOfArrayValue(altarSpots, FirstOf(FilteredArray(altarSpots, InteractIsLooking(EventPlayer(), ArrayElement(), 2.5, 30))));
+    altarChoice = IndexOfArrayValue(altarSpots, FirstOf(FilteredArray(altarSpots, IsLookingToInteract(EventPlayer(), ArrayElement(), 2.5, 30))));
     if (altarChoice == 0)
     {
         itemPrice = UpgradeCost(damageLevel, 100, 1.5);
-        UpgradeBuy(gold, damageLevel, 5, itemPrice, EventPlayer());
+        BuyUpgrade(gold, damageLevel, 5, itemPrice, EventPlayer());
     }
     else if (altarChoice == 1)
     {
         itemPrice = UpgradeCost(healthLevel, 100, 1.5);
-        UpgradeBuy(gold, healthLevel, 5, itemPrice, EventPlayer());
+        BuyUpgrade(gold, healthLevel, 5, itemPrice, EventPlayer());
     }
     else
     {
         itemPrice = UpgradeCost(speedLevel, 100, 1.5);
-        UpgradeBuy(gold, speedLevel, 5, itemPrice, EventPlayer());
+        BuyUpgrade(gold, speedLevel, 5, itemPrice, EventPlayer());
     }
-    UpgradeApplyStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
-    if (UpgradeIsMaxed(damageLevel, 5) && UpgradeIsMaxed(healthLevel, 5) && UpgradeIsMaxed(speedLevel, 5))
+    ApplyUpgradeStats(EventPlayer(), damageLevel, healthLevel, speedLevel, 10);
+    if (IsUpgradeMaxed(damageLevel, 5) && IsUpgradeMaxed(healthLevel, 5) && IsUpgradeMaxed(speedLevel, 5))
     {
-        BigMessage(EventPlayer(), RichTextYellow(bracket, "Fully upgraded!"));
+        BigMessage(EventPlayer(), YellowText(bracket, "Fully upgraded!"));
     }
 }
 
@@ -530,7 +530,7 @@ if (IsDummyBot(EventPlayer()) == false)
 if (IsAlive(EventPlayer()) == true)
 if (DistanceBetween(EventPlayer(), townCenter) < 12)
 {
-    MoneyIncomeStep(gold, 2, 1);
+    AddIncomeStep(gold, 2, 1);
     Wait(1, WaitBehavior.AbortWhenFalse);
     LoopIfConditionIsTrue();
 }
@@ -541,10 +541,10 @@ Team.Team1
 if (IsDummyBot(EventPlayer()) == false)
 {
     Wait(60, WaitBehavior.IgnoreCondition);
-    interestAmount = MoneyInterest(gold, 10, AchievementIsReached(gold, 1000) ? 400 : 200);
+    interestAmount = InterestOn(gold, 10, IsAchievementReached(gold, 1000) ? 400 : 200);
     if (interestAmount > 0)
     {
-        MoneyGive(gold, EventPlayer(), interestAmount, "$");
+        GiveMoney(gold, EventPlayer(), interestAmount, "$");
     }
     Loop();
 }
@@ -556,42 +556,42 @@ if (IsDummyBot(EventPlayer()) == false)
 if (LevelFromXp(xp) >= 2)
 if (LevelProgress(xp) < 0.2)
 {
-    InventoryAddIfRoom(items, 0, BagSize, EventPlayer());
+    AddToInventoryIfRoom(items, 0, BagSize, EventPlayer());
     SmallMessage(EventPlayer(), <"<0>: a free potion", LevelText(LevelFromXp(xp))>);
 }
 
 // ---------- Pickups ----------
 
 rule: "Pickup: health pack"
-if (PickupIsAvailable(healthTakenAt, 10) == true)
-if (PickupTaker(pickupSpots[0], 1.5) != null)
+if (IsPickupAvailable(healthTakenAt, 10) == true)
+if (PlayerTakingPickup(pickupSpots[0], 1.5) != null)
 {
-    pickupPlayer = PickupTaker(pickupSpots[0], 1.5);
-    PickupHealthPack(healthTakenAt, pickupPlayer, 75, 10);
+    pickupPlayer = PlayerTakingPickup(pickupSpots[0], 1.5);
+    TakeHealthPack(healthTakenAt, pickupPlayer, 75, 10);
 }
 
 rule: "Pickup: ammo"
-if (PickupIsAvailable(ammoTakenAt, 10) == true)
-if (PickupTaker(pickupSpots[1], 1.5) != null)
+if (IsPickupAvailable(ammoTakenAt, 10) == true)
+if (PlayerTakingPickup(pickupSpots[1], 1.5) != null)
 {
-    pickupPlayer = PickupTaker(pickupSpots[1], 1.5);
-    PickupAmmo(ammoTakenAt, pickupPlayer, 10);
+    pickupPlayer = PlayerTakingPickup(pickupSpots[1], 1.5);
+    TakeAmmoPack(ammoTakenAt, pickupPlayer, 10);
 }
 
 rule: "Pickup: ultimate charge"
-if (PickupIsAvailable(ultTakenAt, 20) == true)
-if (PickupTaker(pickupSpots[2], 1.5) != null)
+if (IsPickupAvailable(ultTakenAt, 20) == true)
+if (PlayerTakingPickup(pickupSpots[2], 1.5) != null)
 {
-    pickupPlayer = PickupTaker(pickupSpots[2], 1.5);
-    PickupUltimateCharge(ultTakenAt, pickupPlayer, 25, 20);
+    pickupPlayer = PlayerTakingPickup(pickupSpots[2], 1.5);
+    TakeUltimateChargePickup(ultTakenAt, pickupPlayer, 25, 20);
 }
 
 rule: "Pickup: damage power-up"
-if (PickupIsAvailable(powerTakenAt, 30) == true)
-if (PickupTaker(pickupSpots[3], 1.5) != null)
+if (IsPickupAvailable(powerTakenAt, 30) == true)
+if (PlayerTakingPickup(pickupSpots[3], 1.5) != null)
 {
-    pickupPlayer = PickupTaker(pickupSpots[3], 1.5);
-    PickupPowerUp(powerTakenAt, pickupPlayer, 150, 8, 30);
+    pickupPlayer = PlayerTakingPickup(pickupSpots[3], 1.5);
+    TakePowerUp(powerTakenAt, pickupPlayer, 150, 8, 30);
 }
 
 // ---------- The chest ----------
@@ -600,7 +600,7 @@ rule: "Chest: hold Interact with the Dungeon Key to open it and win"
 Event.OngoingPlayer
 Team.Team1
 if (chestOpened == false)
-if (InteractUser(chestSpot, 3) == EventPlayer())
+if (PlayerUsingSpot(chestSpot, 3) == EventPlayer())
 {
     if (!InventoryHas(items, 5))
     {
@@ -608,20 +608,20 @@ if (InteractUser(chestSpot, 3) == EventPlayer())
         return;
     }
     chestHoldStart = TotalTimeElapsed();
-    WaitUntil(InteractHoldProgress(chestHoldStart, 3) >= 1 || InteractUser(chestSpot, 3) != EventPlayer(), 4);
-    if (InteractUser(chestSpot, 3) != EventPlayer())
+    WaitUntil(InteractHoldProgress(chestHoldStart, 3) >= 1 || PlayerUsingSpot(chestSpot, 3) != EventPlayer(), 4);
+    if (PlayerUsingSpot(chestSpot, 3) != EventPlayer())
     {
         return;
     }
     chestOpened = true;
-    InventoryRemoveAll(items, 5);
-    LootChestBurst(chestSpot);
-    LootBeam(chestSpot, 4);
-    InventoryAddIfRoom(items, 3, BagSize, EventPlayer());
-    MoneyGive(gold, EventPlayer(), 500, "$");
-    LevelAddXp(xp, EventPlayer(), 500, 100, 50);
-    LevelUpEffect(EventPlayer(), LevelFromXp(xp));
-    BigMessage(AllPlayers(Team.All), RichTextYellow(bracket, "The keep is safe!"));
+    RemoveAllFromInventory(items, 5);
+    PlayChestBurst(chestSpot);
+    ShowLootBeam(chestSpot, 4);
+    AddToInventoryIfRoom(items, 3, BagSize, EventPlayer());
+    GiveMoney(gold, EventPlayer(), 500, "$");
+    AddXp(xp, EventPlayer(), 500, 100, 50);
+    PlayLevelUpEffect(EventPlayer(), LevelFromXp(xp));
+    BigMessage(AllPlayers(Team.All), YellowText(bracket, "The keep is safe!"));
     Wait(5, WaitBehavior.IgnoreCondition);
     DeclareTeamVictory(Team.Team1);
 }

@@ -7,7 +7,7 @@ import "library-demo.lobby";
 //  runs on any other map too. Press Interact when the needle is in the green zone. The bot spawns near the host.
 // ============================================================================
 
-globalvar define bracket;              // "<" for rich text (RichTextSetup fills it)
+globalvar define bracket;              // "<" for rich text (SetUpRichText fills it)
 globalvar define base1024Table;        // the decoder table, stored once
 globalvar define spawnSpots;           // decoded spawn offsets
 globalvar define decodeCounter;
@@ -18,63 +18,63 @@ playervar define floatingTextId;
 
 rule: "Setup"
 {
-    RichTextSetup(bracket);
+    SetUpRichText(bracket);
     base1024Table = Base1024Table();
-    Base1024DecodeTenthVectors(spawnSpots, decodeCounter, base1024Table, ["޼੃ ˾͆޻ͦ ˾͆޼੃ ˽੓޻ͦ ˽੓"]);
+    DecodeTenthVectors(spawnSpots, decodeCounter, base1024Table, ["޼੃ ˾͆޻ͦ ˾͆޼੃ ˽੓޻ͦ ˽੓"]);
     base1024Table = 0;
 }
 
 rule: "On Workshop Expanse, players start in the middle of the floor"
 Event.OngoingPlayer
 if (HasSpawned(EventPlayer()) == true)
-if (PlayerIsHuman(EventPlayer()) == true)
-if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+if (IsHuman(EventPlayer()) == true)
+if (IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night))
 {
-    Teleport(EventPlayer(), PlayerSlotSpreadSpot(Vector(0, 0, 0), EventPlayer(), 1.5));
+    Teleport(EventPlayer(), SpotForSlot(Vector(0, 0, 0), EventPlayer(), 1.5));
 }
 
 rule: "Player joins"
 Event.OngoingPlayer
 if (HasSpawned(EventPlayer()) == true)
-if (PlayerIsHuman(EventPlayer()) == true)
+if (IsHuman(EventPlayer()) == true)
 {
     meterStart = TotalTimeElapsed();
     zoneStart = RandomReal(0.2, 0.8);
-    HudTitle(EventPlayer(), <"Score: <0>", score>, InputPressPrompt(Button.Interact, "stop the needle in the zone"));
-    HudLine(EventPlayer(), UiMeterText(UiMeterBounce(meterStart, 0.8)), Location.Top, 1, UiIsInZone(UiMeterBounce(meterStart, 0.8), zoneStart, 0.12) ? Color.Green : Color.White);
-    HudSmall(EventPlayer(), <"Zone: <0> to <1>", TextPercent(zoneStart), TextPercent(zoneStart + 0.12)>, Location.Top, 2);
-    HudWorldTextOverHead(AllPlayers(Team.All), TextHealthBar(EventPlayer()), EventPlayer(), 1, ColorPlayerHealth(EventPlayer()));
+    CreateTitleHudText(EventPlayer(), <"Score: <0>", score>, PressPrompt(Button.Interact, "stop the needle in the zone"));
+    CreateLineHudText(EventPlayer(), MeterText(BouncingMeter(meterStart, 0.8)), Location.Top, 1, IsNeedleInZone(BouncingMeter(meterStart, 0.8), zoneStart, 0.12) ? Color.Green : Color.White);
+    CreateSmallHudText(EventPlayer(), <"Zone: <0> to <1>", PercentText(zoneStart), PercentText(zoneStart + 0.12)>, Location.Top, 2);
+    CreateTextOverHead(AllPlayers(Team.All), HealthBarText(EventPlayer()), EventPlayer(), 1, PlayerHealthColor(EventPlayer()));
 }
 
 rule: "Press Interact"
 Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    if (UiIsInZone(UiMeterBounce(meterStart, 0.8), zoneStart, 0.12))
+    if (IsNeedleInZone(BouncingMeter(meterStart, 0.8), zoneStart, 0.12))
     {
         score += 1;
-        FxDingSound(EventPlayer());
-        FxPickupFlash(PositionOf(EventPlayer()) + Up());
-        SmallMessage(EventPlayer(), <"<0> <1>", RichTextGreen(bracket, "Perfect!"), TextOrdinal(score)>);
+        PlayDingSound(EventPlayer());
+        PlayPickupFlash(PositionOf(EventPlayer()) + Up());
+        SmallMessage(EventPlayer(), <"<0> <1>", GreenText(bracket, "Perfect!"), OrdinalText(score)>);
     }
     else
     {
-        FxHitSound(EventPlayer());
-        SmallMessage(EventPlayer(), RichTextRed(bracket, "Missed"));
+        PlayHitSound(EventPlayer());
+        SmallMessage(EventPlayer(), RedText(bracket, "Missed"));
     }
     meterStart = TotalTimeElapsed();
     zoneStart = RandomReal(0.2, 0.8);
     // Last, because it waits while the text floats up.
-    HudFloatingText(floatingTextId, EventPlayer(), <"Score <0>", score>, EvaluateOnce(EyePosition(EventPlayer()) + FacingDirectionOf(EventPlayer()) * 3), 1.2,
+    ShowFloatingText(floatingTextId, EventPlayer(), <"Score <0>", score>, EvaluateOnce(EyePosition(EventPlayer()) + FacingDirectionOf(EventPlayer()) * 3), 1.2,
         Color.Green);
 }
 
 rule: "A bot to keep you company"
-if (BotHasRoom() == true)
-if (CountOf(PlayerBotsOn(Team.All)) == 0)
+if (HasRoomForBot() == true)
+if (CountOf(BotsOnTeam(Team.All)) == 0)
 {
-    BotSpawn(Hero.Reinhardt, Team.Team2, NearestWalkablePosition(PositionOf(HostPlayer()) + RandomValueInArray(spawnSpots)));
+    SpawnBot(Hero.Reinhardt, Team.Team2, NearestWalkablePosition(PositionOf(HostPlayer()) + RandomValueInArray(spawnSpots)));
     Wait(1, WaitBehavior.IgnoreCondition);
-    BotLookAt(LastCreatedEntity(), EyePosition(HostPlayer()));
-    FxAuraOn(LastCreatedEntity(), Color.Orange);
+    TurnBotToward(LastCreatedEntity(), EyePosition(HostPlayer()));
+    CreateAura(LastCreatedEntity(), Color.Orange);
 }

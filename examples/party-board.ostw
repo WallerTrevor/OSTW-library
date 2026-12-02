@@ -1,5 +1,5 @@
 import "../library.ostw";
-import "../game kits/library.ostw";
+import "../../OSTW game kits/library.ostw";     // the OSTW game kits repository, in a folder next to this library's
 import "party-board.lobby";
 
 // ============================================================================
@@ -63,14 +63,14 @@ playervar define scoreAtGameStart;       // to find who scored most in this game
 // A tile on the ring around the board's center.
 Vector TilePosition(Number tile): boardCenter + DirectionFromAngles(tile * 360 / TileCount, 0) * 12;
 // A blackjack score: aces count as 1 instead of 11 while the hand would bust.
-Number BlackjackScore(Number total, Number[] cards): total - 10 * Min(CountOf(FilteredArray(cards, CardRank(ArrayElement()) == 0)),
+Number BlackjackScore(Number total, Number[] cards): total - 10 * Min(CountOf(FilteredArray(cards, RankOf(ArrayElement()) == 0)),
     Max(0, RoundToInteger((total - 21) / 10, Rounding.Up)));
 
 // ---------- Setup ----------
 
 rule: "Setup: board, vote rings and HUD"
 {
-    MatchDisableDefaults(true);
+    DisableBuiltInGameMode(true);
     boardCenter = NearestWalkablePosition(Vector(0, 0, 0));
     voteRingSpots = [boardCenter + Vector(4, 0, 4), boardCenter + Vector(-4, 0, 4), boardCenter + Vector(-4, 0, -4), boardCenter + Vector(4, 0, -4)];
     memoryButtons = [Button.Jump, Button.Crouch, Button.Interact, Button.Melee];
@@ -84,28 +84,28 @@ rule: "Setup: board, vote rings and HUD"
     }
     for (tileIndex = 0; tileIndex < 4; tileIndex++)
     {
-        FxRingAt(EvaluateOnce(voteRingSpots[tileIndex]), 2, Color.Green, partyGame == 0 ? AllPlayers(Team.All) : null);
-        HudWorldText(partyGame == 0 ? AllPlayers(Team.All) : null, EvaluateOnce(GameNames[tileIndex]), EvaluateOnce(voteRingSpots[tileIndex] + Vector(0, 2, 0)), 2, Color.Green);
+        CreateRingEffect(EvaluateOnce(voteRingSpots[tileIndex]), 2, Color.Green, partyGame == 0 ? AllPlayers(Team.All) : null);
+        CreateWorldText(partyGame == 0 ? AllPlayers(Team.All) : null, EvaluateOnce(GameNames[tileIndex]), EvaluateOnce(voteRingSpots[tileIndex] + Vector(0, 2, 0)), 2, Color.Green);
     }
-    HudTitle(AllPlayers(Team.All), "Party Board", <"First team to <0> wins", PartyPointsToWin>, Location.Top, -30, Color.Yellow, Color.White);
-    LayoutTeamScores(AllPlayers(Team.All), Location.Top, -20);
-    VoteShow(partyGame == 0 ? AllPlayers(Team.All) : null, "Vote: stand in a ring for 2 seconds", GameNames, AllPlayers(Team.All), ArrayElement().partyVote);
-    HudTimer(partyGame == 0 ? AllPlayers(Team.All) : null, voteEndTime, "Vote ends in", Location.Top, 15);
-    LayoutTimerBar(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, turnStart + TurnSeconds, TurnSeconds, "Turn");
-    HudLine(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, <"<0>  (<1> left)", TurnText(TurnCurrent(turnOrder, turnNumber)),
+    CreateTitleHudText(AllPlayers(Team.All), "Party Board", <"First team to <0> wins", PartyPointsToWin>, Location.Top, -30, Color.Yellow, Color.White);
+    CreateTeamScoresHud(AllPlayers(Team.All), Location.Top, -20);
+    ShowVote(partyGame == 0 ? AllPlayers(Team.All) : null, "Vote: stand in a ring for 2 seconds", GameNames, AllPlayers(Team.All), ArrayElement().partyVote);
+    CreateTimerHud(partyGame == 0 ? AllPlayers(Team.All) : null, voteEndTime, "Vote ends in", Location.Top, 15);
+    CreateTimerBarHud(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, turnStart + TurnSeconds, TurnSeconds, "Turn");
+    CreateLineHudText(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, <"<0>  (<1> left)", TurnText(CurrentTurnPlayer(turnOrder, turnNumber)),
         TurnTimerText(turnStart, TurnSeconds)>, Location.Top, -14, Color.Yellow);
-    LayoutPlayerCard(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, TurnCurrent(turnOrder, turnNumber), Location.Left, 0);
-    LayoutControls(AllPlayers(Team.All), Button.Interact, "roll / play a card / hit / join the line", Button.SecondaryFire, "next card / stand",
+    CreatePlayerCardHud(partyGame == 1 || partyGame == 2 ? AllPlayers(Team.All) : null, CurrentTurnPlayer(turnOrder, turnNumber), Location.Left, 0);
+    CreateControlsHud(AllPlayers(Team.All), Button.Interact, "roll / play a card / hit / join the line", Button.SecondaryFire, "next card / stand",
         Button.Jump, "draw a card", Location.Right, 0);
-    LayoutSpacer(AllPlayers(Team.All), 1, Location.Right, 9);
-    LayoutScoreboard(AllPlayers(Team.All), AllPlayers(Team.All), "Party points", Location.Right, 10);
-    LayoutMenu(partyGame == 2 ? TurnCurrent(turnOrder, turnNumber) : null, "Your playable cards", menuOptions, menuSelection, Location.Left, 10);
-    HudWorldText(partyGame == 2 ? AllPlayers(Team.All) : null, <"Top card: <0>", CardName(LastOf(discardPile))>, boardCenter + Vector(0, 3, 0), 3,
-        CardSuitColor(CardSuit(LastOf(discardPile))));
-    HudWorldText(partyGame == 4 ? AllPlayers(Team.All) : null, <"Dealer: <0> + ?\n<1>: <2>", CardName(FirstOf(dealerCards)), tablePlayer,
+    CreateSpacerHud(AllPlayers(Team.All), 1, Location.Right, 9);
+    CreateScoreboardHud(AllPlayers(Team.All), AllPlayers(Team.All), "Party points", Location.Right, 10);
+    CreateMenuHud(partyGame == 2 ? CurrentTurnPlayer(turnOrder, turnNumber) : null, "Your playable cards", menuOptions, menuSelection, Location.Left, 10);
+    CreateWorldText(partyGame == 2 ? AllPlayers(Team.All) : null, <"Top card: <0>", CardName(LastOf(discardPile))>, boardCenter + Vector(0, 3, 0), 3,
+        SuitColor(SuitOf(LastOf(discardPile))));
+    CreateWorldText(partyGame == 4 ? AllPlayers(Team.All) : null, <"Dealer: <0> + ?\n<1>: <2>", CardName(FirstOf(dealerCards)), tablePlayer,
         BlackjackScore(playerTotal, playerCards)>, boardCenter + Vector(0, 3, 0), 2.5, Color.White);
-    HudLine(partyGame == 4 ? AllPlayers(Team.All) : null, QueuePositionText(blackjackLine, LocalPlayer()), Location.Left, 20, Color.SkyBlue);
-    HudSmall(partyGame == 4 && CountOf(blackjackLine) > 0 ? AllPlayers(Team.All) : null, <"Next up: <0>", QueueNext(blackjackLine)>, Location.Left, 21);
+    CreateLineHudText(partyGame == 4 ? AllPlayers(Team.All) : null, QueuePlaceText(blackjackLine, LocalPlayer()), Location.Left, 20, Color.SkyBlue);
+    CreateSmallHudText(partyGame == 4 && CountOf(blackjackLine) > 0 ? AllPlayers(Team.All) : null, <"Next up: <0>", NextInQueue(blackjackLine)>, Location.Left, 21);
 }
 
 rule: "Players: no fighting, no automatic respawns, start at the board"
@@ -116,14 +116,14 @@ if (HasSpawned(EventPlayer()) == true)
     DisableRespawning(EventPlayer());
     partyVote = -1;
     Teleport(EventPlayer(), TilePosition(boardTile));
-    LayoutStatBar(EventPlayer(), "Board", boardTile, TileCount, Color.SkyBlue, Location.Left, 30);
-    HudSmall(EventPlayer(), <"Hand: <0>", TextPlural(CountOf(hand), "card", "cards")>, Location.Left, 31);
+    CreateStatBarHud(EventPlayer(), "Board", boardTile, TileCount, Color.SkyBlue, Location.Left, 30);
+    CreateSmallHudText(EventPlayer(), <"Hand: <0>", PluralText(CountOf(hand), "card", "cards")>, Location.Left, 31);
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 // ---------- Voting ----------
@@ -135,18 +135,18 @@ if (IsTrueForAny(voteRingSpots, DistanceBetween(EventPlayer(), ArrayElement()) <
 {
     Wait(2, WaitBehavior.AbortWhenFalse);
     nearestRing = IndexOfArrayValue(voteRingSpots, FirstOf(SortedArray(voteRingSpots, DistanceBetween(EventPlayer(), ArrayElement()))));
-    VoteCast(partyVote, EventPlayer(), nearestRing, GameNames[nearestRing]);
+    CastVote(partyVote, EventPlayer(), nearestRing, GameNames[nearestRing]);
 }
 
 rule: "Vote: count the votes when everyone voted or time runs out"
 if (partyGame == 0)
-if (VoteCountVoted(AllPlayers(Team.All), ArrayElement().partyVote) > 0)
-if (VoteEveryoneVoted(AllPlayers(Team.All), ArrayElement().partyVote) || TotalTimeElapsed() > voteEndTime)
+if (NumberWhoVoted(AllPlayers(Team.All), ArrayElement().partyVote) > 0)
+if (HasEveryoneVoted(AllPlayers(Team.All), ArrayElement().partyVote) || TotalTimeElapsed() > voteEndTime)
 {
     Wait(1, WaitBehavior.IgnoreCondition);
-    partyGame = VoteWinner4(AllPlayers(Team.All), ArrayElement().partyVote) + 1;
+    partyGame = WinningOption(AllPlayers(Team.All), ArrayElement().partyVote) + 1;
     BigMessage(AllPlayers(Team.All), GameNames[partyGame - 1]);
-    SmallMessage(AllPlayers(Team.All), VoteOptionLine(partyGame - 1, GameNames[partyGame - 1], VoteCount(AllPlayers(Team.All), partyGame - 1,
+    SmallMessage(AllPlayers(Team.All), VoteOptionLine(partyGame - 1, GameNames[partyGame - 1], VotesFor(AllPlayers(Team.All), partyGame - 1,
         ArrayElement().partyVote)));
     AllPlayers(Team.All).partyVote = -1;
 }
@@ -156,9 +156,9 @@ void EndPartyGame() "End the party game"
 {
     actionInProgress = true;
     blackjackLine = [];
-    MinigameReward(gameWinner, 1);
+    RewardMinigameWinner(gameWinner, 1);
     ModifyTeamScore(TeamOf(gameWinner), 1);
-    TurnUnfreezeAll(AllPlayers(Team.All));
+    UnfreezeEveryone(AllPlayers(Team.All));
     Wait(3, WaitBehavior.IgnoreCondition);
     partyGame = 0;
     currentMinigame = -1;
@@ -189,27 +189,27 @@ if (TeamScore(Team.Team1) >= PartyPointsToWin || TeamScore(Team.Team2) >= PartyP
 // Moves to the next player's turn, freezes everyone else and says whose turn it is.
 void NextTurn() "Next turn"
 {
-    TurnAdvance(turnNumber, turnStart, CountOf(turnOrder));
-    TurnFreezeOthers(turnOrder, turnNumber);
-    TurnAnnounce(turnOrder, turnNumber);
+    AdvanceTurn(turnNumber, turnStart, CountOf(turnOrder));
+    FreezeOthersDuringTurn(turnOrder, turnNumber);
+    AnnounceTurn(turnOrder, turnNumber);
     menuSelection = 0;
 }
 
 rule: "Turn games: the teams take turns"
 if (partyGame == 1 || partyGame == 2)
 {
-    turnOrder = TurnOrderBy(AllPlayers(Team.All), SlotOf(ArrayElement()) * 2 + (TeamOf(ArrayElement()) == Team.Team2 ? 1 : 0));
+    turnOrder = PlayersInTurnOrder(AllPlayers(Team.All), SlotOf(ArrayElement()) * 2 + (TeamOf(ArrayElement()) == Team.Team2 ? 1 : 0));
     // Roll to see who goes first (NextTurn moves one ahead, so start one before).
-    turnNumber = DiceRoll(CountOf(turnOrder)) - 2;
+    turnNumber = DieRoll(CountOf(turnOrder)) - 2;
     NextTurn();
 }
 
 rule: "Turn games: a turn runs out"
 if (partyGame == 1 || partyGame == 2)
 if (actionInProgress == false)
-if (TurnTimedOut(turnStart, TurnSeconds) == true)
+if (HasTurnTimedOut(turnStart, TurnSeconds) == true)
 {
-    SmallMessage(AllPlayers(Team.All), <"<0> ran out of time", TurnCurrent(turnOrder, turnNumber)>);
+    SmallMessage(AllPlayers(Team.All), <"<0> ran out of time", CurrentTurnPlayer(turnOrder, turnNumber)>);
     NextTurn();
 }
 
@@ -217,7 +217,7 @@ rule: "Turn games: 5 second warning"
 if (partyGame == 1 || partyGame == 2)
 if (TurnTimeLeft(turnStart, TurnSeconds) <= 5)
 {
-    SmallMessage(TurnCurrent(turnOrder, turnNumber), "5 seconds left!");
+    SmallMessage(CurrentTurnPlayer(turnOrder, turnNumber), "5 seconds left!");
 }
 
 rule: "A player left: drop them from the turn order and the line"
@@ -225,7 +225,7 @@ Event.OnPlayerLeave
 {
     turnOrder = FilteredArray(turnOrder, EntityExists(ArrayElement()));
     turnNumber = turnNumber % Max(1, CountOf(turnOrder));
-    QueueRemoveLeavers(blackjackLine);
+    RemoveLeaversFromQueue(blackjackLine);
 }
 
 // ---------- 1. Dice Dash ----------
@@ -233,14 +233,14 @@ Event.OnPlayerLeave
 rule: "Dice Dash: press Interact to roll"
 Event.OngoingPlayer
 if (partyGame == 1)
-if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
+if (IsPlayersTurn(EventPlayer(), turnOrder, turnNumber) == true)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (actionInProgress == false)
 {
     actionInProgress = true;
-    DiceRollAnimated(diceResult, AllPlayers(Team.All), 6);
+    RollDieAnimated(diceResult, AllPlayers(Team.All), 6);
     boardTile += diceResult;
-    HudFloatingText(floatingTextId, AllPlayers(Team.All), <"+<0>", diceResult>, EvaluateOnce(EyePosition(EventPlayer())), 1.5, Color.Yellow);
+    ShowFloatingText(floatingTextId, AllPlayers(Team.All), <"+<0>", diceResult>, EvaluateOnce(EyePosition(EventPlayer())), 1.5, Color.Yellow);
     Teleport(EventPlayer(), TilePosition(boardTile % TileCount));
     if (boardTile >= TileCount)
     {
@@ -253,7 +253,7 @@ if (actionInProgress == false)
     if (boardTile % 4 == 0)
     {
         // Lucky tile: the better of two d20 rolls; 12 or more jumps two tiles ahead.
-        diceResult = DiceRollWithAdvantage(20);
+        diceResult = DieRollWithAdvantage(20);
         SmallMessage(AllPlayers(Team.All), <"Lucky tile! <0> rolled <1> with advantage", EventPlayer(), diceResult>);
         if (diceResult >= 12)
         {
@@ -263,14 +263,14 @@ if (actionInProgress == false)
     else if (boardTile % 4 == 2)
     {
         // Coin tile: heads moves you ahead, tails moves you back.
-        diceResult = DiceCoinFlip();
-        SmallMessage(AllPlayers(Team.All), <"Coin tile: <0>!", DiceCoinText(diceResult)>);
+        diceResult = CoinFlip();
+        SmallMessage(AllPlayers(Team.All), <"Coin tile: <0>!", CoinFlipText(diceResult)>);
         boardTile = Max(0, boardTile + (diceResult ? 1 : -1));
     }
     else if (boardTile % 5 == 3)
     {
         // Trap tile: the worse of two d20 rolls; under 8 sends you back two.
-        diceResult = DiceRollWithDisadvantage(20);
+        diceResult = DieRollWithDisadvantage(20);
         SmallMessage(AllPlayers(Team.All), <"Trap tile! <0> rolled <1> with disadvantage", EventPlayer(), diceResult>);
         if (diceResult < 8)
         {
@@ -280,7 +280,7 @@ if (actionInProgress == false)
     else if (boardTile == 9)
     {
         // Rocket tile: two d3 dice.
-        diceResult = DiceRollTwo(3);
+        diceResult = TwoDiceRoll(3);
         SmallMessage(AllPlayers(Team.All), <"Rocket tile! <0> flies <1> more tiles", EventPlayer(), diceResult>);
         boardTile += diceResult;
     }
@@ -300,9 +300,9 @@ if (actionInProgress == false)
 rule: "Card Match: shuffle and flip the first card"
 if (partyGame == 2)
 {
-    drawDeck = CardShuffledDeck(52);
+    drawDeck = ShuffledDeck(52);
     discardPile = [];
-    CardDraw(discardPile, drawDeck, 1);
+    DrawCards(discardPile, drawDeck, 1);
 }
 
 rule: "Card Match: deal five cards to everyone"
@@ -311,15 +311,15 @@ if (partyGame == 2)
 if (CountOf(discardPile) > 0)
 {
     hand = [];
-    CardDraw(hand, drawDeck, 5);
+    DrawCards(hand, drawDeck, 5);
 }
 
 rule: "Card Match: keep the current player's menu up to date"
 Event.OngoingPlayer
 if (partyGame == 2)
-if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
+if (IsPlayersTurn(EventPlayer(), turnOrder, turnNumber) == true)
 {
-    playableCards = CardPlayable(CardSortedHand(hand), LastOf(discardPile));
+    playableCards = PlayableCards(SortedHand(hand), LastOf(discardPile));
     menuOptions = CountOf(playableCards) > 0 ? MappedArray(playableCards, CardName(ArrayElement())) : ["No match: press Jump to draw"];
     menuSelection = Min(menuSelection, Max(0, CountOf(playableCards) - 1));
     Wait(0.25, WaitBehavior.IgnoreCondition);
@@ -329,7 +329,7 @@ if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
 rule: "Card Match: Secondary Fire picks the next card"
 Event.OngoingPlayer
 if (partyGame == 2)
-if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
+if (IsPlayersTurn(EventPlayer(), turnOrder, turnNumber) == true)
 if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
 {
     menuSelection = (menuSelection + 1) % Max(1, CountOf(playableCards));
@@ -338,15 +338,15 @@ if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
 rule: "Card Match: Interact plays the picked card"
 Event.OngoingPlayer
 if (partyGame == 2)
-if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
+if (IsPlayersTurn(EventPlayer(), turnOrder, turnNumber) == true)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (CountOf(playableCards) > 0)
 {
-    if (!CardMatches(playableCards[menuSelection], LastOf(discardPile)))
+    if (!CanPlayOn(playableCards[menuSelection], LastOf(discardPile)))
     {
         return;
     }
-    CardPlay(hand, discardPile, playableCards[menuSelection]);
+    PlayCard(hand, discardPile, playableCards[menuSelection]);
     SmallMessage(AllPlayers(Team.All), <"<0> played <1>", EventPlayer(), CardName(LastOf(discardPile))>);
     if (CountOf(hand) == 0)
     {
@@ -354,10 +354,10 @@ if (CountOf(playableCards) > 0)
         EndPartyGame();
         return;
     }
-    if (LastOf(discardPile) == CardMake(1, 11))
+    if (LastOf(discardPile) == CardNumber(1, 11))
     {
         // The queen of hearts gives an extra turn.
-        SmallMessage(AllPlayers(Team.All), <"The <0> of <1>! <2> goes again", CardRankName(11), CardSuitName(1), EventPlayer()>);
+        SmallMessage(AllPlayers(Team.All), <"The <0> of <1>! <2> goes again", RankName(11), SuitName(1), EventPlayer()>);
         turnStart = TotalTimeElapsed();
         return;
     }
@@ -367,15 +367,15 @@ if (CountOf(playableCards) > 0)
 rule: "Card Match: Jump draws a card and ends the turn"
 Event.OngoingPlayer
 if (partyGame == 2)
-if (TurnIsMine(EventPlayer(), turnOrder, turnNumber) == true)
+if (IsPlayersTurn(EventPlayer(), turnOrder, turnNumber) == true)
 if (IsButtonHeld(EventPlayer(), Button.Jump) == true)
 {
     if (CountOf(drawDeck) == 0)
     {
-        CardReshuffle(drawDeck, discardPile);
+        ReshufflePile(drawDeck, discardPile);
         SmallMessage(AllPlayers(Team.All), "The pile was shuffled back into the deck");
     }
-    CardDraw(hand, drawDeck, 1);
+    DrawCards(hand, drawDeck, 1);
     SmallMessage(EventPlayer(), <"You drew <0>", CardName(LastOf(hand))>);
     NextTurn();
 }
@@ -387,11 +387,11 @@ if (partyGame == 3)
 {
     for (rallyRound = 0; rallyRound < 3; rallyRound++)
     {
-        if (MinigameAllPlayed(3, playedMinigames))
+        if (AreAllMinigamesPlayed(3, playedMinigames))
         {
             playedMinigames = [];
         }
-        rallyStep = MinigamePickNew(3, playedMinigames);
+        rallyStep = NewMinigameIndex(3, playedMinigames);
         ModifyVariable(playedMinigames, Operation.AppendToArray, rallyStep);
         Resurrect(FilteredArray(AllPlayers(Team.All), IsDead(ArrayElement())));
         AllPlayers(Team.All).sequenceStep = 0;
@@ -399,14 +399,14 @@ if (partyGame == 3)
         signalTime = 0;
         if (rallyStep == 0)
         {
-            MinigameAnnounce("Quick Time", "Press the button on your screen in time", 3);
+            AnnounceMinigame("Quick Time", "Press the button on your screen in time", 3);
             currentMinigame = 0;
             Wait(5, WaitBehavior.IgnoreCondition);
         }
         else if (rallyStep == 1)
         {
-            reactionButton = MinigameRandomButton();
-            MinigameAnnounce("Reaction Test", <"Wait for GO, then press <0>", InputBindingString(reactionButton)>, 3);
+            reactionButton = RandomMinigameButton();
+            AnnounceMinigame("Reaction Test", <"Wait for GO, then press <0>", InputBindingString(reactionButton)>, 3);
             currentMinigame = 1;
             Wait(RandomReal(1.5, 4), WaitBehavior.IgnoreCondition);
             signalTime = TotalTimeElapsed();
@@ -415,8 +415,8 @@ if (partyGame == 3)
         }
         else
         {
-            memorySequence = MinigameSequence(memoryButtons, 4);
-            MinigameAnnounce("Button Memory", "Watch the four buttons, then press them in order", 2);
+            memorySequence = RandomSequence(memoryButtons, 4);
+            AnnounceMinigame("Button Memory", "Watch the four buttons, then press them in order", 2);
             for (tileIndex = 0; tileIndex < 4; tileIndex++)
             {
                 BigMessage(AllPlayers(Team.All), InputBindingString(memorySequence[tileIndex]));
@@ -440,15 +440,15 @@ if (currentMinigame == 0)
 if (IsAlive(EventPlayer()) == true)
 {
     Wait(RandomReal(0.5, 2), WaitBehavior.IgnoreCondition);
-    MinigameQuickTime(quickButton, quickPromptTime, EventPlayer());
+    RunQuickTimeEvent(quickButton, quickPromptTime, EventPlayer());
     WaitUntil(IsButtonHeld(EventPlayer(), quickButton), 2);
-    if (MinigamePressedInTime(EventPlayer(), quickButton, quickPromptTime, 1.5))
+    if (WasPressedInTime(EventPlayer(), quickButton, quickPromptTime, 1.5))
     {
-        MinigameReward(EventPlayer(), 1);
+        RewardMinigameWinner(EventPlayer(), 1);
     }
     else
     {
-        MinigameEliminate(EventPlayer(), "Too slow!");
+        EliminateFromMinigame(EventPlayer(), "Too slow!");
     }
 }
 
@@ -460,15 +460,15 @@ if (IsButtonHeld(EventPlayer(), reactionButton) == true)
 {
     if (signalTime == 0)
     {
-        MinigameEliminate(EventPlayer(), "Too early!");
+        EliminateFromMinigame(EventPlayer(), "Too early!");
         return;
     }
-    reactionTime = MinigameReactionTime(signalTime);
-    SmallMessage(EventPlayer(), <"Your reaction time: <0> seconds", TextDecimal(reactionTime, 3)>);
+    reactionTime = ReactionTime(signalTime);
+    SmallMessage(EventPlayer(), <"Your reaction time: <0> seconds", DecimalText(reactionTime, 3)>);
     if (reactionWinner == null)
     {
         reactionWinner = EventPlayer();
-        MinigameReward(EventPlayer(), 1);
+        RewardMinigameWinner(EventPlayer(), 1);
     }
 }
 
@@ -480,10 +480,10 @@ if (sequenceStep < 4)
 if (IsButtonHeld(EventPlayer(), memorySequence[sequenceStep]) == true)
 {
     sequenceStep += 1;
-    FxDingSound(EventPlayer());
+    PlayDingSound(EventPlayer());
     if (sequenceStep == 4)
     {
-        MinigameReward(EventPlayer(), 1);
+        RewardMinigameWinner(EventPlayer(), 1);
     }
 }
 
@@ -495,7 +495,7 @@ if (sequenceStep < 4)
 if (IsTrueForAny(memoryButtons, IsButtonHeld(EventPlayer(), ArrayElement()) && ArrayElement() != memorySequence[sequenceStep] &&
     ArrayElement() != memorySequence[sequenceStep - 1]) == true)
 {
-    MinigameEliminate(EventPlayer(), "Wrong button!");
+    EliminateFromMinigame(EventPlayer(), "Wrong button!");
 }
 
 // ---------- 4. Blackjack Line ----------
@@ -503,13 +503,13 @@ if (IsTrueForAny(memoryButtons, IsButtonHeld(EventPlayer(), ArrayElement()) && A
 // Shuffles a fresh deck and deals two cards each to the table player and the dealer.
 void DealHand() "Deal a blackjack hand"
 {
-    drawDeck = RandomizedArray(CardNewDeck(52));
+    drawDeck = RandomizedArray(NewDeck(52));
     playerCards = [];
     dealerCards = [];
-    CardDraw(playerCards, drawDeck, 2);
-    CardDraw(dealerCards, drawDeck, 2);
-    playerTotal = CardBlackjackValue(playerCards[0]) + CardBlackjackValue(playerCards[1]);
-    dealerTotal = CardBlackjackValue(dealerCards[0]) + CardBlackjackValue(dealerCards[1]);
+    DrawCards(playerCards, drawDeck, 2);
+    DrawCards(dealerCards, drawDeck, 2);
+    playerTotal = BlackjackValue(playerCards[0]) + BlackjackValue(playerCards[1]);
+    dealerTotal = BlackjackValue(dealerCards[0]) + BlackjackValue(dealerCards[1]);
     SmallMessage(tablePlayer, <"You have <0> and <1>", CardName(playerCards[0]), CardName(playerCards[1])>);
 }
 
@@ -529,7 +529,7 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == false)
 if (tablePlayer != EventPlayer())
 {
-    QueueJoin(blackjackLine, EventPlayer());
+    JoinQueue(blackjackLine, EventPlayer());
 }
 
 rule: "Blackjack Line: Crouch + Interact leaves the line"
@@ -538,14 +538,14 @@ if (partyGame == 4)
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 {
-    QueueLeave(blackjackLine, EventPlayer());
+    LeaveQueue(blackjackLine, EventPlayer());
     SmallMessage(EventPlayer(), "You left the line");
 }
 
 rule: "Blackjack Line: tell the next player they're up next"
 Event.OngoingPlayer
 if (partyGame == 4)
-if (QueuePosition(blackjackLine, EventPlayer()) == 1)
+if (PlaceInQueue(blackjackLine, EventPlayer()) == 1)
 {
     SmallMessage(EventPlayer(), "You're next!");
 }
@@ -555,8 +555,8 @@ if (partyGame == 4)
 if (tablePlayer == null)
 if (CountOf(blackjackLine) > 0)
 {
-    QueueRemoveLeavers(blackjackLine);
-    QueuePopNext(blackjackLine, tablePlayer);
+    RemoveLeaversFromQueue(blackjackLine);
+    TakeNextFromQueue(blackjackLine, tablePlayer);
     BigMessage(tablePlayer, "Your hand! Interact hits, Secondary Fire stands");
     DealHand();
 }
@@ -567,13 +567,13 @@ if (partyGame == 4)
 if (tablePlayer == EventPlayer())
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 {
-    CardDraw(playerCards, drawDeck, 1);
-    playerTotal += CardBlackjackValue(LastOf(playerCards));
+    DrawCards(playerCards, drawDeck, 1);
+    playerTotal += BlackjackValue(LastOf(playerCards));
     SmallMessage(EventPlayer(), <"<0>: you have <1>", CardName(LastOf(playerCards)), BlackjackScore(playerTotal, playerCards)>);
     if (BlackjackScore(playerTotal, playerCards) > 21)
     {
         BigMessage(AllPlayers(Team.All), <"<0> busts!", EventPlayer()>);
-        QueueSendToBack(blackjackLine, EventPlayer());
+        SendToBackOfQueue(blackjackLine, EventPlayer());
         tablePlayer = null;
         handsPlayed += 1;
     }
@@ -589,8 +589,8 @@ if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
     while (BlackjackScore(dealerTotal, dealerCards) < 17)
     {
         Wait(1, WaitBehavior.IgnoreCondition);
-        CardDraw(dealerCards, drawDeck, 1);
-        dealerTotal += CardBlackjackValue(LastOf(dealerCards));
+        DrawCards(dealerCards, drawDeck, 1);
+        dealerTotal += BlackjackValue(LastOf(dealerCards));
         SmallMessage(AllPlayers(Team.All), <"Dealer draws <0> (<1>)", CardName(LastOf(dealerCards)), BlackjackScore(dealerTotal, dealerCards)>);
     }
     handsPlayed += 1;
@@ -604,7 +604,7 @@ if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
     else
     {
         BigMessage(AllPlayers(Team.All), "The dealer wins");
-        QueueSendToBack(blackjackLine, EventPlayer());
+        SendToBackOfQueue(blackjackLine, EventPlayer());
         tablePlayer = null;
     }
 }

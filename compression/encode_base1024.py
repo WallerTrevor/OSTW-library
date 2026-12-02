@@ -6,13 +6,13 @@ Usage:
     python3 encode_base1024.py <accuracy> <vectors|numbers> --file values.txt
 
 accuracy is 0.25, 0.1, 0.01 or 0.001 (matching base1024-acc0_25.ostw ... base1024-acc0_001.ostw).
-Values can be pasted in any form that contains the numbers, e.g. the dev tools' VectorText:
+Values can be pasted in any form that contains the numbers, e.g. the dev tools' VectorCodeText:
     "Vector(12.35, 1.2, -45.67), Vector(3, 4, 5)"   or   "1, 2.5, -3"
 
 Prints an OSTW string array to paste into your code, e.g.
     globalvar define spawnData;
     spawnData = ["...", "..."];
-then read it with e.g. TenthVector(base1024Table, spawnData, 0).
+then read it with e.g. TenthVectorAt(base1024Table, spawnData, 0).
 
 Before printing, the script decodes its own output with the exact formulas the OSTW macros use,
 so if it prints data, the data decodes correctly.

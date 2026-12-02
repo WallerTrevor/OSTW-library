@@ -3,24 +3,24 @@ import "../players/players.ostw";
 
 // ============================================================================
 //  Match: skip the setup phases, turn off Overwatch's own scoring and winning, run the clock, end the match.
-//  Most custom modes start with: MatchDisableDefaults(); and a rule with condition MatchIsSettingUp() that runs MatchSkipSetup().
+//  Most custom modes start with: DisableBuiltInGameMode(); and a rule with condition IsMatchSettingUp() that runs SkipSetup().
 // ============================================================================
 
 // The match is still in hero assembly or the setup countdown.
-Boolean MatchIsSettingUp(): IsAssemblingHeroes() || IsInSetup();
+Boolean IsMatchSettingUp(): IsAssemblingHeroes() || IsInSetup();
 // The match is actually being played.
-Boolean MatchIsPlaying(): IsGameInProgress();
+Boolean IsMatchPlaying(): IsGameInProgress();
 // The match timer as "4:59".
-String MatchTimeText(): TextCountdown(MatchTime());
+String MatchTimeText(): CountdownText(MatchTime());
 
 // Skips hero assembly and the setup countdown so the game starts right away.
-void MatchSkipSetup()
+void SkipSetup()
 {
     SetMatchTime(0);
 }
 
 // Turns off Overwatch's own win conditions, scoring, announcer and (unless keepMusic) music, for modes that run their own.
-void MatchDisableDefaults(in Boolean keepMusic = false)
+void DisableBuiltInGameMode(in Boolean keepMusic = false)
 {
     DisableCompletion();
     DisableScoring();
@@ -32,43 +32,43 @@ void MatchDisableDefaults(in Boolean keepMusic = false)
 }
 
 // Sets the match clock to minutes.
-void MatchSetMinutes(in Number minutes)
+void SetMatchMinutes(in Number minutes)
 {
     SetMatchTime(minutes * 60);
 }
 
 // Stops the match clock.
-void MatchPauseClock()
+void PauseMatchClock()
 {
     PauseMatchTime();
 }
 
 // Restarts the match clock.
-void MatchResumeClock()
+void ResumeMatchClock()
 {
     UnpauseMatchTime();
 }
 
 // Ends the match with a winning player (free-for-all).
-void MatchWinPlayer(in Player player)
+void EndMatchWithWinner(in Player player)
 {
     DeclarePlayerVictory(player);
 }
 
 // Ends the match with a winning team.
-void MatchWinTeam(in Team team)
+void EndMatchWithWinningTeam(in Team team)
 {
     DeclareTeamVictory(team);
 }
 
 // Ends the match as a draw.
-void MatchDraw()
+void EndMatchInDraw()
 {
     DeclareMatchDraw();
 }
 
 // Ends the match: the team with the higher score wins, a tie is a draw.
-void MatchEndByTeamScore()
+void EndMatchByTeamScore()
 {
     if (TeamScore(Team.Team1) == TeamScore(Team.Team2))
     {
@@ -81,13 +81,13 @@ void MatchEndByTeamScore()
 }
 
 // Ends the match: the top scoring player wins.
-void MatchEndByPlayerScore()
+void EndMatchByPlayerScore()
 {
-    DeclarePlayerVictory(PlayerTopScorer());
+    DeclarePlayerVictory(TopScorerIn());
 }
 
 // A dramatic finish: slow motion and a big message for seconds, then the player wins. Waits.
-void MatchFinishInSlowMotion(in Player winner, in Number seconds = 2, in Number speedPercent = 25)
+void EndMatchInSlowMotion(in Player winner, in Number seconds = 2, in Number speedPercent = 25)
 {
     SetSlowMotion(speedPercent);
     BigMessage(AllPlayers(Team.All), <"<0> wins!", winner>);

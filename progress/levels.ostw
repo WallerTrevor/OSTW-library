@@ -6,24 +6,24 @@ import "../math/math.ostw";
 // ============================================================================
 
 // XP needed to go from level to the next.
-Number LevelXpForNext(Number level, Number base = 100, Number step = 50): base + step * (level - 1);
+Number XpForNextLevel(Number level, Number base = 100, Number step = 50): base + step * (level - 1);
 // Total XP needed to reach level.
-Number LevelTotalXp(Number level, Number base = 100, Number step = 50): (level - 1) * base + step * (level - 1) * (level - 2) / 2;
+Number TotalXpForLevel(Number level, Number base = 100, Number step = 50): (level - 1) * base + step * (level - 1) * (level - 2) / 2;
 // The level for total xp (1 at 0 XP).
-Number LevelFromXp(Number xp, Number base = 100, Number step = 50): 1 + (step == 0 ? MathFloor(xp / base + 0.0001) :
-    MathFloor((SquareRoot((base - step / 2) * (base - step / 2) + 2 * step * xp) - (base - step / 2)) / step + 0.0001));
+Number LevelFromXp(Number xp, Number base = 100, Number step = 50): 1 + (step == 0 ? RoundDown(xp / base + 0.0001) :
+    RoundDown((SquareRoot((base - step / 2) * (base - step / 2) + 2 * step * xp) - (base - step / 2)) / step + 0.0001));
 // XP earned since reaching the current level.
-Number LevelXpIntoLevel(Number xp, Number base = 100, Number step = 50): xp - LevelTotalXp(LevelFromXp(xp, base, step), base, step);
+Number XpIntoLevel(Number xp, Number base = 100, Number step = 50): xp - TotalXpForLevel(LevelFromXp(xp, base, step), base, step);
 // How far to the next level, 0 to 1.
-Number LevelProgress(Number xp, Number base = 100, Number step = 50): LevelXpIntoLevel(xp, base, step) / LevelXpForNext(LevelFromXp(xp, base, step), base, step);
+Number LevelProgress(Number xp, Number base = 100, Number step = 50): XpIntoLevel(xp, base, step) / XpForNextLevel(LevelFromXp(xp, base, step), base, step);
 // "Lv. 5".
 String LevelText(Number level): <"Lv. <0>", level>;
 // "35/300 XP" toward the next level.
-String LevelXpText(Number xp, Number base = 100, Number step = 50): <"<0>/<1> XP", MathFloor(LevelXpIntoLevel(xp, base, step)),
-    LevelXpForNext(LevelFromXp(xp, base, step), base, step)>;
+String XpText(Number xp, Number base = 100, Number step = 50): <"<0>/<1> XP", RoundDown(XpIntoLevel(xp, base, step)),
+    XpForNextLevel(LevelFromXp(xp, base, step), base, step)>;
 
 // Celebrates reaching newLevel.
-void LevelUpEffect(in Player player, in Number newLevel)
+void PlayLevelUpEffect(in Player player, in Number newLevel)
 {
     BigMessage(player, <"Level <0>!", newLevel>);
     PlayEffect(AllPlayers(Team.All), PlayEffect.RingExplosion, Color.Yellow, player, 4);
@@ -31,18 +31,18 @@ void LevelUpEffect(in Player player, in Number newLevel)
 }
 
 // Adds XP and celebrates any level gained. xp is your variable.
-void LevelAddXp(ref Number xp, in Player player, in Number amount, in Number base = 100, in Number step = 50)
+void AddXp(ref Number xp, in Player player, in Number amount, in Number base = 100, in Number step = 50)
 {
     if (LevelFromXp(xp + amount, base, step) > LevelFromXp(xp, base, step))
     {
-        LevelUpEffect(player, LevelFromXp(xp + amount, base, step));
+        PlayLevelUpEffect(player, LevelFromXp(xp + amount, base, step));
     }
     xp += amount;
 }
 
 // A level bar: "Lv. 5  35/300 XP".
-void LevelShowBar(in Player player, in Number xp, in Number base = 100, in Number step = 50, in Number sortOrder = 0)
+void ShowLevelBar(in Player player, in Number xp, in Number base = 100, in Number step = 50, in Number sortOrder = 0)
 {
-    CreateProgressBarHudText(player, LevelProgress(xp, base, step) * 100, <"<0>  <1>", LevelText(LevelFromXp(xp, base, step)), LevelXpText(xp, base, step)>,
+    CreateProgressBarHudText(player, LevelProgress(xp, base, step) * 100, <"<0>  <1>", LevelText(LevelFromXp(xp, base, step)), XpText(xp, base, step)>,
         Location.Top, sortOrder, Color.Yellow, Color.White, ProgressBarHudEvaluation.VisibleToValuesAndColor, Spectators.DefaultVisibility);
 }

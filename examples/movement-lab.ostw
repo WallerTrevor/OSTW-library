@@ -1,5 +1,5 @@
 import "../library.ostw";
-import "../game kits/library.ostw";
+import "../../OSTW game kits/library.ostw";     // the OSTW game kits repository, in a folder next to this library's
 import "movement-lab.lobby";
 
 // ============================================================================
@@ -31,7 +31,7 @@ Vector CameraSpot: Vector(-21.2, 0, 21.2);
 // The humans standing at a station (they see its readouts).
 Player[] PlayersAt(Vector spot): FilteredArray(AllPlayers(Team.All), DistanceBetween(ArrayElement(), spot) < 9 && !IsDummyBot(ArrayElement()));
 // The closest living human to a spot.
-Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(PlayerLivingHumansOn(Team.All), DistanceBetween(ArrayElement(), spot)));
+Player ClosestHumanTo(Vector spot): FirstOf(SortedArray(LivingHumansOnTeam(Team.All), DistanceBetween(ArrayElement(), spot)));
 
 String[] MoveNames: ["Launch up", "Launch forward", "Knocked back from the middle", "Pulled to the middle", "Velocity set to 10 m/s to the left",
     "8 m/s added forward", "Dash the way you're moving", "Catapult (lofted 40 degrees)", "Jump 6 m high", "Frozen for 2 s", "Stop dead", "Stop moving sideways",
@@ -59,7 +59,7 @@ playervar define pullStep;
 
 rule: "Hub: an icon and a sign for each station"
 {
-    MatchDisableDefaults();
+    DisableBuiltInGameMode();
     CreateInWorldText(AllPlayers(Team.All), "MOVEMENT LAB: eight stations in a ring 30 m out. Follow the icons.", Vector(0, 2.5, 0), 2, Clipping.DoNotClip,
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateIcon(AllPlayers(Team.All), InputSpot + Vector(0, 6, 0), Icon.Plus, IconRev.VisibleTo, Color.Yellow, true);
@@ -115,7 +115,7 @@ rule: "The target bots"
     Wait(1, WaitBehavior.IgnoreCondition);
     SetStatus(inputBot, null, Status.PhasedOut, 9999);
     // The guard slowly looks around.
-    StartFacing(guardBot, VectorFromYaw(180 + 70 * TimeWave(8)), 60, Relative.ToWorld, FacingRev.DirectionAndTurnRate);
+    StartFacing(guardBot, DirectionFromYaw(180 + 70 * SineWave(8)), 60, Relative.ToWorld, FacingRev.DirectionAndTurnRate);
 }
 
 rule: "Bots come back 3 seconds after they go down"
@@ -133,25 +133,25 @@ Vector FreezeRing: InputSpot + Vector(4, 0, -3);
 
 rule: "Input: the aim orb, the direction beams, the freeze ring and the readouts"
 {
-    CreateEffect(AllPlayers(Team.All), Effect.Sphere, InputIsAimingAt(inputFocus, AimOrb, 10) ? Color.Green : Color.Red, AimOrb, 0.5,
+    CreateEffect(AllPlayers(Team.All), Effect.Sphere, IsAimingAt(inputFocus, AimOrb, 10) ? Color.Green : Color.Red, AimOrb, 0.5,
         EffectRev.VisibleToPositionRadiusAndColor);
-    CreateBeamEffect(InputHasMovement(inputFocus, 0.2) ? AllPlayers(Team.All) : null, BeamType.GoodBeam, PositionOf(inputFocus) + Vector(0, 0.3, 0),
-        PositionOf(inputFocus) + Vector(0, 0.3, 0) + InputMoveDirection(inputFocus) * 2, Color.SkyBlue, EffectRev.VisibleToPositionAndRadius);
-    CreateBeamEffect(InputHasMovement(inputFocus, 0.2) ? AllPlayers(Team.All) : null, BeamType.GoodBeam, PositionOf(inputFocus) + Vector(0, 0.2, 0),
-        PositionOf(inputFocus) + Vector(0, 0.2, 0) + InputMoveScreenDirection(inputFocus, 0) * 2, Color.Yellow, EffectRev.VisibleToPositionAndRadius);
-    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, InputAimPoint(inputFocus, 30), InputAimPoint(inputFocus, 30) + InputAimSurfaceNormal(inputFocus, 30),
+    CreateBeamEffect(IsPressingMovement(inputFocus, 0.2) ? AllPlayers(Team.All) : null, BeamType.GoodBeam, PositionOf(inputFocus) + Vector(0, 0.3, 0),
+        PositionOf(inputFocus) + Vector(0, 0.3, 0) + ThrottleDirectionOf(inputFocus) * 2, Color.SkyBlue, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(IsPressingMovement(inputFocus, 0.2) ? AllPlayers(Team.All) : null, BeamType.GoodBeam, PositionOf(inputFocus) + Vector(0, 0.2, 0),
+        PositionOf(inputFocus) + Vector(0, 0.2, 0) + ScreenThrottleDirectionOf(inputFocus, 0) * 2, Color.Yellow, EffectRev.VisibleToPositionAndRadius);
+    CreateBeamEffect(AllPlayers(Team.All), BeamType.GoodBeam, AimPointOf(inputFocus, 30), AimPointOf(inputFocus, 30) + AimSurfaceNormalOf(inputFocus, 30),
         Color.White, EffectRev.VisibleToPositionAndRadius);
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Blue, FreezeRing, 1.2, EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "aim at the orb: it turns green   blue beam: your keys as a direction   yellow: the same as a fixed screen direction",
         InputSpot + Vector(0, 3.2, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateInWorldText(AllPlayers(Team.All), "blue ring: every button off for 3 s", FreezeRing + Vector(0, 1.2, 0), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo,
         Color.SkyBlue, Spectators.DefaultVisibility);
-    CreateInWorldText(AllPlayers(Team.All), InputButtonPrompt(Button.Interact, "ping the station"), InputSpot + Vector(0, 1.2, -3), 1.2, Clipping.DoNotClip,
+    CreateInWorldText(AllPlayers(Team.All), ButtonPrompt(Button.Interact, "ping the station"), InputSpot + Vector(0, 1.2, -3), 1.2, Clipping.DoNotClip,
         InworldTextRev.VisibleToAndString, Color.Yellow, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(InputSpot), <"INPUT   pressing a movement key <0>   forward <1>   sideways <2>", InputHasMovement(LocalPlayer(), 0.2),
-        MathRoundDecimals(InputForward(LocalPlayer()), 2), MathRoundDecimals(InputSideways(LocalPlayer()), 2)>,
-        <"Under your crosshair: <0>   on the Zenyatta's head: <1>", InputAimedPlayer(LocalPlayer(), 100), InputIsAimingAtPlayer(LocalPlayer(), inputBot, 5)>,
-        InputHoldPrompt(Button.Crouch, "see the white beam stand off the floor where you aim"),
+    CreateHudText(PlayersAt(InputSpot), <"INPUT   pressing a movement key <0>   forward <1>   sideways <2>", IsPressingMovement(LocalPlayer(), 0.2),
+        RoundToDecimals(ForwardInputOf(LocalPlayer()), 2), RoundToDecimals(SidewaysInputOf(LocalPlayer()), 2)>,
+        <"Under your crosshair: <0>   on the Zenyatta's head: <1>", PlayerUnderCrosshair(LocalPlayer(), 100), IsAimingAtPlayer(LocalPlayer(), inputBot, 5)>,
+        HoldPrompt(Button.Crouch, "see the white beam stand off the floor where you aim"),
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -167,10 +167,10 @@ rule: "Input: the blue ring takes every button away for 3 seconds"
 Event.OngoingPlayer
 if (DistanceBetween(EventPlayer(), FreezeRing) < 1.2)
 {
-    InputDisallowAllButtons(EventPlayer());
+    DisallowAllButtons(EventPlayer());
     SmallMessage(EventPlayer(), "No buttons for 3 seconds");
     Wait(3, WaitBehavior.IgnoreCondition);
-    InputAllowAllButtons(EventPlayer());
+    AllowAllButtons(EventPlayer());
 }
 
 // ---------- Movement: 13 ways to move a player, a wind zone, a mud zone and a hover ring ----------
@@ -189,8 +189,8 @@ rule: "Movement: the zones and the readouts"
     CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next move   Interact: do it", MovesSpot + Vector(0, 1.5, 0), 1.2, Clipping.DoNotClip,
         InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(MovesSpot), <"MOVEMENT   <0> (<1> of 13)", MoveNames[LocalPlayer().moveIndex], LocalPlayer().moveIndex + 1>,
-        <"A 6 m jump needs <0> m/s up; a 40 degree catapult at 18 m/s goes <1>", MathRoundDecimals(MoveJumpSpeedForHeight(6, 17.5), 1),
-        MoveLoftedVelocity(FacingDirectionOf(LocalPlayer()), 40, 18)>, null,
+        <"A 6 m jump needs <0> m/s up; a 40 degree catapult at 18 m/s goes <1>", RoundToDecimals(JumpSpeedForHeight(6, 17.5), 1),
+        LoftedVelocity(FacingDirectionOf(LocalPlayer()), 40, 18)>, null,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -200,7 +200,7 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 if (DistanceBetween(EventPlayer(), MovesSpot) < 9)
 {
-    EventPlayer().moveIndex = MathNextIndex(EventPlayer().moveIndex, 13);
+    EventPlayer().moveIndex = NextIndex(EventPlayer().moveIndex, 13);
 }
 
 rule: "Movement: Interact does the move (1 to 7)"
@@ -212,35 +212,35 @@ if (EventPlayer().moveIndex < 7)
 {
     if (EventPlayer().moveIndex == 0)
     {
-        MoveLaunchUp(EventPlayer(), 12);
+        LaunchUp(EventPlayer(), 12);
     }
     else if (EventPlayer().moveIndex == 1)
     {
-        MoveLaunch(EventPlayer(), Normalize(VectorFlatFacing(EventPlayer()) + Up()), 15);
+        Launch(EventPlayer(), Normalize(FlatFacingDirectionOf(EventPlayer()) + Up()), 15);
     }
     else if (EventPlayer().moveIndex == 2)
     {
-        MoveKnockBack(EventPlayer(), MovesSpot, 12, 0.4);
+        KnockBack(EventPlayer(), MovesSpot, 12, 0.4);
     }
     else if (EventPlayer().moveIndex == 3)
     {
         for (EventPlayer().pullStep = 0; EventPlayer().pullStep < 10; EventPlayer().pullStep++)
         {
-            MovePullTowards(EventPlayer(), MovesSpot + Up(), 3);
+            PullTowards(EventPlayer(), MovesSpot + Up(), 3);
             Wait(0.1, WaitBehavior.IgnoreCondition);
         }
     }
     else if (EventPlayer().moveIndex == 4)
     {
-        MoveSetVelocity(EventPlayer(), Vector(10, 0, 0));
+        SetVelocity(EventPlayer(), Vector(10, 0, 0));
     }
     else if (EventPlayer().moveIndex == 5)
     {
-        MoveAddVelocity(EventPlayer(), VectorFlatFacing(EventPlayer()), 8);
+        AddVelocity(EventPlayer(), FlatFacingDirectionOf(EventPlayer()), 8);
     }
     else
     {
-        MoveDashInInputDirection(EventPlayer(), 15);
+        DashInInputDirection(EventPlayer(), 15);
     }
 }
 
@@ -253,54 +253,54 @@ if (EventPlayer().moveIndex >= 7)
 {
     if (EventPlayer().moveIndex == 7)
     {
-        MoveSetVelocity(EventPlayer(), MoveLoftedVelocity(FacingDirectionOf(EventPlayer()), 40, 18));
+        SetVelocity(EventPlayer(), LoftedVelocity(FacingDirectionOf(EventPlayer()), 40, 18));
     }
     else if (EventPlayer().moveIndex == 8)
     {
-        MoveLaunchUp(EventPlayer(), MoveJumpSpeedForHeight(6, 17.5));
+        LaunchUp(EventPlayer(), JumpSpeedForHeight(6, 17.5));
     }
     else if (EventPlayer().moveIndex == 9)
     {
-        MoveFreeze(EventPlayer(), 2);
+        FreezeMovement(EventPlayer(), 2);
     }
     else if (EventPlayer().moveIndex == 10)
     {
-        MoveStop(EventPlayer());
+        StopMomentum(EventPlayer());
     }
     else if (EventPlayer().moveIndex == 11)
     {
-        MoveStopHorizontal(EventPlayer());
+        StopHorizontalMomentum(EventPlayer());
     }
     else
     {
-        MoveTeleportToWalkable(EventPlayer(), MovesSpot);
+        TeleportToWalkable(EventPlayer(), MovesSpot);
     }
 }
 
 rule: "Movement: the wind zone pushes you along +Z"
 Event.OngoingPlayer
-if (VectorFlatDistance(PositionOf(EventPlayer()), WindZone) < 2.5)
+if (FlatDistanceBetween(PositionOf(EventPlayer()), WindZone) < 2.5)
 {
-    MoveApplyWind(EventPlayer(), Vector(0, 0, 8), 0.1);
+    ApplyWind(EventPlayer(), Vector(0, 0, 8), 0.1);
     Wait(0.1, WaitBehavior.AbortWhenFalse);
     LoopIfConditionIsTrue();
 }
 
 rule: "Movement: the mud zone slows you down"
 Event.OngoingPlayer
-if (VectorFlatDistance(PositionOf(EventPlayer()), MudZone) < 2.5)
+if (FlatDistanceBetween(PositionOf(EventPlayer()), MudZone) < 2.5)
 {
-    MoveApplyDrag(EventPlayer(), 1.5);
+    ApplyDrag(EventPlayer(), 1.5);
     Wait(0.1, WaitBehavior.AbortWhenFalse);
     LoopIfConditionIsTrue();
 }
 
 rule: "Movement: over the white ring you stop falling (hover)"
 Event.OngoingPlayer
-if (VectorFlatDistance(PositionOf(EventPlayer()), HoverRing) < 1.5)
+if (FlatDistanceBetween(PositionOf(EventPlayer()), HoverRing) < 1.5)
 if (IsInAir(EventPlayer()) == true)
 {
-    MoveStopFalling(EventPlayer());
+    StopFalling(EventPlayer());
     Wait(0.05, WaitBehavior.AbortWhenFalse);
     LoopIfConditionIsTrue();
 }
@@ -315,43 +315,43 @@ Vector TeleporterOut: Vector(0, 0, 6);
 
 rule: "Pads: draw them, and the readouts"
 {
-    PadShow(JumpPad, Color.Green, 1.5, Icon.ArrowUp);
-    PadShow(LaunchPad, Color.Orange, 1.5, Icon.ArrowRight);
-    PadShow(DashPad, Color.SkyBlue, 1.5, Icon.ArrowLeft);
-    PadShowTeleporter(TeleporterIn, TeleporterOut, Color.Violet);
+    ShowPad(JumpPad, Color.Green, 1.5, Icon.ArrowUp);
+    ShowPad(LaunchPad, Color.Orange, 1.5, Icon.ArrowRight);
+    ShowPad(DashPad, Color.SkyBlue, 1.5, Icon.ArrowLeft);
+    ShowTeleporter(TeleporterIn, TeleporterOut, Color.Violet);
     CreateInWorldText(AllPlayers(Team.All), "green: jump   orange: launch   blue: dash the way you face   violet: teleport to the middle", PadsSpot + Vector(0, 2.5, 0), 1.1,
         Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(PadsSpot), <"PADS   on the jump pad: <0>   on the dash pad: <1>", CountOf(PadPlayersOn(JumpPad, 1.5)), CountOf(PadPlayersOn(DashPad, 1.5))>,
-        <"You're on the launch pad: <0>", PadIsOn(LocalPlayer(), LaunchPad, 1.5)>, null,
+    CreateHudText(PlayersAt(PadsSpot), <"PADS   on the jump pad: <0>   on the dash pad: <1>", CountOf(PlayersOnPad(JumpPad, 1.5)), CountOf(PlayersOnPad(DashPad, 1.5))>,
+        <"You're on the launch pad: <0>", IsOnPad(LocalPlayer(), LaunchPad, 1.5)>, null,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
 rule: "Pads: the jump pad"
 Event.OngoingPlayer
-if (PadIsOn(EventPlayer(), JumpPad, 1.5) == true)
+if (IsOnPad(EventPlayer(), JumpPad, 1.5) == true)
 {
-    PadJump(EventPlayer(), 15);
+    UseJumpPad(EventPlayer(), 15);
 }
 
 rule: "Pads: the launch pad throws you toward the Platformer station"
 Event.OngoingPlayer
-if (PadIsOn(EventPlayer(), LaunchPad, 1.5) == true)
+if (IsOnPad(EventPlayer(), LaunchPad, 1.5) == true)
 {
-    PadLaunch(EventPlayer(), Normalize(Vector(0, 1, -1.2)), 20);
+    UseLaunchPad(EventPlayer(), Normalize(Vector(0, 1, -1.2)), 20);
 }
 
 rule: "Pads: the dash pad"
 Event.OngoingPlayer
-if (PadIsOn(EventPlayer(), DashPad, 1.5) == true)
+if (IsOnPad(EventPlayer(), DashPad, 1.5) == true)
 {
-    PadDash(EventPlayer(), 18);
+    UseDashPad(EventPlayer(), 18);
 }
 
 rule: "Pads: the teleporter"
 Event.OngoingPlayer
-if (PadIsOn(EventPlayer(), TeleporterIn, 1.5) == true)
+if (IsOnPad(EventPlayer(), TeleporterIn, 1.5) == true)
 {
-    PadTeleport(EventPlayer(), TeleporterOut, PadsSpot);
+    UseTeleporter(EventPlayer(), TeleporterOut, PadsSpot);
 }
 
 // ---------- Platformer: a side-scrolling lane with double jumps, air dashes and wall kicks ----------
@@ -366,9 +366,9 @@ rule: "Platformer: the lane and the readouts"
         EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "the lane: a side-scroller with floaty jumps. Jump again in the air, Interact: air dash, Melee: wall kick",
         PlatformerSpot + Vector(0, 2.5, -8.5), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(PlatformerSpot), <"PLATFORMER   falling <0>   in coyote time <1>   can jump <2>", PlatformerIsFalling(LocalPlayer()),
-        PlatformerCoyoteTime(LocalPlayer().leftGroundAt, 0.15), PlatformerCanJump(LocalPlayer(), LocalPlayer().leftGroundAt, 0.15)>,
-        <"Off the lane's plane by <0> m   double jump used <1>   air dash used <2>", MathRoundDecimals(PlatformerPlaneDrift(LocalPlayer(), PlatformerSpot, Left()), 2),
+    CreateHudText(PlayersAt(PlatformerSpot), <"PLATFORMER   falling <0>   in coyote time <1>   can jump <2>", IsFalling(LocalPlayer()),
+        IsInCoyoteTime(LocalPlayer().leftGroundAt, 0.15), CanJump(LocalPlayer(), LocalPlayer().leftGroundAt, 0.15)>,
+        <"Off the lane's plane by <0> m   double jump used <1>   air dash used <2>", RoundToDecimals(DriftFromPlane(LocalPlayer(), PlatformerSpot, Left()), 2),
         LocalPlayer().doubleJumpUsed, LocalPlayer().airDashUsed>, null,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
@@ -378,15 +378,15 @@ Event.OngoingPlayer
 if (InLane(EventPlayer()) == true)
 if (IsDummyBot(EventPlayer()) == false)
 {
-    CameraStartSideScroll(EventPlayer(), 12, Left(), 1);
-    PlatformerSetPhysics(EventPlayer(), 150, 60);
+    StartSideScrollCamera(EventPlayer(), 12, Left(), 1);
+    SetJumpPhysics(EventPlayer(), 150, 60);
     while (InLane(EventPlayer()))
     {
-        PlatformerSnapToPlane(EventPlayer(), PlatformerSpot, Left());
+        SnapToPlane(EventPlayer(), PlatformerSpot, Left());
         Wait(0.05, WaitBehavior.IgnoreCondition);
     }
     StopCamera(EventPlayer());
-    PlatformerSetPhysics(EventPlayer(), 100, 100);
+    SetJumpPhysics(EventPlayer(), 100, 100);
 }
 
 rule: "Platformer: leaving the ground starts coyote time"
@@ -409,9 +409,9 @@ Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Jump) == true)
 if (DistanceBetween(EventPlayer(), PlatformerSpot) < 10)
 {
-    if (!PlatformerCanJump(EventPlayer(), EventPlayer().leftGroundAt, 0.15))
+    if (!CanJump(EventPlayer(), EventPlayer().leftGroundAt, 0.15))
     {
-        PlatformerDoubleJump(EventPlayer().doubleJumpUsed, EventPlayer(), 10);
+        DoubleJump(EventPlayer().doubleJumpUsed, EventPlayer(), 10);
     }
 }
 
@@ -420,7 +420,7 @@ Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (DistanceBetween(EventPlayer(), PlatformerSpot) < 10)
 {
-    PlatformerAirDash(EventPlayer().airDashUsed, EventPlayer(), 14);
+    AirDash(EventPlayer().airDashUsed, EventPlayer(), 14);
 }
 
 rule: "Platformer: Melee in the air kicks off an imaginary wall"
@@ -429,37 +429,37 @@ if (IsButtonHeld(EventPlayer(), Button.Melee) == true)
 if (IsInAir(EventPlayer()) == true)
 if (DistanceBetween(EventPlayer(), PlatformerSpot) < 10)
 {
-    PlatformerWallJump(EventPlayer(), 11);
+    WallJump(EventPlayer(), 11);
 }
 
 // ---------- Ball: a ball to kick and hit, with its shadow and where it's going ----------
 
 rule: "Ball: draw it, and the readouts"
 {
-    BallReset(ballPosition, ballVelocity, BallSpot + Vector(0, 0.5, 0));
-    BallShow(ballPosition, 0.5, Color.White);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, ballPosition + BallNextVelocity(ballVelocity, 0.25, 15, 0.2) * 0.25, 0.15,
+    ResetBall(ballPosition, ballVelocity, BallSpot + Vector(0, 0.5, 0));
+    ShowBall(ballPosition, 0.5, Color.White);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, ballPosition + NextBallVelocity(ballVelocity, 0.25, 15, 0.2) * 0.25, 0.15,
         EffectRev.VisibleToPositionAndRadius);
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.White, BallSpot + Vector(0, 0.05, 0), 12, EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "walk into the ball to kick it, Interact near it to hit it where you aim (the yellow dot: where it's heading)",
         BallSpot + Vector(0, 1.5, -6), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(BallSpot), <"BALL   resting on the ground <0>   it would land at <1>", BallIsOnGround(ballPosition, 0.5), BallGroundSpot(ballPosition)>,
-        <"You're touching it <0>   your kick would be <1>", BallIsTouchedBy(LocalPlayer(), ballPosition, 0.5), BallKickVelocity(LocalPlayer(), 15, 0.3)>,
-        <"Your hit would be <0>", BallHitVelocity(LocalPlayer(), ballVelocity, 15, 0.2)>,
+    CreateHudText(PlayersAt(BallSpot), <"BALL   resting on the ground <0>   it would land at <1>", IsBallOnGround(ballPosition, 0.5), BallGroundSpot(ballPosition)>,
+        <"You're touching it <0>   your kick would be <1>", IsTouchingBall(LocalPlayer(), ballPosition, 0.5), KickVelocity(LocalPlayer(), 15, 0.3)>,
+        <"Your hit would be <0>", HitVelocity(LocalPlayer(), ballVelocity, 15, 0.2)>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
 rule: "Ball: physics, 20 steps a second"
 {
-    BallStep(ballPosition, ballVelocity, 0.05, 15, 0.7);
-    ballToucher = BallToucher(ballPosition, 0.5);
+    StepBall(ballPosition, ballVelocity, 0.05, 15, 0.7);
+    ballToucher = PlayerTouchingBall(ballPosition, 0.5);
     if (ballToucher != null)
     {
-        BallKick(ballVelocity, ballToucher, ballPosition, 12, 0.3);
+        KickBall(ballVelocity, ballToucher, ballPosition, 12, 0.3);
     }
-    if (VectorFlatDistance(ballPosition, BallSpot) > 12)
+    if (FlatDistanceBetween(ballPosition, BallSpot) > 12)
     {
-        BallReset(ballPosition, ballVelocity, BallSpot + Vector(0, 0.5, 0));
+        ResetBall(ballPosition, ballVelocity, BallSpot + Vector(0, 0.5, 0));
     }
     Wait(0.05, WaitBehavior.IgnoreCondition);
     Loop();
@@ -470,7 +470,7 @@ Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (DistanceBetween(EventPlayer(), ballPosition) < 3)
 {
-    BallHit(ballVelocity, EventPlayer(), ballPosition, 15);
+    HitBall(ballVelocity, EventPlayer(), ballPosition, 15);
 }
 
 // ---------- Combat: a guard that spots you, backstabs, a mine with falloff and a healing fountain ----------
@@ -484,13 +484,13 @@ rule: "Combat: the mine, the fountain and the readouts"
     CreateEffect(AllPlayers(Team.All), Effect.Ring, Color.Green, FountainSpot, 3, EffectRev.VisibleTo);
     CreateInWorldText(AllPlayers(Team.All), "red: a mine every 6 s (less damage farther out)   green: a healing fountain   shoot the Widowmaker in the back",
         CombatSpot + Vector(0, 2.5, -2), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
-    CreateHudText(PlayersAt(CombatSpot), <"COMBAT   the guard sees you: <0>", CombatIsInVisionCone(guardBot, LocalPlayer(), 60, 25)>,
-        <"Standing here, the mine would hit you for <0>", MathRound(CombatFalloffDamage(DistanceBetween(LocalPlayer(), MineSpot), 5, 60, 10))>, null,
+    CreateHudText(PlayersAt(CombatSpot), <"COMBAT   the guard sees you: <0>", IsInVisionCone(guardBot, LocalPlayer(), 60, 25)>,
+        <"Standing here, the mine would hit you for <0>", RoundToNearest(FalloffDamage(DistanceBetween(LocalPlayer(), MineSpot), 5, 60, 10))>, null,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
 rule: "Combat: the guard shouts when it sees someone"
-if (IsTrueForAny(PlayersAt(CombatSpot), CombatIsInVisionCone(guardBot, ArrayElement(), 60, 25)) == true)
+if (IsTrueForAny(PlayersAt(CombatSpot), IsInVisionCone(guardBot, ArrayElement(), 60, 25)) == true)
 {
     Communicate(guardBot, Communication.Hello);
     BigMessage(PlayersAt(CombatSpot), "Spotted by the guard!");
@@ -502,17 +502,17 @@ rule: "Combat: the mine goes off every 6 seconds, hurting less toward the edge"
     Wait(6, WaitBehavior.IgnoreCondition);
     PlayEffect(AllPlayers(Team.All), PlayEffect.BadExplosion, Color.Red, MineSpot, 5);
     PlayEffect(AllPlayers(Team.All), PlayEffect.ExplosionSound, Color.White, MineSpot, 100);
-    blastVictims = CombatPlayersInBlast(MineSpot, 5, Team.Team1);
+    blastVictims = PlayersInBlast(MineSpot, 5, Team.Team1);
     for (loopIndex = 0; loopIndex < CountOf(blastVictims); loopIndex++)
     {
-        Damage(blastVictims[loopIndex], null, CombatFalloffDamage(DistanceBetween(blastVictims[loopIndex], MineSpot), 5, 60, 10));
+        Damage(blastVictims[loopIndex], null, FalloffDamage(DistanceBetween(blastVictims[loopIndex], MineSpot), 5, 60, 10));
     }
     Loop();
 }
 
 rule: "Combat: the fountain heals team 1"
 {
-    CombatHealInRadius(FountainSpot, 3, 15, Team.Team1, null);
+    HealInRadius(FountainSpot, 3, 15, Team.Team1, null);
     Wait(0.5, WaitBehavior.IgnoreCondition);
     Loop();
 }
@@ -520,8 +520,8 @@ rule: "Combat: the fountain heals team 1"
 rule: "Combat: hits on the guard from behind deal 50 extra damage"
 Event.OnDamageDealt
 if (Victim() == guardBot)
-if (CombatIsWorkshopEvent() == false)
-if (CombatIsHitFromBehind(guardBot, EventPlayer()) == true)
+if (IsWorkshopEvent() == false)
+if (IsHitFromBehind(guardBot, EventPlayer()) == true)
 {
     // The extra damage is a workshop hit, so it doesn't set this rule off again.
     Damage(guardBot, EventPlayer(), 50);
@@ -533,7 +533,7 @@ Event.OnDamageTaken
 if (DistanceBetween(EventPlayer(), CombatSpot) < 9)
 if (IsDummyBot(EventPlayer()) == false)
 {
-    SmallMessage(EventPlayer(), CombatIsWorkshopEvent() ? "That was the workshop (the mine)" : "That was a hero");
+    SmallMessage(EventPlayer(), IsWorkshopEvent() ? "That was the workshop (the mine)" : "That was a hero");
 }
 
 // ---------- Turrets: two turrets that shoot team 1, and one you aim ----------
@@ -544,11 +544,11 @@ Vector YourTurret: TurretsSpot + Vector(0, 1.5, -3);
 
 rule: "Turrets: draw them, and the readouts"
 {
-    TurretShow(TurretA, Color.Red);
-    TurretShow(TurretB, Color.Red);
-    TurretShow(YourTurret, Color.Green);
-    TurretShowSight(TurretA, Team.Team1, 15);
-    TurretShowSight(TurretB, Team.Team1, 15);
+    ShowTurret(TurretA, Color.Red);
+    ShowTurret(TurretB, Color.Red);
+    ShowTurret(YourTurret, Color.Green);
+    ShowTurretSight(TurretA, Team.Team1, 15);
+    ShowTurretSight(TurretB, Team.Team1, 15);
     CreateInWorldText(AllPlayers(Team.All), "red turrets shoot team 1 within 15 m. Interact: the green turret shoots whoever you aim at", TurretsSpot + Vector(0, 3, 0),
         1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(TurretsSpot), <"TURRETS   the left turret has a target <0>: <1>", TurretHasTarget(TurretA, Team.Team1, 15), TurretTarget(TurretA, Team.Team1, 15)>,
@@ -557,8 +557,8 @@ rule: "Turrets: draw them, and the readouts"
 
 rule: "Turrets: the red turrets fire twice a second"
 {
-    TurretStep(TurretA, Team.Team1, null, 15, 5);
-    TurretStep(TurretB, Team.Team1, null, 15, 5);
+    StepTurret(TurretA, Team.Team1, null, 15, 5);
+    StepTurret(TurretB, Team.Team1, null, 15, 5);
     Wait(0.5, WaitBehavior.IgnoreCondition);
     Loop();
 }
@@ -567,27 +567,27 @@ rule: "Turrets: Interact makes the green turret shoot whoever you aim at"
 Event.OngoingPlayer
 if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (DistanceBetween(EventPlayer(), TurretsSpot) < 9)
-if (InputAimedPlayer(EventPlayer(), 50) != null)
+if (PlayerUnderCrosshair(EventPlayer(), 50) != null)
 {
-    TurretShoot(YourTurret, InputAimedPlayer(EventPlayer(), 50), EventPlayer(), 20);
+    ShootFromTurret(YourTurret, PlayerUnderCrosshair(EventPlayer(), 50), EventPlayer(), 20);
 }
 
 // ---------- Camera: eight cameras to try, and where each one would sit ----------
 
 rule: "Camera: where each camera would be, and the readouts"
 {
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Gray, CameraThirdPersonWantedEye(cameraFocus, 4, 0.5, 0.8), 0.15, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.White, CameraThirdPersonEye(cameraFocus, 4, 0.5, 0.8), 0.2, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, CameraThirdPersonLook(cameraFocus, 30), 0.15, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, CameraSideScrollEye(cameraFocus, 6, Left(), 1), 0.2, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, CameraIsometricEye(cameraFocus, 8, 45, 35), 0.2, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(CameraOrbitEye(CameraSpot, 6, 4, 12)), 0.25, EffectRev.VisibleToPositionAndRadius);
-    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Purple, CameraTopDownEye(CameraSpot, 6) + CameraShakeOffset(0.3, 25), 0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Gray, ThirdPersonWantedEye(cameraFocus, 4, 0.5, 0.8), 0.15, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.White, ThirdPersonEye(cameraFocus, 4, 0.5, 0.8), 0.2, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Red, ThirdPersonLookAt(cameraFocus, 30), 0.15, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.SkyBlue, SideScrollEye(cameraFocus, 6, Left(), 1), 0.2, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Green, IsometricEye(cameraFocus, 8, 45, 35), 0.2, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Yellow, UpdateEveryFrame(OrbitEye(CameraSpot, 6, 4, 12)), 0.25, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(AllPlayers(Team.All), Effect.Orb, Color.Purple, TopDownEye(CameraSpot, 6) + CameraShakeOffset(0.3, 25), 0.25, EffectRev.VisibleToPositionAndRadius);
     CreateInWorldText(AllPlayers(Team.All), "Crouch + Interact: next camera   Interact: use it. Orbs: where each camera sits for the closest player",
         CameraSpot + Vector(0, 2.5, -3), 1.1, Clipping.DoNotClip, InworldTextRev.VisibleTo, Color.White, Spectators.DefaultVisibility);
     CreateHudText(PlayersAt(CameraSpot), <"CAMERA   <0> (<1> of 8)", CameraNames[LocalPlayer().cameraIndex], LocalPlayer().cameraIndex + 1>,
         "gray: third person wanted   white: pulled in from walls   red: what it looks at   blue: side-scroll   green: isometric",
-        <"yellow: orbit   purple: top-down, shaking (looks at <0>)", CameraTopDownLook(CameraSpot, Forward())>,
+        <"yellow: orbit   purple: top-down, shaking (looks at <0>)", TopDownLookAt(CameraSpot, Forward())>,
         Location.Left, 10, Color.Yellow, Color.White, Color.White, HudTextRev.VisibleToAndString, Spectators.VisibleNever);
 }
 
@@ -597,7 +597,7 @@ if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
 if (IsButtonHeld(EventPlayer(), Button.Crouch) == true)
 if (DistanceBetween(EventPlayer(), CameraSpot) < 9)
 {
-    EventPlayer().cameraIndex = MathNextIndex(EventPlayer().cameraIndex, 8);
+    EventPlayer().cameraIndex = NextIndex(EventPlayer().cameraIndex, 8);
 }
 
 rule: "Camera: Interact starts it"
@@ -608,31 +608,31 @@ if (DistanceBetween(EventPlayer(), CameraSpot) < 9)
 {
     if (EventPlayer().cameraIndex == 0)
     {
-        CameraStartThirdPerson(EventPlayer(), 4, 0.5, 0.8, 20);
+        StartThirdPersonCamera(EventPlayer(), 4, 0.5, 0.8, 20);
     }
     else if (EventPlayer().cameraIndex == 1)
     {
-        CameraStartTopDown(EventPlayer(), CameraSpot, 25, Forward());
+        StartTopDownCamera(EventPlayer(), CameraSpot, 25, Forward());
     }
     else if (EventPlayer().cameraIndex == 2)
     {
-        CameraStartTopDownFollow(EventPlayer(), 20, 10);
+        StartFollowingTopDownCamera(EventPlayer(), 20, 10);
     }
     else if (EventPlayer().cameraIndex == 3)
     {
-        CameraStartOrbit(EventPlayer(), CameraSpot, 15, 8, 20);
+        StartOrbitCamera(EventPlayer(), CameraSpot, 15, 8, 20);
     }
     else if (EventPlayer().cameraIndex == 4)
     {
-        CameraStartIsometric(EventPlayer(), 20, 45, 35);
+        StartIsometricCamera(EventPlayer(), 20, 45, 35);
     }
     else if (EventPlayer().cameraIndex == 5)
     {
-        CameraStartSideScroll(EventPlayer(), 12, Left(), 1);
+        StartSideScrollCamera(EventPlayer(), 12, Left(), 1);
     }
     else if (EventPlayer().cameraIndex == 6)
     {
-        CameraShake(EventPlayer(), 0.3, 1);
+        ShakeCamera(EventPlayer(), 0.3, 1);
     }
     else
     {

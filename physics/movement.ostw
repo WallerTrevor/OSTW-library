@@ -5,37 +5,37 @@ import "../input/input.ostw";
 //  Movement: exact velocities, stopping, launching, knockback, pulls, drag and wind.
 //  Methods use "in" parameters, so they add no variables: each argument is pasted straight in.
 //  That also means an argument is read again every time it's used, so pass a stored value
-//  (not RandomReal(...)) where the same value must be used twice, e.g. MoveSetVelocity's velocity.
+//  (not RandomReal(...)) where the same value must be used twice, e.g. SetVelocity's velocity.
 // ============================================================================
 
 // ---------- Velocity ----------
 
 // Sets the player's velocity to exactly velocity, whatever they were doing.
-void MoveSetVelocity(in Player player, in Vector velocity)
+void SetVelocity(in Player player, in Vector velocity)
 {
     ApplyImpulse(player, Normalize(velocity - VelocityOf(player)), MagnitudeOf(velocity - VelocityOf(player)), Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Stops the player dead (all speed gone).
-void MoveStop(in Player player = EventPlayer())
+void StopMomentum(in Player player = EventPlayer())
 {
     ApplyImpulse(player, Vector(0, 0, 0) - Normalize(VelocityOf(player)), MagnitudeOf(VelocityOf(player)), Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Stops sideways movement but keeps falling/rising.
-void MoveStopHorizontal(in Player player = EventPlayer())
+void StopHorizontalMomentum(in Player player = EventPlayer())
 {
-    ApplyImpulse(player, Vector(0, 0, 0) - Normalize(VectorFlat(VelocityOf(player))), HorizontalSpeedOf(player), Relative.ToWorld, ContraryMotion.Incorporate);
+    ApplyImpulse(player, Vector(0, 0, 0) - Normalize(FlatVector(VelocityOf(player))), HorizontalSpeedOf(player), Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Stops the player falling (keeps sideways movement). Does nothing while they're going up.
-void MoveStopFalling(in Player player = EventPlayer())
+void StopFalling(in Player player = EventPlayer())
 {
     ApplyImpulse(player, Up(), Max(0, -YOf(VelocityOf(player))), Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Adds speed in a direction on top of whatever they're doing.
-void MoveAddVelocity(in Player player, in Vector direction, in Number speed)
+void AddVelocity(in Player player, in Vector direction, in Number speed)
 {
     ApplyImpulse(player, direction, speed, Relative.ToWorld, ContraryMotion.Incorporate);
 }
@@ -43,51 +43,51 @@ void MoveAddVelocity(in Player player, in Vector direction, in Number speed)
 // ---------- Launching and knockback ----------
 
 // Launches the player in a direction at speed (cancels movement the other way first).
-void MoveLaunch(in Player player, in Vector direction, in Number speed)
+void Launch(in Player player, in Vector direction, in Number speed)
 {
     ApplyImpulse(player, direction, speed, Relative.ToWorld, ContraryMotion.Cancel);
 }
 
 // Launches the player straight up.
-void MoveLaunchUp(in Player player = EventPlayer(), in Number speed = 12)
+void LaunchUp(in Player player = EventPlayer(), in Number speed = 12)
 {
     ApplyImpulse(player, Up(), speed, Relative.ToWorld, ContraryMotion.Cancel);
 }
 
 // Knocks the player away from a spot (explosions, punches). lift tilts the push upward (0 = flat, 1 = 45 degrees).
-void MoveKnockBack(in Player player, in Vector from, in Number speed = 10, in Number lift = 0.3)
+void KnockBack(in Player player, in Vector from, in Number speed = 10, in Number lift = 0.3)
 {
-    ApplyImpulse(player, Normalize(VectorFlatDirectionTowards(from, PositionOf(player)) + Vector(0, lift, 0)), speed, Relative.ToWorld, ContraryMotion.Cancel);
+    ApplyImpulse(player, Normalize(FlatDirectionTowards(from, PositionOf(player)) + Vector(0, lift, 0)), speed, Relative.ToWorld, ContraryMotion.Cancel);
 }
 
 // Pulls the player toward a spot (hooks, black holes). Call it repeatedly for a constant pull.
-void MovePullTowards(in Player player, in Vector point, in Number speed = 10)
+void PullTowards(in Player player, in Vector point, in Number speed = 10)
 {
     ApplyImpulse(player, DirectionTowards(PositionOf(player), point), speed, Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Dashes the player forward the way they're looking (flat).
-void MoveDash(in Player player = EventPlayer(), in Number speed = 15)
+void Dash(in Player player = EventPlayer(), in Number speed = 15)
 {
-    ApplyImpulse(player, VectorFlatFacing(player), speed, Relative.ToWorld, ContraryMotion.Cancel);
+    ApplyImpulse(player, FlatFacingDirectionOf(player), speed, Relative.ToWorld, ContraryMotion.Cancel);
 }
 
 // Dashes the player the way their movement keys point (or forward if they aren't pressing any).
-void MoveDashInInputDirection(in Player player = EventPlayer(), in Number speed = 15)
+void DashInInputDirection(in Player player = EventPlayer(), in Number speed = 15)
 {
-    ApplyImpulse(player, InputHasMovement(player) ? InputMoveDirection(player) : VectorFlatFacing(player), speed, Relative.ToWorld, ContraryMotion.Cancel);
+    ApplyImpulse(player, IsPressingMovement(player) ? ThrottleDirectionOf(player) : FlatFacingDirectionOf(player), speed, Relative.ToWorld, ContraryMotion.Cancel);
 }
 
 // ---------- Drag and wind (call these every tick or loop step) ----------
 
 // Slows sideways movement by amount this step (rolling balls, ice). Never pushes backward.
-void MoveApplyDrag(in Player player, in Number amount)
+void ApplyDrag(in Player player, in Number amount)
 {
-    ApplyImpulse(player, Vector(0, 0, 0) - Normalize(VectorFlat(VelocityOf(player))), Min(HorizontalSpeedOf(player), amount), Relative.ToWorld, ContraryMotion.Incorporate);
+    ApplyImpulse(player, Vector(0, 0, 0) - Normalize(FlatVector(VelocityOf(player))), Min(HorizontalSpeedOf(player), amount), Relative.ToWorld, ContraryMotion.Incorporate);
 }
 
 // Pushes the player with wind: windPerSecond is the push per second, stepSeconds is how often you call it.
-void MoveApplyWind(in Player player, in Vector windPerSecond, in Number stepSeconds = 0.1)
+void ApplyWind(in Player player, in Vector windPerSecond, in Number stepSeconds = 0.1)
 {
     ApplyImpulse(player, Normalize(windPerSecond), MagnitudeOf(windPerSecond) * stepSeconds, Relative.ToWorld, ContraryMotion.Incorporate);
 }
@@ -95,20 +95,20 @@ void MoveApplyWind(in Player player, in Vector windPerSecond, in Number stepSeco
 // ---------- Placing ----------
 
 // Teleports the player and turns them to look at a spot.
-void MoveTeleportFacing(in Player player, in Vector position, in Vector lookAt)
+void TeleportFacing(in Player player, in Vector position, in Vector lookAt)
 {
     Teleport(player, position);
     SetFacing(player, DirectionTowards(position + Vector(0, 1.5, 0), lookAt), Relative.ToWorld);
 }
 
 // Teleports the player to the closest spot near position they can stand on.
-void MoveTeleportToWalkable(in Player player, in Vector position)
+void TeleportToWalkable(in Player player, in Vector position)
 {
     Teleport(player, NearestWalkablePosition(position));
 }
 
 // Stops the player from moving for seconds (they can still look and shoot).
-void MoveFreeze(in Player player, in Number seconds)
+void FreezeMovement(in Player player, in Number seconds)
 {
     SetStatus(player, null, Status.Rooted, seconds);
 }
@@ -116,6 +116,6 @@ void MoveFreeze(in Player player, in Number seconds)
 // ---------- Launch math ----------
 
 // A launch velocity: the compass heading of direction, tilted loftDegrees up, at speed (golf clubs, catapults).
-Vector MoveLoftedVelocity(Vector direction, Number loftDegrees, Number speed): DirectionFromAngles(HorizontalAngleFromDirection(direction), -loftDegrees) * speed;
+Vector LoftedVelocity(Vector direction, Number loftDegrees, Number speed): DirectionFromAngles(HorizontalAngleFromDirection(direction), -loftDegrees) * speed;
 // The upward speed needed to jump height meters with this gravity (meters per second squared).
-Number MoveJumpSpeedForHeight(Number height, Number gravity): SquareRoot(2 * gravity * height);
+Number JumpSpeedForHeight(Number height, Number gravity): SquareRoot(2 * gravity * height);

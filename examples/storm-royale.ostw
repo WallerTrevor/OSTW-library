@@ -18,7 +18,7 @@ Number StormSeconds: 150;
 Hero[] BotHeroes: [Hero.Soldier76, Hero.Cassidy, Hero.Ashe, Hero.Sojourn, Hero.Tracer, Hero.Reaper];
 
 globalvar define roundPhase;             // 0 = lobby, 1 = lining up, 2 = storm round, 3 = round over, 4 = match over
-globalvar define mapNumber;              // MapIndex(), stored so the map lookup runs once
+globalvar define mapNumber;              // MapDataIndex(), stored so the map lookup runs once
 globalvar define dropSpots;              // spread-out spawn spots on this map
 globalvar define highGround;
 globalvar define stormCenter;
@@ -61,35 +61,35 @@ playervar define moveDirection;          // the way a strafing bot is moving, fo
 // The map tables are big, so each lookup gets its own rule to stay under Overwatch's size limit per rule.
 rule: "Setup: map spawn spots"
 {
-    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    if (IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night))
     {
         dropSpots = [Vector(0, 0, 30), Vector(21.2, 0, 21.2), Vector(30, 0, 0), Vector(21.2, 0, -21.2), Vector(0, 0, -30), Vector(-21.2, 0, -21.2), Vector(-30, 0, 0),
             Vector(-21.2, 0, 21.2)];
     }
     else
     {
-        MapLoadSpawnSpots(dropSpots);
+        LoadMapSpawnSpots(dropSpots);
     }
 }
 
 rule: "Setup: map high ground"
 {
-    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    if (IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night))
     {
         // Workshop Expanse is flat: no high ground.
         highGround = [];
     }
     else
     {
-        MapLoadHighGround(highGround);
+        LoadMapHighGround(highGround);
     }
 }
 
 rule: "Setup: read the rest of the map data once"
 {
-    MatchDisableDefaults(true);
-    mapNumber = MapIndex();
-    if (MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night))
+    DisableBuiltInGameMode(true);
+    mapNumber = MapDataIndex();
+    if (IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night))
     {
         stormCenter = Vector(0, 0, 0);
         startRadius = 45;
@@ -97,7 +97,7 @@ rule: "Setup: read the rest of the map data once"
         highCorner = Vector(50, 25, 50);
         mapTitle = "Workshop Expanse";
     }
-    else if (MapIsKnown())
+    else if (HasMapData())
     {
         stormCenter = MapCenterOf(mapNumber);
         startRadius = MapRadiusOf(mapNumber);
@@ -114,7 +114,7 @@ rule: "Setup: read the rest of the map data once"
         mapTitle = "an unknown map";
     }
     // The storm closes to a tenth of the map's reach (at least 8 m; unknown maps give 0, so 8).
-    endRadius = Max(8, MapRadius() / 10);
+    endRadius = Max(8, CurrentMapRadius() / 10);
     stormRadius = startRadius;
     weatherKind = RandomInteger(0, 3);
 }
@@ -122,62 +122,62 @@ rule: "Setup: read the rest of the map data once"
 rule: "Setup: storm, hill and HUD (after the map data)"
 if (stormRadius > 0)
 {
-    ZoneShowStorm(stormCenter, roundPhase == 2 ? ZoneStormRadius(stormStart, startRadius, endRadius, StormSeconds) : startRadius, Color.Purple);
-    FxRingAt(stormCenter, 4, Color.Green);
-    FxLightPillarAt(stormCenter, 4, Color.Green);
+    ShowStorm(stormCenter, roundPhase == 2 ? StormRadius(stormStart, startRadius, endRadius, StormSeconds) : startRadius, Color.Purple);
+    CreateRingEffect(stormCenter, 4, Color.Green);
+    CreateLightPillar(stormCenter, 4, Color.Green);
     if (weatherKind == 3)
     {
-        WeatherFog(stormCenter, startRadius);
+        CreateFog(stormCenter, startRadius);
     }
     if (CountOf(highGround) > 0)
     {
-        HudWorldMarker(AllPlayers(Team.All), FirstOf(highGround), Icon.ArrowUp, Color.SkyBlue, false);
+        CreateWorldMarker(AllPlayers(Team.All), FirstOf(highGround), Icon.ArrowUp, Color.SkyBlue, false);
     }
     // Lobby
-    HudHeader(roundPhase == 0 ? AllPlayers(Team.All) : null, LobbyHasEnough(2) ? LobbyReadyText(LobbyCountWhere(LobbyHumans(), ArrayElement().isReady),
-        LobbyHumanCount()) : LobbyWaitingText(2), Location.Top, 0, Color.Yellow);
-    HudSmall(roundPhase == 0 ? AllPlayers(Team.All) : null, "Interact: ready up.  Host: Ultimate starts now (bots fill in).", Location.Top, 1);
+    CreateHeaderHudText(roundPhase == 0 ? AllPlayers(Team.All) : null, HasEnoughPlayers(2) ? ReadyText(CountPlayersWhere(AllHumans(), ArrayElement().isReady),
+        NumberOfHumans()) : WaitingForPlayersText(2), Location.Top, 0, Color.Yellow);
+    CreateSmallHudText(roundPhase == 0 ? AllPlayers(Team.All) : null, "Interact: ready up.  Host: Ultimate starts now (bots fill in).", Location.Top, 1);
     // Round
-    HudHeader(roundPhase == 2 ? AllPlayers(Team.All) : null, <"Round <0>   <1> alive   <2> in the storm", roundNumber, CountOf(AllLivingPlayers(Team.All)),
-        CountOf(ZonePlayersInStorm(stormCenter, stormRadius))>, Location.Top, 0, Color.White);
-    HudSmall(roundPhase == 2 ? AllPlayers(Team.All) : null, <"Safe zone: <0> players   On the hill: <1>   In the map box: <2>",
-        CountOf(ZoneLivingPlayersInCircle(stormCenter, stormRadius, Team.All)), CountOf(ZoneLivingPlayersInCylinder(stormCenter, 4, 4, Team.All)),
-        CountOf(ZoneLivingPlayersInBox(lowCorner, highCorner, Team.All))>, Location.Top, 1);
-    HudLine(roundPhase == 2 && ZoneIsInStorm(LocalPlayer(), stormCenter, stormRadius) ? AllPlayers(Team.All) : null, "You're in the storm! Get to the circle",
+    CreateHeaderHudText(roundPhase == 2 ? AllPlayers(Team.All) : null, <"Round <0>   <1> alive   <2> in the storm", roundNumber, CountOf(AllLivingPlayers(Team.All)),
+        CountOf(PlayersInStorm(stormCenter, stormRadius))>, Location.Top, 0, Color.White);
+    CreateSmallHudText(roundPhase == 2 ? AllPlayers(Team.All) : null, <"Safe zone: <0> players   On the hill: <1>   In the map box: <2>",
+        CountOf(LivingPlayersInCircle(stormCenter, stormRadius, Team.All)), CountOf(LivingPlayersInCylinder(stormCenter, 4, 4, Team.All)),
+        CountOf(LivingPlayersInBox(lowCorner, highCorner, Team.All))>, Location.Top, 1);
+    CreateLineHudText(roundPhase == 2 && IsInStorm(LocalPlayer(), stormCenter, stormRadius) ? AllPlayers(Team.All) : null, "You're in the storm! Get to the circle",
         Location.Top, 2, Color.Purple);
-    HudLine(roundPhase == 2 && ZoneIsInsideRing(PositionOf(LocalPlayer()), stormCenter, stormRadius - 5, stormRadius) ? AllPlayers(Team.All) : null,
+    CreateLineHudText(roundPhase == 2 && IsInsideRing(PositionOf(LocalPlayer()), stormCenter, stormRadius - 5, stormRadius) ? AllPlayers(Team.All) : null,
         "The storm is close", Location.Top, 2, Color.Orange);
-    HudLine(roundPhase == 2 && ZoneIsInsideCircle(PositionOf(LocalPlayer()), stormCenter, 4) ? AllPlayers(Team.All) : null, "On the hill: regenerating",
+    CreateLineHudText(roundPhase == 2 && IsInsideCircle(PositionOf(LocalPlayer()), stormCenter, 4) ? AllPlayers(Team.All) : null, "On the hill: regenerating",
         Location.Top, 3, Color.Green);
-    HudLine(roundPhase == 2 && strikeStart != null && ZoneDistanceToSegment(PositionOf(LocalPlayer()), strikeStart, strikeEnd) < 5 ? AllPlayers(Team.All) : null,
+    CreateLineHudText(roundPhase == 2 && strikeStart != null && DistanceToSegment(PositionOf(LocalPlayer()), strikeStart, strikeEnd) < 5 ? AllPlayers(Team.All) : null,
         "Lightning is about to strike near you!", Location.Top, 4, Color.Yellow);
-    HudSmall(AllPlayers(Team.All), <"Your streak: <0>  <1>", LocalPlayer().streak, StreakIsMultikillWindow(LocalPlayer().lastKillTime, 3) ?
-        StreakMultikillName(LocalPlayer().multikill) : "">, Location.Left, 0);
+    CreateSmallHudText(AllPlayers(Team.All), <"Your streak: <0>  <1>", LocalPlayer().streak, IsInMultikillWindow(LocalPlayer().lastKillTime, 3) ?
+        MultikillName(LocalPlayer().multikill) : "">, Location.Left, 0);
 }
 
 rule: "Setup: match report HUD (after the map data)"
 if (stormRadius > 0)
 {
-    HudHeader(roundPhase == 4 ? AllPlayers(Team.All) : null, StatSummaryText(LocalPlayer()), Location.Top, 10, Color.Yellow);
-    HudSmall(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Eliminations <0>   Final blows <1>   Deaths <2>", StatEliminations(LocalPlayer()),
-        StatFinalBlows(LocalPlayer()), StatDeaths(LocalPlayer())>, Location.Top, 11);
-    HudSmall(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Damage <0>   Taken <1>   Blocked <2>", StatDamageDealt(LocalPlayer()),
-        StatDamageTaken(LocalPlayer()), StatDamageBlocked(LocalPlayer())>, Location.Top, 12);
-    HudSmall(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Healing <0>   Accuracy <1>%   K/D <2>", StatHealingDealt(LocalPlayer()),
-        StatAccuracy(LocalPlayer()), StatKillDeathRatio(LocalPlayer())>, Location.Top, 13);
-    HudSmall(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Solo kills <0>   Best multikill <1>   Ultimates <2>", StatSoloKills(LocalPlayer()),
-        StatBestMultikill(LocalPlayer()), StatUltimatesUsed(LocalPlayer())>, Location.Top, 14);
-    HudLine(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Most damage: <0>   Most healing: <1>   Most eliminations: <2>", StatTopDamage(AllPlayers(Team.All)),
-        StatTopHealing(AllPlayers(Team.All)), StatTopEliminations(AllPlayers(Team.All))>, Location.Top, 15, Color.SkyBlue);
+    CreateHeaderHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, StatSummaryText(LocalPlayer()), Location.Top, 10, Color.Yellow);
+    CreateSmallHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Eliminations <0>   Final blows <1>   Deaths <2>", EliminationsOf(LocalPlayer()),
+        FinalBlowsOf(LocalPlayer()), DeathsOf(LocalPlayer())>, Location.Top, 11);
+    CreateSmallHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Damage <0>   Taken <1>   Blocked <2>", DamageDealtBy(LocalPlayer()),
+        DamageTakenBy(LocalPlayer()), DamageBlockedBy(LocalPlayer())>, Location.Top, 12);
+    CreateSmallHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Healing <0>   Accuracy <1>%   K/D <2>", HealingDealtBy(LocalPlayer()),
+        AccuracyOf(LocalPlayer()), KillDeathRatioOf(LocalPlayer())>, Location.Top, 13);
+    CreateSmallHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Solo kills <0>   Best multikill <1>   Ultimates <2>", SoloKillsOf(LocalPlayer()),
+        BestMultikillOf(LocalPlayer()), UltimatesUsedBy(LocalPlayer())>, Location.Top, 14);
+    CreateLineHudText(roundPhase == 4 ? AllPlayers(Team.All) : null, <"Most damage: <0>   Most healing: <1>   Most eliminations: <2>", TopDamageDealer(AllPlayers(Team.All)),
+        TopHealer(AllPlayers(Team.All)), TopEliminator(AllPlayers(Team.All))>, Location.Top, 15, Color.SkyBlue);
     // A note about the map size for the host
-    SmallMessage(HostPlayer(), <"<0>: <1> m across, floor at <2> m, top at <3> m", MapName(), RoundToInteger(DistanceBetween(MapLowCorner(), MapHighCorner()),
-        Rounding.Nearest), RoundToInteger(MapFloorHeight(), Rounding.Nearest), RoundToInteger(MapCeilingHeight(), Rounding.Nearest)>);
+    SmallMessage(HostPlayer(), <"<0>: <1> m across, floor at <2> m, top at <3> m", CurrentMapName(), RoundToInteger(DistanceBetween(CurrentMapLowCorner(), CurrentMapHighCorner()),
+        Rounding.Nearest), RoundToInteger(CurrentMapFloorHeight(), Rounding.Nearest), RoundToInteger(CurrentMapCeilingHeight(), Rounding.Nearest)>);
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 // ---------- Lobby ----------
@@ -190,23 +190,23 @@ if (weatherDone == false)
     weatherDone = true;
     if (!IsDummyBot(EventPlayer()))
     {
-        LobbyWelcome(EventPlayer(), "Storm Royale", <"Map: <0>. Press Interact when you're ready.", mapTitle>);
+        WelcomePlayer(EventPlayer(), "Storm Royale", <"Map: <0>. Press Interact when you're ready.", mapTitle>);
     }
     if (weatherKind == 0)
     {
-        WeatherSnow(EventPlayer(), EventPlayer());
+        CreateSnow(EventPlayer(), EventPlayer());
     }
     else if (weatherKind == 1)
     {
-        WeatherEmbers(EventPlayer(), EventPlayer());
+        CreateEmbers(EventPlayer(), EventPlayer());
     }
     else if (weatherKind == 2)
     {
-        WeatherSandstorm(EventPlayer(), EventPlayer());
+        CreateSandstorm(EventPlayer(), EventPlayer());
     }
-    HudWorldTextOverHead(AllPlayers(Team.All), StreakName(streak), EventPlayer(), 1.3, Color.Orange);
-    SpawnSetRespawnTime(EventPlayer(), 2);
-    SpectateAllowAll(EventPlayer(), true);
+    CreateTextOverHead(AllPlayers(Team.All), StreakName(streak), EventPlayer(), 1.3, Color.Orange);
+    SetRespawnTime(EventPlayer(), 2);
+    AllowSpectatingAll(EventPlayer(), true);
 }
 
 rule: "Lobby: Interact toggles ready"
@@ -222,19 +222,19 @@ rule: "Lobby: dead players come back at the safest spawn"
 Event.OnDeath
 if (roundPhase == 0)
 {
-    SpawnAfter(EventPlayer(), 2, SpawnSafestPoint(Team.All, Team.All));
-    SpawnProtect(EventPlayer(), 2);
+    RespawnAfter(EventPlayer(), 2, SafestSpawnPoint(Team.All, Team.All));
+    GiveSpawnProtection(EventPlayer(), 2);
 }
 
 rule: "Lobby: start when everyone is ready (2 or more), or when the host presses Ultimate"
 if (roundPhase == 0)
-if ((LobbyHasEnough(2) && LobbyAllWhere(LobbyHumans(), ArrayElement().isReady)) || IsTrueForAny(LobbyHumans(), LobbyIsHost(ArrayElement()) &&
+if ((HasEnoughPlayers(2) && DoAllPlayersMeet(AllHumans(), ArrayElement().isReady)) || IsTrueForAny(AllHumans(), IsHost(ArrayElement()) &&
     IsButtonHeld(ArrayElement(), Button.Ultimate)))
 {
     // Fill up to 6 players with bots.
     for (loopIndex = CountOf(AllPlayers(Team.All)); loopIndex < 6; loopIndex++)
     {
-        BotSpawn(BotHeroes[loopIndex], Team.All, SpawnRandomPoint(Team.All), Forward());
+        SpawnBot(BotHeroes[loopIndex], Team.All, RandomSpawnPoint(Team.All), Forward());
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
     roundPhase = 1;
@@ -250,17 +250,17 @@ if (roundPhase == 1)
     stormRadius = startRadius;
     DisableRespawning(AllPlayers(Team.All));
     Resurrect(AllDeadPlayers(Team.All));
-    SpectateStop(AllPlayers(Team.All));
+    StopSpectating(AllPlayers(Team.All));
     for (loopIndex = 0; loopIndex < CountOf(AllPlayers(Team.All)); loopIndex++)
     {
-        SpawnAt(AllPlayers(Team.All)[loopIndex], SpawnCircleSpot(stormCenter, 8, AllPlayers(Team.All)[loopIndex]), stormCenter);
+        RespawnAt(AllPlayers(Team.All)[loopIndex], SpawnSpotOnCircle(stormCenter, 8, AllPlayers(Team.All)[loopIndex]), stormCenter);
     }
     SetStatus(AllPlayers(Team.All), null, Status.Rooted, 4);
-    HudCountdown321(AllPlayers(Team.All), "DROP!");
+    ShowCountdown321(AllPlayers(Team.All), "DROP!");
     // Each player goes to one of the spread-out spots (a random spawn point on maps without data).
     for (loopIndex = 0; loopIndex < CountOf(AllPlayers(Team.All)); loopIndex++)
     {
-        Teleport(AllPlayers(Team.All)[loopIndex], CountOf(dropSpots) > 0 ? dropSpots[loopIndex % CountOf(dropSpots)] : SpawnRandomPoint(Team.All));
+        Teleport(AllPlayers(Team.All)[loopIndex], CountOf(dropSpots) > 0 ? dropSpots[loopIndex % CountOf(dropSpots)] : RandomSpawnPoint(Team.All));
     }
     stormStart = TotalTimeElapsed();
     roundPhase = 2;
@@ -271,20 +271,20 @@ Event.OngoingPlayer
 if (roundPhase == 2)
 if (IsAlive(EventPlayer()) == true)
 {
-    SpawnProtect(EventPlayer(), 3);
+    GiveSpawnProtection(EventPlayer(), 3);
 }
 
 rule: "Storm: track the radius and hurt everyone outside it each second"
 if (roundPhase == 2)
 {
-    stormRadius = ZoneStormRadius(stormStart, startRadius, endRadius, StormSeconds);
+    stormRadius = StormRadius(stormStart, startRadius, endRadius, StormSeconds);
     Wait(0.25, WaitBehavior.AbortWhenFalse);
-    stormRadius = ZoneStormRadius(stormStart, startRadius, endRadius, StormSeconds);
+    stormRadius = StormRadius(stormStart, startRadius, endRadius, StormSeconds);
     Wait(0.25, WaitBehavior.AbortWhenFalse);
-    stormRadius = ZoneStormRadius(stormStart, startRadius, endRadius, StormSeconds);
+    stormRadius = StormRadius(stormStart, startRadius, endRadius, StormSeconds);
     Wait(0.25, WaitBehavior.AbortWhenFalse);
-    stormRadius = ZoneStormRadius(stormStart, startRadius, endRadius, StormSeconds);
-    ZoneStormDamage(stormCenter, stormRadius, 5 + roundNumber * 2);
+    stormRadius = StormRadius(stormStart, startRadius, endRadius, StormSeconds);
+    DamagePlayersInStorm(stormCenter, stormRadius, 5 + roundNumber * 2);
     Wait(0.25, WaitBehavior.AbortWhenFalse);
     LoopIfConditionIsTrue();
 }
@@ -292,7 +292,7 @@ if (roundPhase == 2)
 rule: "Hill: standing in the middle regenerates health"
 Event.OngoingPlayer
 if (roundPhase == 2)
-if (ZoneIsInsideCylinder(PositionOf(EventPlayer()), stormCenter, 4, 4) == true)
+if (IsInsideCylinder(PositionOf(EventPlayer()), stormCenter, 4, 4) == true)
 {
     Heal(EventPlayer(), null, 5);
     Wait(1, WaitBehavior.AbortWhenFalse);
@@ -302,9 +302,9 @@ if (ZoneIsInsideCylinder(PositionOf(EventPlayer()), stormCenter, 4, 4) == true)
 rule: "Map box: anyone who leaves the walkable box gets put back"
 Event.OngoingPlayer
 if (roundPhase == 2)
-if (ZoneIsInsideBox(PositionOf(EventPlayer()), lowCorner - Vector(3, 3, 3), highCorner + Vector(3, 3, 3)) == false)
+if (IsInsideBox(PositionOf(EventPlayer()), lowCorner - Vector(3, 3, 3), highCorner + Vector(3, 3, 3)) == false)
 {
-    Teleport(EventPlayer(), NearestWalkablePosition(ZoneClampInsideBox(PositionOf(EventPlayer()), lowCorner, highCorner)));
+    Teleport(EventPlayer(), NearestWalkablePosition(ClampedInsideBox(PositionOf(EventPlayer()), lowCorner, highCorner)));
 }
 
 rule: "Falling off the map ends your round"
@@ -312,7 +312,7 @@ Event.OngoingPlayer
 if (roundPhase == 2)
 if (IsAlive(EventPlayer()) == true)
 {
-    if (MapIsBelowFloor(EventPlayer(), 10))
+    if (IsBelowMapFloor(EventPlayer(), 10))
     {
         Kill(EventPlayer(), null);
     }
@@ -324,13 +324,13 @@ rule: "Supply drop every 30 seconds: the first player to reach it is healed and 
 if (roundPhase == 2)
 {
     Wait(30, WaitBehavior.AbortWhenFalse);
-    supplySpot = ZoneClampInsideCircle(RandomPointInCircle(stormCenter, stormRadius), stormCenter, stormRadius * 0.8);
-    if (!MapIsInBounds(supplySpot, 5))
+    supplySpot = ClampedInsideCircle(RandomPointInCircle(stormCenter, stormRadius), stormCenter, stormRadius * 0.8);
+    if (!IsInsideMapBounds(supplySpot, 5))
     {
         supplySpot = stormCenter;
     }
     supplySpot = NearestWalkablePosition(supplySpot);
-    FxSphereAt(supplySpot, 2, Color.Yellow);
+    CreateSphereEffect(supplySpot, 2, Color.Yellow);
     supplyEffect = LastCreatedEntity();
     BigMessage(AllPlayers(Team.All), "A supply drop landed!");
     LoopIfConditionIsTrue();
@@ -341,7 +341,7 @@ Event.OngoingPlayer
 if (roundPhase == 2)
 if (supplySpot != null)
 if (IsAlive(EventPlayer()) == true)
-if (ZoneIsInsideSphere(PositionOf(EventPlayer()), supplySpot, 2.5) == true)
+if (IsInsideSphere(PositionOf(EventPlayer()), supplySpot, 2.5) == true)
 {
     supplySpot = null;
     DestroyEffect(supplyEffect);
@@ -356,14 +356,14 @@ if (roundPhase == 2)
     Wait(20, WaitBehavior.AbortWhenFalse);
     strikeStart = RandomPointInCircle(stormCenter, stormRadius);
     strikeEnd = RandomPointInCircle(stormCenter, stormRadius);
-    FxBeamBetween(strikeStart + Vector(0, 0.5, 0), strikeEnd + Vector(0, 0.5, 0), Color.Yellow);
+    CreateBeamBetween(strikeStart + Vector(0, 0.5, 0), strikeEnd + Vector(0, 0.5, 0), Color.Yellow);
     Wait(2.5, WaitBehavior.AbortWhenFalse);
     DestroyEffect(LastCreatedEntity());
-    WeatherLightning(VectorMidpoint(strikeStart, strikeEnd), 10);
-    strikeVictims = FilteredArray(AllLivingPlayers(Team.All), ZoneIsInsideCorridor(PositionOf(ArrayElement()), strikeStart, strikeEnd, 2));
+    PlayLightning(MidpointBetween(strikeStart, strikeEnd), 10);
+    strikeVictims = FilteredArray(AllLivingPlayers(Team.All), IsInsideCorridor(PositionOf(ArrayElement()), strikeStart, strikeEnd, 2));
     for (loopIndex = 0; loopIndex < CountOf(strikeVictims); loopIndex++)
     {
-        FxSparks(ZoneClosestPointOnSegment(PositionOf(strikeVictims[loopIndex]), strikeStart, strikeEnd), Color.Yellow);
+        PlaySparks(ClosestPointOnSegment(PositionOf(strikeVictims[loopIndex]), strikeStart, strikeEnd), Color.Yellow);
     }
     Damage(strikeVictims, null, 60);
     strikeStart = null;
@@ -381,9 +381,9 @@ if (CountOf(AllLivingPlayers(Team.All)) <= 1)
         ModifyPlayerScore(roundWinner, 1);
         BigMessage(AllPlayers(Team.All), <"<0> wins round <1>!", roundWinner, roundNumber>);
     }
-    SpectateOverview(AllPlayers(Team.All), stormCenter, 25, 15);
+    ShowOverview(AllPlayers(Team.All), stormCenter, 25, 15);
     Wait(6, WaitBehavior.IgnoreCondition);
-    SpectateStop(AllPlayers(Team.All));
+    StopSpectating(AllPlayers(Team.All));
     if (IsTrueForAny(AllPlayers(Team.All), ScoreOf(ArrayElement()) >= RoundsToWin))
     {
         roundPhase = 4;
@@ -397,7 +397,7 @@ if (CountOf(AllLivingPlayers(Team.All)) <= 1)
 rule: "Match over: report card, then the winner takes it"
 if (roundPhase == 4)
 {
-    LobbyRemoveAllBots();
+    RemoveAllBots();
     Resurrect(AllDeadPlayers(Team.All));
     Wait(10, WaitBehavior.IgnoreCondition);
     DeclarePlayerVictory(FirstOf(SortedArray(AllPlayers(Team.All), -ScoreOf(ArrayElement()))));
@@ -409,11 +409,11 @@ rule: "A kill: streaks, first blood and the feed"
 Event.OnFinalBlow
 if (roundPhase == 2)
 {
-    StreakOnKill(streak, multikill, lastKillTime, EventPlayer(), 3);
-    FeedFirstBlood(firstBloodDone, EventPlayer());
-    SmallMessage(EventPlayer(), FeedKillText(EventPlayer(), Victim()));
-    SmallMessage(Victim(), FeedKillWithAbilityText(EventPlayer(), Victim(), EventAbility()));
-    FeedAnnounceKill(EventPlayer(), Victim());
+    CountStreakKill(streak, multikill, lastKillTime, EventPlayer(), 3);
+    AnnounceFirstBlood(firstBloodDone, EventPlayer());
+    SmallMessage(EventPlayer(), KillFeedText(EventPlayer(), Victim()));
+    SmallMessage(Victim(), KillFeedTextWithAbility(EventPlayer(), Victim(), EventAbility()));
+    AnnounceKill(EventPlayer(), Victim());
     feedKiller = EventPlayer();
     feedVictim = Victim();
     feedKillTime = TotalTimeElapsed();
@@ -423,7 +423,7 @@ rule: "Kill feed: show the latest kill for 4 seconds"
 if (feedKillTime > feedShownTime)
 {
     feedShownTime = feedKillTime;
-    FeedShowKill(feedTextId, feedKiller, feedVictim, 4);
+    ShowKillFeed(feedTextId, feedKiller, feedVictim, 4);
     LoopIfConditionIsTrue();
 }
 
@@ -431,18 +431,18 @@ rule: "Headshots"
 Event.OnDamageDealt
 if (EventWasCriticalHit() == true)
 {
-    SmallMessage(EventPlayer(), FeedHeadshotText(EventWasCriticalHit()));
+    SmallMessage(EventPlayer(), HeadshotText(EventWasCriticalHit()));
 }
 
 rule: "A death: end the streak, death cam, then spectate someone alive"
 Event.OnDeath
 if (roundPhase == 2)
 {
-    StreakOnDeath(streak, EventPlayer(), Attacker());
+    EndStreak(streak, EventPlayer(), Attacker());
     if (Attacker() != null && Attacker() != EventPlayer())
     {
         SpectateKiller(EventPlayer(), Attacker(), 2);
-        SpectateKillcam(EventPlayer(), Attacker(), 2);
+        ShowKillcam(EventPlayer(), Attacker(), 2);
     }
     SpectateRandomLiving(spectateTarget, EventPlayer(), Team.All);
 }
@@ -453,7 +453,7 @@ if (roundPhase == 2)
 if (IsDead(EventPlayer()) == true)
 if (IsButtonHeld(EventPlayer(), Button.PrimaryFire) == true)
 {
-    spectateTarget = SpectateNextLiving(spectateTarget, Team.All);
+    spectateTarget = NextLivingToSpectate(spectateTarget, Team.All);
     SpectatePlayer(EventPlayer(), spectateTarget, 4);
 }
 
@@ -463,16 +463,16 @@ if (IsButtonHeld(EventPlayer(), Button.PrimaryFire) == true)
 // Straight at the middle: the eye ray hops them over low things, the 45 degree ground ray stops them at ledges.
 void BotWalkToSafety() "Bot: walk to the middle"
 {
-    BotWalkSafely(EventPlayer(), stormCenter, 6);
+    WalkBotSafely(EventPlayer(), stormCenter, 6);
 }
 
 // Strafe around the target without walking off ledges; close in from far away, back off up close; hop over low things.
 void BotStrafeTarget() "Bot: strafe around the target"
 {
     strafeForward = DistanceBetween(EventPlayer(), botTarget) > 20 ? 1 : (DistanceBetween(EventPlayer(), botTarget) < 8 ? -0.6 : 0);
-    BotStrafeSafely(strafeSide, EventPlayer(), botTarget, strafeForward);
-    moveDirection = BotStrafeVector(EventPlayer(), botTarget, strafeSide, strafeForward);
-    BotJumpIfNeeded(EventPlayer(), moveDirection);
+    StrafeBotSafely(strafeSide, EventPlayer(), botTarget, strafeForward);
+    moveDirection = StrafeVector(EventPlayer(), botTarget, strafeSide, strafeForward);
+    JumpBotIfNeeded(EventPlayer(), moveDirection);
 }
 
 rule: "Bots: walk to safety (hopping over things, stopping at ledges) and strafe while they shoot"
@@ -483,7 +483,7 @@ if (IsAlive(EventPlayer()) == true)
 {
     botTarget = FirstOf(SortedArray(FilteredArray(AllLivingPlayers(Team.All), ArrayElement() != EventPlayer() && DistanceBetween(EventPlayer(), ArrayElement()) < 40 &&
         IsInLineOfSight(EyePosition(EventPlayer()), EyePosition(ArrayElement()), BarrierLOS.NoBarriersBlock)), DistanceBetween(EventPlayer(), ArrayElement())));
-    if (botTarget == null || ZoneIsInStorm(EventPlayer(), stormCenter, stormRadius))
+    if (botTarget == null || IsInStorm(EventPlayer(), stormCenter, stormRadius))
     {
         BotWalkToSafety();
     }
@@ -493,7 +493,7 @@ if (IsAlive(EventPlayer()) == true)
     }
     if (botTarget != null)
     {
-        BotAimAt(EventPlayer(), botTarget);
+        AimBotAt(EventPlayer(), botTarget);
         StartHoldingButton(EventPlayer(), Button.PrimaryFire);
     }
     else
@@ -509,6 +509,6 @@ Event.OngoingPlayer
 if (IsDummyBot(EventPlayer()) == true)
 if (roundPhase != 2)
 {
-    BotStop(EventPlayer());
+    StopBot(EventPlayer());
     StopHoldingButton(EventPlayer(), Button.PrimaryFire);
 }

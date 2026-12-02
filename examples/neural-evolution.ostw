@@ -14,7 +14,7 @@ import "neural-evolution.lobby";
 Number GenerationSeconds: 40;
 // Where the bots spawn on Workshop Expanse: six spots on a 15 m ring around the middle of the floor.
 Vector[] ExpanseArena: [Vector(0, 0, 15), Vector(13, 0, 7.5), Vector(13, 0, -7.5), Vector(0, 0, -15), Vector(-13, 0, -7.5), Vector(-13, 0, 7.5)];
-Boolean OnExpanse: MapIs(Map.Workshop_Expanse) || MapIs(Map.Workshop_Expanse_Night);
+Boolean OnExpanse: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night);
 
 globalvar define generation;
 globalvar define loopIndex;
@@ -44,23 +44,23 @@ playervar define bornIn;                 // the generation this bot's weights co
 
 rule: "Setup: spawn 6 bots and the HUD"
 {
-    MatchDisableDefaults(true);
+    DisableBuiltInGameMode(true);
     for (loopIndex = 0; loopIndex < 6; loopIndex++)
     {
-        BotSpawn(Hero.Soldier76, Team.All, OnExpanse ? ExpanseArena[loopIndex] : SpawnRandomPoint(Team.All), Forward());
+        SpawnBot(Hero.Soldier76, Team.All, OnExpanse ? ExpanseArena[loopIndex] : RandomSpawnPoint(Team.All), Forward());
         Wait(0.2, WaitBehavior.IgnoreCondition);
     }
     generation = 1;
     generationStart = TotalTimeElapsed();
-    HudHeader(AllPlayers(Team.All), <"Generation <0>   next in <1>", generation, TextCountdown(generationStart + GenerationSeconds - TotalTimeElapsed())>,
+    CreateHeaderHudText(AllPlayers(Team.All), <"Generation <0>   next in <1>", generation, CountdownText(generationStart + GenerationSeconds - TotalTimeElapsed())>,
         Location.Top, 0, Color.Yellow);
-    HudLine(AllPlayers(Team.All), <"Last champion: <0> (fitness <1>)", champion, RoundToInteger(championFitness, Rounding.Nearest)>, Location.Top, 1);
+    CreateLineHudText(AllPlayers(Team.All), <"Last champion: <0> (fitness <1>)", champion, RoundToInteger(championFitness, Rounding.Nearest)>, Location.Top, 1);
 }
 
 rule: "Skip the setup countdown"
-if (MatchIsSettingUp() == true)
+if (IsMatchSettingUp() == true)
 {
-    MatchSkipSetup();
+    SkipSetup();
 }
 
 rule: "Each bot starts with a random brain"
@@ -69,12 +69,12 @@ if (IsDummyBot(EventPlayer()) == true)
 if (HasSpawned(EventPlayer()) == true)
 if (CountOf(hiddenWeights) == 0)
 {
-    hiddenWeights = NeuralRandomWeights(6);
-    hiddenBiases = NeuralZeros(6);
-    outputWeights = NeuralRandomWeights(4);
-    outputBiases = NeuralZeros(4);
+    hiddenWeights = RandomWeights(6);
+    hiddenBiases = ZerosArray(6);
+    outputWeights = RandomWeights(4);
+    outputBiases = ZerosArray(4);
     bornIn = generation;
-    HudWorldTextOverHead(AllPlayers(Team.All), <"fitness <0>", RoundToInteger(fitness, Rounding.Nearest)>, EventPlayer(), 1.2, Color.SkyBlue);
+    CreateTextOverHead(AllPlayers(Team.All), <"fitness <0>", RoundToInteger(fitness, Rounding.Nearest)>, EventPlayer(), 1.2, Color.SkyBlue);
 }
 
 rule: "Bots think 5 times a second: senses -> network -> actions"
@@ -86,9 +86,9 @@ if (CountOf(hiddenWeights) > 0)
     target = FirstOf(SortedArray(RemoveFromArray(AllLivingPlayers(Team.All), EventPlayer()), DistanceBetween(EventPlayer(), ArrayElement())));
     if (target != null)
     {
-        senses = NeuralBotSenses(EventPlayer(), target);
-        NeuralForward(hidden, outputs, senses, hiddenWeights, hiddenBiases, outputWeights, outputBiases);
-        NeuralBotAct(EventPlayer(), target, outputs);
+        senses = BotSenses(EventPlayer(), target);
+        RunNetwork(hidden, outputs, senses, hiddenWeights, hiddenBiases, outputWeights, outputBiases);
+        ActOnNetworkOutputs(EventPlayer(), target, outputs);
     }
     Wait(0.2, WaitBehavior.IgnoreCondition);
     LoopIfConditionIsTrue();
@@ -168,8 +168,8 @@ if (bornIn < generation)
     {
         return;
     }
-    hiddenWeights = NeuralMutate(NeuralCrossover(parentHiddenWeights, otherHiddenWeights), 0.3, 20);
-    hiddenBiases = NeuralMutate(NeuralCrossover(parentHiddenBiases, otherHiddenBiases), 0.3, 20);
-    outputWeights = NeuralMutate(NeuralCrossover(parentOutputWeights, otherOutputWeights), 0.3, 20);
-    outputBiases = NeuralMutate(NeuralCrossover(parentOutputBiases, otherOutputBiases), 0.3, 20);
+    hiddenWeights = MutatedWeights(CrossedWeights(parentHiddenWeights, otherHiddenWeights), 0.3, 20);
+    hiddenBiases = MutatedWeights(CrossedWeights(parentHiddenBiases, otherHiddenBiases), 0.3, 20);
+    outputWeights = MutatedWeights(CrossedWeights(parentOutputWeights, otherOutputWeights), 0.3, 20);
+    outputBiases = MutatedWeights(CrossedWeights(parentOutputBiases, otherOutputBiases), 0.3, 20);
 }

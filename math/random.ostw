@@ -13,7 +13,7 @@ Number RandomSign(): RandomValueInArray([-1, 1]);
 Number RandomAround(Number center, Number spread): center + RandomReal(-spread, spread);
 // A whole number from low to high, but never skip (e.g. a new random map spot that isn't the current one).
 // skip must be between low and high. Uses one roll: counts 1 to (count - 1) steps on from skip, looping around.
-Number RandomIntegerExcept(Number low, Number high, Number skip): low + MathPositiveModulo(skip - low + RandomInteger(1, high - low), high - low + 1);
+Number RandomIntegerExcept(Number low, Number high, Number skip): low + PositiveModulo(skip - low + RandomInteger(1, high - low), high - low + 1);
 
 // ---------- Directions ----------
 
