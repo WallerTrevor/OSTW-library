@@ -1,7 +1,7 @@
 # OSTW library
 
 Reusable macros and methods for Overwatch Workshop modes written in OSTW, so common workshop logic becomes one line of new syntax.
-1358 macros and methods in 86 modules.
+1380 macros and methods in 87 modules.
 
 ## Using it
 
@@ -49,6 +49,7 @@ Games:
 - `neural-evolution.ostw`: 6 bots each run by their own neural network; every 40 seconds the fittest two breed the next generation. Uses neural.
 - `flowfield-horde.ostw`: zombie bots chase you through a grid scanned at runtime; Interact drops barricades they path around. Uses flow fields.
 - `weapon-range.ostw`: a firing range with all 45 custom weapons, every kind of raw custom projectile, a projectile pool inspector, strafing target bots and a Mercy bot to heal. Uses weapons and custom projectiles.
+- `bmpw-range.ostw`: arc projectiles at strafing target bots: one pool shared by every player, drawn as red spheres, Baptiste grenades and flying text, plus an invisible tracer, each reporting the player and the spot it hit. Uses arc projectiles (`projectiles/bmpw.ostw`).
 
 The path is relative to the file that imports it, or you can use an absolute path. You can also import single modules,
 like `import "OSTW library/hud/text.ostw";`. Importing everything costs nothing, because unused macros and methods add
@@ -126,10 +127,14 @@ the workshop's angles, a flow field solves a maze, and the rope keeps its length
   orbiting blades, bouncing grenades and healing orbs. Each slot is drawn with a real projectile model (or a colored orb). Step a
   pool with `StepFlyingProjectiles` and `StepLandedProjectiles`, each in a rule of its own (each is about 1,300 elements).
   Hits are checked along the whole path a projectile moved each step, so fast ones can't skip through players.
+* **Arc projectiles** (`projectiles/bmpw.ostw`, a rewrite of BMPW: see Credits): projectiles on fixed arcs that report the
+  player and the spot they hit. Nothing has to move them (each slot's drawing follows its arc by itself), so stepping a pool
+  with `StepArcProjectiles` only checks for hits: it looks ahead for walls half a second at a time and casts a ray for players
+  only when one is close. One pool can mix looks: projectile models, effects and flying text.
 
 The custom projectile logic was checked in a Python copy of it (straight, homing and retargeting, bouncing, boomerang, sticky on
-walls and players, cluster, piercing, mines, gravity wells, orbiters, healing, full pools). Neither module has been tried in
-Overwatch yet: `examples/weapon-range.ostw` is the place to try them.
+walls and players, cluster, piercing, mines, gravity wells, orbiters, healing, full pools). None of the three modules has been
+tried in Overwatch yet: `examples/weapon-range.ostw` and `examples/bmpw-range.ostw` are the places to try them.
 
 ## Tools
 
@@ -157,6 +162,13 @@ python3 "OSTW library/compression/encode_base1024.py" 0.1 vectors "Vector(1, 2, 
 ```
 
 Paste the printed array into your code and read it with `TenthVectorAt(table, data, index)` (see `compression/base1024.ostw`).
+
+## Credits
+
+* Arc projectiles (`projectiles/bmpw.ostw`) are a rewrite of [Blockerman's Projectile Workshop](https://github.com/Blockerman101/blockermans-projectile-workshop)
+  (BMPW) by Blockerman (also on [workshop.codes](https://workshop.codes/projectile-workshop)) as library functions with no rules or
+  variables of their own. They keep its arcs, its look-ahead wall checks and its radius-shifted player rays. BMPW itself was built
+  with architecture help from pharingwell.
 
 ## Module reference
 
@@ -1015,6 +1027,51 @@ gravity, players already hit (or a sticky bomb's offset), last step time]; an em
 |  | `RemoveAllProjectiles(ref Any[] pool)` → method | Empties the pool without blasts. |
 
 Constants: `ProjectileKindStraight` = 0, `ProjectileKindHoming` = 1, `ProjectileKindBouncing` = 2, `ProjectileKindBoomerang` = 3, `ProjectileKindSticky` = 4, `ProjectileKindCluster` = 5, `ProjectileKindPiercing` = 6, `ProjectileKindMine` = 7, `ProjectileKindGravityWell` = 8, `ProjectileKindOrbiter` = 9, `ProjectileKindHealing` = 10
+
+</details>
+
+<details>
+<summary><code>projectiles/bmpw.ostw</code> (22): Arc projectiles: BMPW, Blockerman's Projectile Workshop (github.com/Blockerman101/blockermans-projectile-workshop, workshop.codes/projectile-workshop), rewritten as library functions with no rules or variables of their own.</summary>
+
+Each projectile flies a fixed arc from its start, velocity and gravity, so nothing has to move it: its drawing follows  
+the arc by itself, every frame. Checking what it hits is the only work. StepArcProjectiles looks ahead along each arc  
+for walls half a second at a time, and casts a ray for players only when a target is close, so many projectiles stay  
+cheap. When one ends, its slot keeps the player and the spot it hit.  
+The projectiles live in a pool: one variable of yours with a slot per projectile.  
+&nbsp;&nbsp;&nbsp;&nbsp;shots = NewArcProjectilePool(16);                                                    (once)  
+&nbsp;&nbsp;&nbsp;&nbsp;ShowArcProjectilePoolAsEffect(showLoop, shots, Effect.Sphere, Color.Red);            (once)  
+&nbsp;&nbsp;&nbsp;&nbsp;StepArcProjectiles(shots, stepLoop, stepWork);  Wait(0.08);  Loop();                 (a rule of its own)  
+&nbsp;&nbsp;&nbsp;&nbsp;FireArcProjectile(shots, EventPlayer(), 40);                                         (when a player fires)  
+then, in a rule with the condition FirstEndedArcProjectile(shots) >= 0, handle that slot (PlayerHitByArcProjectile,  
+ArcProjectileHitPosition) and RemoveArcProjectile it. Those are all variables of yours. A projectile's look is a number  
+(0 by default) and each Show... call draws one look, so one pool can hold models, effects and text.  
+Each slot is [start, velocity, gravity, start time, radius, end time, state (1 flying, 2 ended), targets, player hit,  
+hit spot, walls checked up to, shooter, wall ahead, end of life, look]; an empty slot is 0.
+
+| | Name | Description |
+|---|---|---|
+|  | `ArcPosition(Vector start, Vector velocity, Vector gravity, Number seconds)` → Vector | Where something is seconds after it left start with velocity, pulled by gravity (a vector, so it can pull any way). |
+| ⚠ | `NewArcProjectilePool(Number slots = 16)` → Any[] | A new pool with slots empty slots. |
+| ⚠ | `FreeArcProjectileSlot(Any[] pool)` → Number | The slot a new projectile gets: an empty one, or one whose projectile ended over a second ago. -1 when the pool is full. Read it just before firing to know which slot is yours. |
+| ⚠ | `NumberOfFlyingArcProjectiles(Any[] pool)` → Number | How many projectiles are flying. |
+|  | `IsArcProjectileFlying(Any[] pool, Number slot)` → Boolean | The projectile in slot is flying. |
+|  | `HasArcProjectileEnded(Any[] pool, Number slot)` → Boolean | The projectile in slot has ended: it hit a player or a wall, its life ran out, or EndArcProjectile ended it. |
+| ⚠ | `FirstEndedArcProjectile(Any[] pool)` → Number | The first slot whose projectile has ended and waits to be handled, or -1. |
+|  | `ArcProjectilePositionAt(Any[] pool, Number slot, Number time)` → Vector | Where the projectile in slot is (or was, or will be) at time, a TotalTimeElapsed() moment: TotalTimeElapsed() + 0.5 is half a second from now. It follows the arc through walls, so it's for projectiles that are flying. |
+|  | `PositionOfArcProjectile(Any[] pool, Number slot)` → Vector | Where the projectile in slot is now (where it ended, once it has). |
+|  | `VelocityOfArcProjectile(Any[] pool, Number slot)` → Vector | Its velocity now: gravity bends it over time. |
+|  | `PlayerHitByArcProjectile(Any[] pool, Number slot)` → Player | The player it hit, or null (it hit a wall, its life ran out or it was ended). |
+|  | `ArcProjectileHitPosition(Any[] pool, Number slot)` → Vector | Where it ended: the spot where it hit a player or a wall, or where its life ran out. |
+|  | `ShooterOfArcProjectile(Any[] pool, Number slot)` → Player | Who fired it. |
+|  | `LaunchArcProjectile(ref Any[] pool, in Vector start, in Vector velocity, in Any targets, in Player shooter = null, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Puts a projectile in the first free slot (nothing happens when the pool is full): it flies from start with velocity, pulled by gravity, and can hit the players in targets. radius is for hits (0 = a thin ray); look picks the Show... call that draws it. |
+|  | `FireArcProjectile(ref Any[] pool, in Player shooter, in Number speed = 20, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Fires a projectile from the shooter's eyes the way they face, at speed, able to hit their enemies. Big ones start a little out from the shooter. |
+|  | `EndArcProjectile(ref Any[] pool, in Number slot)` → method | Ends the flying projectile in slot where it is now, with no player hit. |
+|  | `RemoveArcProjectile(ref Any[] pool, in Number slot)` → method | Empties slot, once you've handled its ended projectile. |
+|  | `StepArcProjectiles(ref Any[] pool, ref Number counter, ref Any work, in Number stepSeconds = 0.08)` → method | Checks the flying projectiles for what they hit, the way BMPW does. Walls: it looks ahead along each arc half a second at a time (big projectiles, radius 1 or more, also along three rays at their edge), and when a small one gets to a wall it saw, it looks again, since shields and barriers move. Players: when the nearest target is close, it casts a ray along the arc from a step ago to a step ahead, moved toward that target's body by up to the projectile's radius. A hit ends the projectile (its drawing still flies on to the player). Call it every stepSeconds from a rule of its own; counter and work are variables of yours. |
+|  | `StartArcProjectileClock(ref Number clock)` → method | A clock of yours for the drawings: it counts seconds like TotalTimeElapsed() but runs smoothly on players' screens (it's chased), so the projectiles fly smoothly every frame. Start it once; starting it again lines it back up. |
+|  | `ShowArcProjectilePool(ref Number counter, in Any[] pool, ProjectileType model = ProjectileType.PharahRocket, in Number size = 0, in Number look = 0, in Number clock = TotalTimeElapsed(), in Any visibleTo = AllPlayers(Team.All), in Any friendlyTo = null)` → method | Draws the pool once: a projectile model per slot that flies its arc smoothly, shown while a projectile of this look is in the slot. size is the model's oversize. counter is a loop variable of yours; pass the pool (and the clock from StartArcProjectileClock, for the smoothest flight) as variables so the models follow them. |
+|  | `ShowArcProjectilePoolAsEffect(ref Number counter, in Any[] pool, Effect effect = Effect.Sphere, in Color color = Color.Red, in Number size = 0.5, in Number look = 0, in Number clock = TotalTimeElapsed(), in Any visibleTo = AllPlayers(Team.All))` → method | Draws the pool's projectiles of this look as effects (spheres, orbs, rings...) of radius size instead. |
+|  | `ShowArcProjectilePoolAsText(ref Number counter, in Any[] pool, in String text, in Color color = Color.White, in Number size = 2, in Number look = 0, in Number clock = TotalTimeElapsed(), in Any visibleTo = AllPlayers(Team.All))` → method | Draws the pool's projectiles of this look as flying text of scale size. |
 
 </details>
 

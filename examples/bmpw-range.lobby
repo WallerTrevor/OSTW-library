@@ -1,0 +1,22 @@
+{
+  "Mode Name": "BMPW Range",
+  "Description": "Blockerman's Projectile Workshop on Workshop Expanse: custom projectiles that report the player and the spot they hit.",
+  "Lobby": {
+    "Map Rotation": "Paused",
+    "Return To Lobby": "Never",
+    "Max Team 1 Players": 6,
+    "Max Team 2 Players": 6
+  },
+  "Modes": {
+    "All": {
+      "Game Mode Start": "Immediately"
+    },
+    "Skirmish": {
+      "Enabled": false
+    },
+    "Team Deathmatch": {
+      "Enabled": true,
+      "Enabled Maps": ["Workshop Expanse", "Workshop Expanse (Night)"]
+    }
+  }
+}

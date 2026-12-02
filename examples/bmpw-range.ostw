@@ -1,0 +1,200 @@
+import "../library.ostw";
+import "bmpw-range.lobby";
+
+// ============================================================================
+//  BMPW Range: arc projectiles (projectiles/bmpw.ostw, after Blockerman's Projectile Workshop) on target bots. Every
+//  player's projectiles share one pool, drawn three ways: red spheres, Baptiste grenades and flying text (the tracer isn't
+//  drawn at all). When one ends, the mode marks the spot it hit and hurts the player it hit, for whoever fired it. You start
+//  at the middle of Workshop Expanse facing the range, where three target bots strafe 15 to 35 m in front of you.
+//      Primary Fire     a red sphere on a gravity arc (a small red orb shows where one would be a second after firing)
+//      Secondary Fire   a fast Baptiste grenade that flies straight
+//      Ability 1        a line of text that flies like a projectile
+//      Ability 2        an invisible tracer that can only hit the target bots
+//      Interact         ends your last projectile where it is
+//  While your last projectile flies, a green ring follows it and a yellow orb shows where it will be in half a second.
+//  Made for Team Deathmatch on Workshop Expanse.
+// ============================================================================
+
+// The looks: each one is drawn by its own Show... call (the tracer's by none).
+Number SphereLook: 0;
+Number GrenadeLook: 1;
+Number TextLook: 2;
+Number TracerLook: 3;
+String[] LookNames: ["Sphere", "Grenade", "Text", "Tracer"];
+
+globalvar define shots;                  // every player's projectiles
+globalvar define clock;                  // the smooth clock the drawings fly by
+globalvar define showLoop;
+globalvar define stepLoop;
+globalvar define stepWork;
+globalvar define ended;                  // the slot being handled
+globalvar define loopIndex;
+playervar define mySlot;                 // the slot of your last projectile
+playervar define myLook;
+playervar define lastHitPlayer;          // what your last projectile hit
+playervar define lastHitSpot;
+playervar define home;                   // a target bot's spot
+playervar define strafeSide;
+
+// ---------- Setup ----------
+
+rule: "Setup: the pool and its three drawings, the target bots and the controls"
+{
+    DisableBuiltInGameMode(true);
+    shots = NewArcProjectilePool(16);
+    StartArcProjectileClock(clock);
+    ShowArcProjectilePoolAsEffect(showLoop, shots, Effect.Sphere, Color.Red, 0.4, SphereLook, clock);
+    ShowArcProjectilePool(showLoop, shots, ProjectileType.BaptisteBioticLauncher, 0, GrenadeLook, clock);
+    ShowArcProjectilePoolAsText(showLoop, shots, "BMPW", Color.SkyBlue, 2, TextLook, clock);
+    for (loopIndex = 0; loopIndex < 3; loopIndex++)
+    {
+        SpawnBot([Hero.Reinhardt, Hero.Winston, Hero.Roadhog][loopIndex], Team.Team2, [Vector(-6, 0, 15), Vector(5, 0, 25), Vector(0, 0, 35)][loopIndex],
+            Backward());
+        Wait(0.2, WaitBehavior.IgnoreCondition);
+    }
+    CreateSmallHudText(AllPlayers(Team.All), TwoLinesText("Primary Fire: sphere on an arc   Secondary Fire: fast grenade",
+        "Ability 1: text   Ability 2: invisible tracer   Interact: end it now"), Location.Right, 0);
+}
+
+rule: "Skip the setup countdown"
+if (IsMatchSettingUp() == true)
+{
+    SkipSetup();
+}
+
+rule: "Players: start at the middle facing the range, with the HUD and the markers"
+Event.OngoingPlayer
+if (IsDummyBot(EventPlayer()) == false)
+if (HasSpawned(EventPlayer()) == true)
+{
+    Teleport(EventPlayer(), Vector(0, 0, 0));
+    SetFacing(EventPlayer(), Forward(), Relative.ToWorld);
+    DisallowButton(EventPlayer(), Button.PrimaryFire);
+    DisallowButton(EventPlayer(), Button.SecondaryFire);
+    DisallowButton(EventPlayer(), Button.Ability1);
+    DisallowButton(EventPlayer(), Button.Ability2);
+    CreateHeaderHudText(EventPlayer(), IsArcProjectileFlying(shots, mySlot) && ShooterOfArcProjectile(shots, mySlot) == EventPlayer() ?
+        <"<0> at <1>, <2>", LookNames[myLook], VectorCodeText(PositionOfArcProjectile(shots, mySlot)), SpeedText(MagnitudeOf(VelocityOfArcProjectile(shots,
+        mySlot)))> : (HasArcProjectileEnded(shots, mySlot) ? "Your projectile ended" : "Ready to fire"), Location.Top, 0, Color.Yellow);
+    CreateLineHudText(EventPlayer(), <"Last one hit <0> at <1>", lastHitPlayer ? <"<0>", lastHitPlayer> : "no one", VectorCodeText(lastHitSpot)>,
+        Location.Top, 1);
+    // Where your projectile is, and where it will be in half a second.
+    CreateEffect(IsArcProjectileFlying(shots, mySlot) && ShooterOfArcProjectile(shots, mySlot) == EventPlayer() ? EventPlayer() : null, Effect.Ring, Color.Green,
+        PositionOfArcProjectile(shots, mySlot), 0.6, EffectRev.VisibleToPositionAndRadius);
+    CreateEffect(IsArcProjectileFlying(shots, mySlot) && ShooterOfArcProjectile(shots, mySlot) == EventPlayer() ? EventPlayer() : null, Effect.Orb, Color.Yellow,
+        ArcProjectilePositionAt(shots, mySlot, TotalTimeElapsed() + 0.5), 0.2, EffectRev.VisibleToPositionAndRadius);
+    // Where a sphere fired now would be a second later.
+    CreateEffect(EventPlayer(), Effect.Orb, Color.Red, ArcPosition(EyePosition(EventPlayer()), FacingDirectionOf(EventPlayer()) * 28, Down() * 5, 1), 0.15,
+        EffectRev.VisibleToPositionAndRadius);
+}
+
+// ---------- Firing ----------
+
+rule: "Primary Fire: a red sphere on a gravity arc"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.PrimaryFire) == true)
+{
+    mySlot = FreeArcProjectileSlot(shots);
+    myLook = SphereLook;
+    FireArcProjectile(shots, EventPlayer(), 28, SphereLook, Down() * 5, 0.4, 4);
+    Wait(0.5, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Secondary Fire: a fast grenade that flies straight"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.SecondaryFire) == true)
+{
+    mySlot = FreeArcProjectileSlot(shots);
+    myLook = GrenadeLook;
+    FireArcProjectile(shots, EventPlayer(), 60, GrenadeLook, Vector(0, 0, 0), 0.3, 2);
+    Wait(0.5, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Ability 1: text that flies like a projectile"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Ability1) == true)
+{
+    mySlot = FreeArcProjectileSlot(shots);
+    myLook = TextLook;
+    FireArcProjectile(shots, EventPlayer(), 18, TextLook, Down() * 3, 0.5, 4);
+    Wait(0.5, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Ability 2: an invisible tracer that can only hit the target bots"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Ability2) == true)
+{
+    mySlot = FreeArcProjectileSlot(shots);
+    myLook = TracerLook;
+    LaunchArcProjectile(shots, EyePosition(EventPlayer()), FacingDirectionOf(EventPlayer()) * 40, AllPlayers(Team.Team2), EventPlayer(), TracerLook,
+        Vector(0, 0, 0), 0.2, 2);
+    Wait(0.5, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Interact: end your last projectile where it is"
+Event.OngoingPlayer
+if (IsButtonHeld(EventPlayer(), Button.Interact) == true)
+if (IsArcProjectileFlying(shots, mySlot) == true)
+if (ShooterOfArcProjectile(shots, mySlot) == EventPlayer())
+{
+    EndArcProjectile(shots, mySlot);
+}
+
+// ---------- Hits ----------
+
+rule: "Check the flying projectiles for hits"
+if (NumberOfFlyingArcProjectiles(shots) > 0)
+{
+    StepArcProjectiles(shots, stepLoop, stepWork);
+    Wait(0.08, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "A projectile ended: mark the spot and hurt the player it hit"
+if (FirstEndedArcProjectile(shots) >= 0)
+{
+    ended = FirstEndedArcProjectile(shots);
+    PlayExplosion(ArcProjectileHitPosition(shots, ended), 1.5, PlayerHitByArcProjectile(shots, ended) ? Color.Red : Color.Orange);
+    if (PlayerHitByArcProjectile(shots, ended))
+    {
+        Damage(PlayerHitByArcProjectile(shots, ended), ShooterOfArcProjectile(shots, ended), 60);
+        PlayHitSound(ShooterOfArcProjectile(shots, ended));
+    }
+    ShooterOfArcProjectile(shots, ended).lastHitPlayer = PlayerHitByArcProjectile(shots, ended);
+    ShooterOfArcProjectile(shots, ended).lastHitSpot = ArcProjectileHitPosition(shots, ended);
+    RemoveArcProjectile(shots, ended);
+    MinWait();
+    LoopIfConditionIsTrue();
+}
+
+// ---------- The range ----------
+
+rule: "Target bots remember their spot and strafe side to side"
+Event.OngoingPlayer
+Team.Team2
+if (IsDummyBot(EventPlayer()) == true)
+if (IsAlive(EventPlayer()) == true)
+{
+    if (home == 0)
+    {
+        home = PositionOf(EventPlayer());
+    }
+    strafeSide = strafeSide == 1 ? -1 : 1;
+    WalkBotTo(EventPlayer(), home + Vector(3 * strafeSide, 0, 0), 0.3);
+    Wait(1.8, WaitBehavior.AbortWhenFalse);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Target bots come back 2 seconds after they go down"
+Event.OnDeath
+Team.Team2
+if (IsDummyBot(EventPlayer()) == true)
+{
+    Wait(2, WaitBehavior.IgnoreCondition);
+    Respawn(EventPlayer());
+    Teleport(EventPlayer(), home);
+}

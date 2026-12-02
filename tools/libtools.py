@@ -13,7 +13,7 @@ DUMMY = {
     'Vector[]': '[Vector(0, 0, 0), Vector(4, 0, 0), Vector(4, 0, 4)]', 'Number[]': '[0, 4, 8]', 'String': '"text"', 'String[]': '["ab", "cd"]',
     'Hero': 'Hero.Ana', 'Hero[]': '[Hero.Ana, Hero.Mercy]', 'Team': 'Team.Team1', 'Color': 'Color.Red', 'Button': 'Button.Interact',
     'Location': 'Location.Left', 'Icon': 'Icon.Flag', 'Any': '1', 'Any[]': '[1, 2, 3]', 'ProjectileType': 'ProjectileType.PharahRocket',
-    'Communication': 'Communication.Hello', 'Boolean[]': '[true, false]', 'Map': 'Map.Hanamura',
+    'Communication': 'Communication.Hello', 'Boolean[]': '[true, false]', 'Map': 'Map.Hanamura', 'Effect': 'Effect.Sphere',
 }
 
 
@@ -58,9 +58,13 @@ def entry_categories(entry):
     return groups
 
 
+# modules with rules and variables of their own, imported separately: (README heading, module path)
+SEPARATE = [('Pathfinding (import it separately)', 'pathfinding/pathfinding')]
+
+
 def library_modules():
-    """The general library's module paths in library.ostw order, then pathfinding."""
-    return [m for _, members in entry_categories('library.ostw') for m in members] + ['pathfinding/pathfinding']
+    """The general library's module paths in library.ostw order, then the separately imported ones."""
+    return [m for _, members in entry_categories('library.ostw') for m in members] + [m for _, m in SEPARATE]
 
 
 
@@ -150,9 +154,9 @@ def all_entries(modules=None):
 # ---------- harness ----------
 
 def harness(out_path, per_routine=25, entries=None, imports=None):
-    """A test mode calling every macro and method in entries (default: the whole library and pathfinding)."""
+    """A test mode calling every macro and method in entries (default: the whole library and the separate modules)."""
     entries = entries if entries is not None else all_entries()
-    imports = imports if imports is not None else [f'{LIB}/library.ostw', f'{LIB}/pathfinding/pathfinding.ostw']
+    imports = imports if imports is not None else [f'{LIB}/library.ostw'] + [f'{LIB}/{m}.ostw' for _, m in SEPARATE]
     lines = [f'import "{i}";' for i in imports] + ['globalvar define testValue;']
     refs = 0
     calls = []
@@ -304,7 +308,7 @@ def write_readme(readme_path, categories, flagged, strip=''):
 
 
 def readme():
-    write_readme('README.md', entry_categories('library.ostw') + [('Pathfinding (import it separately)', ['pathfinding/pathfinding'])],
+    write_readme('README.md', entry_categories('library.ostw') + [(heading, [m]) for heading, m in SEPARATE],
                  flagged_names(all_entries()))
 
 

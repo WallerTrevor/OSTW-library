@@ -53,6 +53,7 @@ import "combat/combat.ostw";
 import "combat/turrets.ostw";
 import "bullets/bullets.ostw";
 import "projectiles/custom.ostw";
+import "projectiles/bmpw.ostw";
 import "weapons/weapons.ostw";
 
 // ---------- Game flow ----------
