@@ -1,11 +1,14 @@
-"""Writes tests/self-test.ostw: a mode that checks the library's deterministic macros inside Overwatch itself.
-    python3 tests/selftest.py          (then compile tests/self-test.ostw with tools/compile.sh and paste it into a custom game)
+"""Writes two test modes that check the library inside Overwatch itself:
+    tests/self-test.ostw   the deterministic macros, checked against values worked out here
+    tests/game-test.ostw   both projectile pools, fired at a dummy bot and at the floor
+    python3 tests/selftest.py          (then compile each from inside tests/ with ../tools/compile.sh and paste it into a custom game)
 
 The HUD shows how many checks passed and lists the first failures; every failure also goes to the Workshop Inspector
-with the value Overwatch gave. Each check is an OSTW expression and the value it should have. Every number written in a
+with the value Overwatch gave. In the self-test each check is an OSTW expression and the value it should have. Every
 number in a check becomes (number + Zero), and every Forward(), Left()... becomes (Forward() + ZeroVector), with Zero
 and ZeroVector set while the game runs, because OSTW works constant expressions out itself when it compiles: a check
-would test OSTW instead of Overwatch (and OSTW 3.4 gets HorizontalAngleFromDirection(Forward()) wrong).
+would test OSTW instead of Overwatch (and OSTW 3.4 gets HorizontalAngleFromDirection(Forward()) wrong). In the game test
+each check fires real projectiles and compares what happens with outcomes worked out from where things are.
 """
 import math, os, re, sys
 
@@ -352,6 +355,8 @@ CASES = [
     ('projectiles', 'FreeArcProjectileSlot([0, 0])', 0),
     ('projectiles', 'NumberOfActiveProjectiles(NewProjectilePool(4))', 0),
     ('projectiles', 'FreeProjectileSlot([[1], 0])', 1),
+    ('projectiles', 'CountOf(NewProjectilePool(100))', 64),
+    ('projectiles', 'CountOf(NewArcProjectilePool(100))', 64),
 
     ('maps', 'IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night)', True),
     ('maps', 'MapNameOf(2)', 'Black Forest'),
@@ -364,7 +369,13 @@ METHOD_CASES = [
     ('arrays', 'AverageArray(T0, T1, [2, 4, 9]);', 'T0', 5),
     ('inventory', 'T0 = [1]; T1 = [5]; AddToStack(T0, T1, 1, 2);', 'T1', [7]),
     ('inventory', 'T0 = [1]; T1 = [5]; AddToStack(T0, T1, 4, 1);', 'T0', [1, 4]),
-    ('inventory', 'T0 = [1, 4]; T1 = [2, 3]; TakeFromStack(T0, T1, 1, 5);', 'T1', [0, 3]),
+    ('inventory', 'T0 = [1, 4]; T1 = [2, 3]; TakeFromStack(T0, T1, 1, 5);', 'T0', [4]),
+    ('inventory', 'T0 = [1, 4]; T1 = [2, 3]; TakeFromStack(T0, T1, 1, 5);', 'T1', [3]),
+    ('inventory', 'T0 = [1, 4]; T1 = [2, 3]; TakeFromStack(T0, T1, 4, 1);', 'T1', [2, 2]),
+    # a full pool: the free slot is -1, so a check before firing knows the shot won't fire
+    ('projectiles', 'T0 = NewProjectilePool(2); FireStraightProjectile(T0, HostPlayer()); FireStraightProjectile(T0, HostPlayer());',
+     'FreeProjectileSlot(T0)', -1),
+    ('projectiles', 'T0 = NewArcProjectilePool(1); FireArcProjectile(T0, HostPlayer());', 'FreeArcProjectileSlot(T0)', -1),
     ('inventory', 'T0 = [3, 1, 3]; RemoveOneFromInventory(T0, 3);', 'CountOf(T0)', 2),
     # rotations are stored first, the way a mode would use them (pasting them into each other makes huge expressions)
     ('quaternions', 'T0 = RotationFromAxisAngle(Up(), 90);', 'AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))', 1),
@@ -385,6 +396,85 @@ METHOD_CASES = [
     ('quaternions', 'T1 = Left(); T0 = LookAtRotation(T1);', 'RotationForward(T0)', V(1, 0, 0)),
     ('quaternions', 'T1 = Left(); T0 = LookAtRotation(T1);', 'RotationUp(T0)', V(0, 1, 0)),
 ]
+
+
+# ---------- checks in the game ----------
+# Real projectiles, stepped by their own rules (sharing one loop and one work variable), against a dummy bot on the other
+# team, on the open floor of Workshop Expanse (y = 0). Each is (what, statements, Result, the condition Result must meet):
+# the expected outcomes come from where things are, not from the library's code.
+GAME_SETUP = """    ArcPool = NewArcProjectilePool(4);
+    CustomPool = NewProjectilePool(4);
+    ShowArcProjectilePoolAsEffect(DrawLoop, ArcPool, Effect.Sphere, Color.Red, 0.3);
+    ShowProjectilePoolAsOrbs(DrawLoop, CustomPool, 0.3);
+    CreateDummyBot(Hero.Ana, OppositeTeamOf(TeamOf(HostPlayer())), -1, Vector(0, 0, 20), Vector(0, 0, -1));
+    Bot = LastCreatedEntity();
+    Wait(2, WaitBehavior.IgnoreCondition);"""
+
+GAME_CHECKS = [
+    ('an arc projectile dropped from 6 m lands on the floor under it',
+     'T1 = FreeArcProjectileSlot(ArcPool); T2 = TotalTimeElapsed(); '
+     'LaunchArcProjectile(ArcPool, Vector(0, 6, 10), Vector(0, -10, 0), [Bot], null, 0, Vector(0, 0, 0), 0, 3); '
+     'WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3)',
+     'ArcProjectileHitPosition(ArcPool, T1)', 'DistanceBetween(Result, Vector(0, 0, 10)) <= 0.2'),
+    ('...0.6 seconds after it was dropped', '', '(<ArcProjectile>ArcPool[T1]).EndTime - T2', 'AbsoluteValue(Result - 0.6) <= 0.1'),
+    ('an arc projectile fired at the bot hits it',
+     'RemoveArcProjectile(ArcPool, T1); T1 = FreeArcProjectileSlot(ArcPool); '
+     'LaunchArcProjectile(ArcPool, Vector(0, 1.2, 0), Vector(0, 0, 30), [Bot], null, 0, Vector(0, 0, 0), 0.3, 3); '
+     'WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3)',
+     'PlayerHitByArcProjectile(ArcPool, T1)', 'Result == Bot'),
+    ('...and ends at its body', '', 'ZOf(ArcProjectileHitPosition(ArcPool, T1))', 'IsBetween(Result, 18.5, 20)'),
+    ('with nothing in the way, an arc projectile ends where its life runs out',
+     'RemoveArcProjectile(ArcPool, T1); T1 = FreeArcProjectileSlot(ArcPool); '
+     'LaunchArcProjectile(ArcPool, Vector(0, 6, -10), Vector(0, 0, -10), [Bot], null, 0, Vector(0, 0, 0), 0, 0.5); '
+     'WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3)',
+     'ArcProjectileHitPosition(ArcPool, T1)', 'DistanceBetween(Result, Vector(0, 6, -15)) <= 0.2'),
+    ('...with no player hit', '', 'PlayerHitByArcProjectile(ArcPool, T1)', 'Result == null'),
+    ('EndArcProjectile ends one where it is',
+     'RemoveArcProjectile(ArcPool, T1); T1 = FreeArcProjectileSlot(ArcPool); '
+     'LaunchArcProjectile(ArcPool, Vector(0, 6, -20), Vector(0, 0, -2), [Bot], null, 0, Vector(0, 0, 0), 0, 5); '
+     'Wait(0.5, WaitBehavior.IgnoreCondition); EndArcProjectile(ArcPool, T1)',
+     'ArcProjectileHitPosition(ArcPool, T1)', 'HasArcProjectileEnded(ArcPool, T1) && DistanceBetween(Result, Vector(0, 6, -21)) <= 0.15'),
+    ('a custom shot at the bot hurts it by its damage, once',
+     'RemoveArcProjectile(ArcPool, T1); T0 = Health(Bot); '
+     'FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(0, 1.2, 0), Vector(0, 0, 30), 40, 2, 3); '
+     'WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 4)',
+     'T0 - Health(Bot)', 'AbsoluteValue(Result - 40) <= 0.5'),
+    ('a custom shot into the floor goes off at once',
+     'T2 = TotalTimeElapsed(); '
+     'FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(10, 4, 10), Vector(0, -20, 0), 40, 2, 3); '
+     'WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 3)',
+     'TotalTimeElapsed() - T2', 'Result <= 0.6'),
+    ('with nothing in the way, a custom shot fades when its life runs out',
+     'T2 = TotalTimeElapsed(); '
+     'FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(0, 6, -10), Vector(0, 0, -10), 40, 2, 0.5); '
+     'WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 3)',
+     'TotalTimeElapsed() - T2', 'IsBetween(Result, 0.4, 0.8)'),
+]
+
+GAME_RULES = """rule: "Step the arc projectiles of the checks in the game"
+if (NumberOfFlyingArcProjectiles(ArcPool) > 0)
+{
+    StepArcProjectiles(ArcPool, PoolLoop, PoolWork);
+    Wait(0.08, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Step the flying custom projectiles of the checks in the game"
+if (NumberOfActiveProjectiles(CustomPool) > 0)
+{
+    StepFlyingProjectiles(CustomPool, PoolLoop, PoolWork);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Step the landed custom projectiles of the checks in the game"
+if (NumberOfActiveProjectiles(CustomPool) > 0)
+{
+    StepLandedProjectiles(CustomPool, PoolLoop, PoolWork);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+"""
 
 
 # compressed data: encode with the repository's encoder, expect what its Python copy of the decoder gives back
@@ -463,52 +553,78 @@ def label(group, expression):
     return text if len(text) <= 70 else text[:67] + '...'
 
 
-def write(path, per_group=10):
-    cases = [(g, None, e, x, t[0] if t else None) for g, e, x, *t in CASES] + [(g, s, e, x, None) for g, s, e, x in METHOD_CASES]
-    cases += [(g, None, e, x, None) for g, e, x in compression_cases()]
-    lines = ['// Written by tests/selftest.py: checks the library\'s deterministic macros in Overwatch itself. Don\'t edit it by hand;',
-             '// change the checks in tests/selftest.py and run it again.',
-             'import "../library.ostw";', 'import "self-test.lobby";', '',
-             'globalvar define Zero;                    // 0, set while the game runs, so OSTW can\'t work the checks out itself',
-             'globalvar define ZeroVector;              // Vector(Zero, Zero, Zero), for the same reason',
-             'globalvar define Result;', 'globalvar define Table;                   // Base1024Table() for the compression checks',
-             'globalvar define T0;', 'globalvar define T1;', 'globalvar define T2;',
-             'globalvar define ChecksRun;', 'globalvar define Failures;', 'globalvar define Finished;', '',
-             '// Counts a check, and records it when it failed (a subroutine, so its actions are in the mode once).',
-             'void Check(Boolean passed, Number id, String what) "Check"', '{', '    ChecksRun += 1;', '    if (!passed)', '    {',
-             '        Failures = Append(Failures, <"#<0> <1>: got <2>", id, what, Result>);',
-             '        LogToInspector(<"FAIL #<0> <1>: got <2>", id, what, Result>);', '    }', '}', '']
-    groups = [cases[k:k + per_group] for k in range(0, len(cases), per_group)]
-    for n, group in enumerate(groups):
-        lines += [f'void Checks{n}() "Checks {n + 1}"', '{']
-        for k, (g, setup, expression, expected, tolerance) in enumerate(group):
-            idx = n * per_group + k + 1
-            lines.append(f'    // #{idx}  {g}: {expression[:110]}')
-            if setup:
-                lines += ['    ' + st.strip() + ';' for st in runtime(setup).split(';') if st.strip()]
-            lines.append(f'    Result = {runtime(expression)};')
-            lines.append(f'    Check({check(expected, tolerance)}, {idx}, "{label(g, expression)}");')
-        lines += ['}', '']
-    lines += ['rule: "Run every check, then show the results"', '{', '    Zero = 0;', '    ZeroVector = Vector(Zero, Zero, Zero);', '    Failures = [];', '    Table = Base1024Table();',
-              '    CreateHudText(AllPlayers(Team.All), Finished ? <"Library self-test: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :',
-              '        <"Library self-test: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :',
-              '        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);',
-              '    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,',
-              '        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);',
-              '    // Overwatch\'s own conventions, to read failures by. The library\'s math assumes the usual cross product (Left cross Forward',
-              '    // is Down, which is also what OSTW computes) and a yaw of 0 for Forward.',
-              '    CreateHudText(AllPlayers(Team.All), null, null, <"Overwatch: Left cross Forward = <0>, yaw of Forward = <1>", CrossProduct(Left() + ZeroVector,',
-              '        Forward()), HorizontalAngleFromDirection(Forward() + ZeroVector)>, Location.Right, 0, Color.White, Color.White, Color.White,',
-              '        HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);']
+CHECK = ['// Counts a check, and records it when it failed (a subroutine, so its actions are in the mode once).',
+         'void Check(Boolean passed, Number id, String what) "Check"', '{', '    ChecksRun += 1;', '    if (!passed)', '    {',
+         '        Failures = Append(Failures, <"#<0> <1>: got <2>", id, what, Result>);',
+         '        LogToInspector(<"FAIL #<0> <1>: got <2>", id, what, Result>);', '    }', '}', '']
+
+
+def write_mode(path, title, about, variables, subroutines, start, calls, rules=''):
+    """One test mode: its variables, the Check subroutine, its checks, then a rule that runs them and shows the results."""
+    lines = [f'// Written by tests/selftest.py: {about}. Don\'t edit it by hand;', '// change the checks in tests/selftest.py and run it again.',
+             'import "../library.ostw";', 'import "self-test.lobby";', ''] + variables + [
+             'globalvar define Result;', 'globalvar define ChecksRun;', 'globalvar define Failures;', 'globalvar define Finished;', ''] + CHECK
+    lines += subroutines + ([rules] if rules else [])
+    lines += ['rule: "Run every check, then show the results"', '{', '    Failures = [];'] + start + [
+        f'    CreateHudText(AllPlayers(Team.All), Finished ? <"{title}: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :',
+        f'        <"{title}: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :',
+        '        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);',
+        '    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,',
+        '        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);']
     for k in range(8):
         lines.append(f'    CreateHudText(CountOf(Failures) > {k} ? AllPlayers(Team.All) : null, null, null, Failures[{k}], Location.Left, {k}, Color.White,'
                      ' Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);')
-    for n in range(len(groups)):
-        lines += [f'    Checks{n}();', '    MinWait();']
-    lines += ['    Finished = true;', '}', '']
+    lines += calls + ['    Finished = true;', '}', '']
     open(path, 'w', encoding='utf-8').write('\n'.join(lines))
+
+
+def write_self_test(path, per_group=10):
+    cases = [(g, None, e, x, t[0] if t else None) for g, e, x, *t in CASES] + [(g, s, e, x, None) for g, s, e, x in METHOD_CASES]
+    cases += [(g, None, e, x, None) for g, e, x in compression_cases()]
+    groups = [cases[k:k + per_group] for k in range(0, len(cases), per_group)]
+    subroutines = []
+    for n, group in enumerate(groups):
+        subroutines += [f'void Checks{n}() "Checks {n + 1}"', '{']
+        for k, (g, setup, expression, expected, tolerance) in enumerate(group):
+            idx = n * per_group + k + 1
+            subroutines.append(f'    // #{idx}  {g}: {expression[:110]}')
+            if setup:
+                subroutines += ['    ' + st.strip() + ';' for st in runtime(setup).split(';') if st.strip()]
+            subroutines.append(f'    Result = {runtime(expression)};')
+            subroutines.append(f'    Check({check(expected, tolerance)}, {idx}, "{label(g, expression)}");')
+        subroutines += ['}', '']
+    variables = ['globalvar define Zero;                    // 0, set while the game runs, so OSTW can\'t work the checks out itself',
+                 'globalvar define ZeroVector;              // Vector(Zero, Zero, Zero), for the same reason',
+                 'globalvar define Table;                   // Base1024Table() for the compression checks',
+                 'globalvar define T0;', 'globalvar define T1;', 'globalvar define T2;']
+    start = ['    Zero = 0;', '    ZeroVector = Vector(Zero, Zero, Zero);', '    Table = Base1024Table();',
+             '    // Overwatch\'s own conventions, to read failures by. The library\'s math assumes the usual cross product (Left cross Forward',
+             '    // is Down, which is also what OSTW computes) and a yaw of 0 for Forward.',
+             '    CreateHudText(AllPlayers(Team.All), null, null, <"Overwatch: Left cross Forward = <0>, yaw of Forward = <1>", CrossProduct(Left() + ZeroVector,',
+             '        Forward()), HorizontalAngleFromDirection(Forward() + ZeroVector)>, Location.Right, 0, Color.White, Color.White, Color.White,',
+             '        HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);']
+    calls = [line for n in range(len(groups)) for line in (f'    Checks{n}();', '    MinWait();')]
+    write_mode(path, 'Library self-test', "checks the library's deterministic macros in Overwatch itself", variables, subroutines, start, calls)
     print(f'{len(cases)} checks in {len(groups)} groups -> {path}')
 
 
+def write_game_test(path):
+    subroutines = ['// Real projectiles against a dummy bot: they take a few seconds.', 'void GameChecks() "Checks in the game"', '{', GAME_SETUP]
+    for k, (what, statements, result, condition) in enumerate(GAME_CHECKS):
+        subroutines.append(f'    // #{k + 1}  game: {what}')
+        subroutines += ['    ' + st.strip() + ';' for st in statements.split(';') if st.strip()]
+        subroutines.append(f'    Result = {result};')
+        subroutines.append(f'    Check({condition}, {k + 1}, "{label("game", what)}");')
+    subroutines += ['    DestroyAllDummyBots();', '}', '']
+    variables = ['globalvar define ArcPool;                 // two projectile pools, their loop and work variables (shared: no',
+                 'globalvar define CustomPool;              // step method waits), and a dummy bot to shoot at',
+                 'globalvar define PoolLoop;', 'globalvar define PoolWork;', 'globalvar define DrawLoop;', 'globalvar define Bot;',
+                 'globalvar define T0;', 'globalvar define T1;', 'globalvar define T2;']
+    write_mode(path, 'Library game test', 'fires the projectile pools at a dummy bot in Overwatch and checks what they hit', variables,
+               subroutines, [], ['    GameChecks();'], GAME_RULES)
+    print(f'{len(GAME_CHECKS)} checks in the game -> {path}')
+
+
 if __name__ == '__main__':
-    write(os.path.join(HERE, 'self-test.ostw'))
+    write_self_test(os.path.join(HERE, 'self-test.ostw'))
+    write_game_test(os.path.join(HERE, 'game-test.ostw'))

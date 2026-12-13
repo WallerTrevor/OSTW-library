@@ -73,10 +73,10 @@ Vector ArcPosition(Vector start, Vector velocity, Vector gravity, Number seconds
 
 // ---------- The pool ----------
 
-// A new pool with slots empty slots.
+// A new pool with slots empty slots (at most 64: asking for more gives 64).
 Any[] NewArcProjectilePool(Number slots = 16): MappedArray(IndexArray(slots), 0);
 // The slot a new projectile gets: an empty one, or one whose projectile ended over a second ago. -1 when the pool is full.
-// Read it just before firing to know which slot is yours.
+// Read it just before firing to know which slot is yours, and whether the shot will fire at all.
 Number FreeArcProjectileSlot(Any[] pool): IndexOfArrayValue(MappedArray(pool, (<ArcProjectile>ArrayElement()).State == 0 || ((<ArcProjectile>ArrayElement()).State == 2 &&
     TotalTimeElapsed() > (<ArcProjectile>ArrayElement()).EndTime + 1)), true);
 // How many projectiles are flying.
@@ -103,9 +103,9 @@ Player ShooterOfArcProjectile(Any[] pool, Number slot): (<ArcProjectile>pool[slo
 
 // ---------- Firing ----------
 
-// Puts a projectile in the first free slot (nothing happens when the pool is full): it flies from start with velocity,
-// pulled by gravity, and can hit the players in targets. radius is for hits (0 = a thin ray); look picks the Show...
-// call that draws it.
+// Puts a projectile in the first free slot (nothing happens when the pool is full: check FreeArcProjectileSlot first). It
+// flies from start with velocity, pulled by gravity, and can hit the players in targets. radius is for hits (0 = a thin
+// ray); look picks the Show... call that draws it.
 void LaunchArcProjectile(ref Any[] pool, in Vector start, in Vector velocity, in Any targets, in Player shooter = null, in Number look = 0,
     in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)
 {

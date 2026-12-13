@@ -63,6 +63,7 @@ void RemoveAllFromInventory(ref Any[] items, in Any item)
 }
 
 // ---------- Stacks (ids and counts side by side) ----------
+// An id's count is at the same index in counts. Change the two arrays only with these methods, which keep them in step.
 
 // How many of id the stacks hold.
 Number StackCount(Any[] ids, Number[] counts, Any id): ArrayContains(ids, id) ? counts[IndexOfArrayValue(ids, id)] : 0;
@@ -81,12 +82,21 @@ void AddToStack(ref Any[] ids, ref Number[] counts, in Any id, in Number amount 
     }
 }
 
-// Takes amount of id away (never below 0).
+// Takes amount of id away. A stack that runs out is removed from both arrays, so ids only lists what's there.
 void TakeFromStack(ref Any[] ids, ref Number[] counts, in Any id, in Number amount = 1)
 {
     if (ArrayContains(ids, id))
     {
-        counts[IndexOfArrayValue(ids, id)] = Max(0, counts[IndexOfArrayValue(ids, id)] - amount);
+        if (counts[IndexOfArrayValue(ids, id)] > amount)
+        {
+            counts[IndexOfArrayValue(ids, id)] -= amount;
+        }
+        else
+        {
+            // counts first: the index comes from ids.
+            ModifyVariable(counts, Operation.RemoveFromArrayByIndex, IndexOfArrayValue(ids, id));
+            ModifyVariable(ids, Operation.RemoveFromArrayByIndex, IndexOfArrayValue(ids, id));
+        }
     }
 }
 

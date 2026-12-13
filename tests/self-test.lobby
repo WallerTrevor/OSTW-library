@@ -1,11 +1,11 @@
 {
   "Mode Name": "Library Self-Test",
-  "Description": "Checks the OSTW library's deterministic macros inside Overwatch. Start it alone on Workshop Expanse and read the HUD.",
+  "Description": "Checks the OSTW library inside Overwatch, then fires projectiles at a dummy bot. Start it alone on Workshop Expanse.",
   "Lobby": {
     "Map Rotation": "Paused",
     "Return To Lobby": "Never",
     "Max Team 1 Players": 1,
-    "Max Team 2 Players": 0
+    "Max Team 2 Players": 1
   },
   "Modes": {
     "All": {

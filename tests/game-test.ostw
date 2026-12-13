@@ -1,0 +1,143 @@
+// Written by tests/selftest.py: fires the projectile pools at a dummy bot in Overwatch and checks what they hit. Don't edit it by hand;
+// change the checks in tests/selftest.py and run it again.
+import "../library.ostw";
+import "self-test.lobby";
+
+globalvar define ArcPool;                 // two projectile pools, their loop and work variables (shared: no
+globalvar define CustomPool;              // step method waits), and a dummy bot to shoot at
+globalvar define PoolLoop;
+globalvar define PoolWork;
+globalvar define DrawLoop;
+globalvar define Bot;
+globalvar define T0;
+globalvar define T1;
+globalvar define T2;
+globalvar define Result;
+globalvar define ChecksRun;
+globalvar define Failures;
+globalvar define Finished;
+
+// Counts a check, and records it when it failed (a subroutine, so its actions are in the mode once).
+void Check(Boolean passed, Number id, String what) "Check"
+{
+    ChecksRun += 1;
+    if (!passed)
+    {
+        Failures = Append(Failures, <"#<0> <1>: got <2>", id, what, Result>);
+        LogToInspector(<"FAIL #<0> <1>: got <2>", id, what, Result>);
+    }
+}
+
+// Real projectiles against a dummy bot: they take a few seconds.
+void GameChecks() "Checks in the game"
+{
+    ArcPool = NewArcProjectilePool(4);
+    CustomPool = NewProjectilePool(4);
+    ShowArcProjectilePoolAsEffect(DrawLoop, ArcPool, Effect.Sphere, Color.Red, 0.3);
+    ShowProjectilePoolAsOrbs(DrawLoop, CustomPool, 0.3);
+    CreateDummyBot(Hero.Ana, OppositeTeamOf(TeamOf(HostPlayer())), -1, Vector(0, 0, 20), Vector(0, 0, -1));
+    Bot = LastCreatedEntity();
+    Wait(2, WaitBehavior.IgnoreCondition);
+    // #1  game: an arc projectile dropped from 6 m lands on the floor under it
+    T1 = FreeArcProjectileSlot(ArcPool);
+    T2 = TotalTimeElapsed();
+    LaunchArcProjectile(ArcPool, Vector(0, 6, 10), Vector(0, -10, 0), [Bot], null, 0, Vector(0, 0, 0), 0, 3);
+    WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3);
+    Result = ArcProjectileHitPosition(ArcPool, T1);
+    Check(DistanceBetween(Result, Vector(0, 0, 10)) <= 0.2, 1, "game: an arc projectile dropped from 6 m lands on the floor under it");
+    // #2  game: ...0.6 seconds after it was dropped
+    Result = (<ArcProjectile>ArcPool[T1]).EndTime - T2;
+    Check(AbsoluteValue(Result - 0.6) <= 0.1, 2, "game: ...0.6 seconds after it was dropped");
+    // #3  game: an arc projectile fired at the bot hits it
+    RemoveArcProjectile(ArcPool, T1);
+    T1 = FreeArcProjectileSlot(ArcPool);
+    LaunchArcProjectile(ArcPool, Vector(0, 1.2, 0), Vector(0, 0, 30), [Bot], null, 0, Vector(0, 0, 0), 0.3, 3);
+    WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3);
+    Result = PlayerHitByArcProjectile(ArcPool, T1);
+    Check(Result == Bot, 3, "game: an arc projectile fired at the bot hits it");
+    // #4  game: ...and ends at its body
+    Result = ZOf(ArcProjectileHitPosition(ArcPool, T1));
+    Check(IsBetween(Result, 18.5, 20), 4, "game: ...and ends at its body");
+    // #5  game: with nothing in the way, an arc projectile ends where its life runs out
+    RemoveArcProjectile(ArcPool, T1);
+    T1 = FreeArcProjectileSlot(ArcPool);
+    LaunchArcProjectile(ArcPool, Vector(0, 6, -10), Vector(0, 0, -10), [Bot], null, 0, Vector(0, 0, 0), 0, 0.5);
+    WaitUntil(HasArcProjectileEnded(ArcPool, T1), 3);
+    Result = ArcProjectileHitPosition(ArcPool, T1);
+    Check(DistanceBetween(Result, Vector(0, 6, -15)) <= 0.2, 5, "game: with nothing in the way, an arc projectile ends where its lif...");
+    // #6  game: ...with no player hit
+    Result = PlayerHitByArcProjectile(ArcPool, T1);
+    Check(Result == null, 6, "game: ...with no player hit");
+    // #7  game: EndArcProjectile ends one where it is
+    RemoveArcProjectile(ArcPool, T1);
+    T1 = FreeArcProjectileSlot(ArcPool);
+    LaunchArcProjectile(ArcPool, Vector(0, 6, -20), Vector(0, 0, -2), [Bot], null, 0, Vector(0, 0, 0), 0, 5);
+    Wait(0.5, WaitBehavior.IgnoreCondition);
+    EndArcProjectile(ArcPool, T1);
+    Result = ArcProjectileHitPosition(ArcPool, T1);
+    Check(HasArcProjectileEnded(ArcPool, T1) && DistanceBetween(Result, Vector(0, 6, -21)) <= 0.15, 7, "game: EndArcProjectile ends one where it is");
+    // #8  game: a custom shot at the bot hurts it by its damage, once
+    RemoveArcProjectile(ArcPool, T1);
+    T0 = Health(Bot);
+    FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(0, 1.2, 0), Vector(0, 0, 30), 40, 2, 3);
+    WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 4);
+    Result = T0 - Health(Bot);
+    Check(AbsoluteValue(Result - 40) <= 0.5, 8, "game: a custom shot at the bot hurts it by its damage, once");
+    // #9  game: a custom shot into the floor goes off at once
+    T2 = TotalTimeElapsed();
+    FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(10, 4, 10), Vector(0, -20, 0), 40, 2, 3);
+    WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 3);
+    Result = TotalTimeElapsed() - T2;
+    Check(Result <= 0.6, 9, "game: a custom shot into the floor goes off at once");
+    // #10  game: with nothing in the way, a custom shot fades when its life runs out
+    T2 = TotalTimeElapsed();
+    FireCustomProjectile(CustomPool, ProjectileKindStraight, HostPlayer(), Vector(0, 6, -10), Vector(0, 0, -10), 40, 2, 0.5);
+    WaitUntil(NumberOfActiveProjectiles(CustomPool) == 0, 3);
+    Result = TotalTimeElapsed() - T2;
+    Check(IsBetween(Result, 0.4, 0.8), 10, "game: with nothing in the way, a custom shot fades when its life ru...");
+    DestroyAllDummyBots();
+}
+
+rule: "Step the arc projectiles of the checks in the game"
+if (NumberOfFlyingArcProjectiles(ArcPool) > 0)
+{
+    StepArcProjectiles(ArcPool, PoolLoop, PoolWork);
+    Wait(0.08, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Step the flying custom projectiles of the checks in the game"
+if (NumberOfActiveProjectiles(CustomPool) > 0)
+{
+    StepFlyingProjectiles(CustomPool, PoolLoop, PoolWork);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Step the landed custom projectiles of the checks in the game"
+if (NumberOfActiveProjectiles(CustomPool) > 0)
+{
+    StepLandedProjectiles(CustomPool, PoolLoop, PoolWork);
+    Wait(0.05, WaitBehavior.IgnoreCondition);
+    LoopIfConditionIsTrue();
+}
+
+rule: "Run every check, then show the results"
+{
+    Failures = [];
+    CreateHudText(AllPlayers(Team.All), Finished ? <"Library game test: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :
+        <"Library game test: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :
+        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,
+        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 0 ? AllPlayers(Team.All) : null, null, null, Failures[0], Location.Left, 0, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 1 ? AllPlayers(Team.All) : null, null, null, Failures[1], Location.Left, 1, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 2 ? AllPlayers(Team.All) : null, null, null, Failures[2], Location.Left, 2, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 3 ? AllPlayers(Team.All) : null, null, null, Failures[3], Location.Left, 3, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 4 ? AllPlayers(Team.All) : null, null, null, Failures[4], Location.Left, 4, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 5 ? AllPlayers(Team.All) : null, null, null, Failures[5], Location.Left, 5, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 6 ? AllPlayers(Team.All) : null, null, null, Failures[6], Location.Left, 6, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(CountOf(Failures) > 7 ? AllPlayers(Team.All) : null, null, null, Failures[7], Location.Left, 7, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    GameChecks();
+    Finished = true;
+}

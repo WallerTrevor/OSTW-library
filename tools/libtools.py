@@ -3,6 +3,7 @@
     python3 tools/libtools.py check <compiled.txt>   nested array functions (Overwatch rejects them) and the biggest rules
     python3 tools/libtools.py readme                 rewrites README.md: the count line and one section per module
     python3 tools/libtools.py structs                checks that each single struct's fields, Slot(...) and ...Field numbers agree
+    python3 tools/libtools.py coverage               lists the macros, methods and constants no example uses
 """
 import html, os, re, sys
 LIB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -210,27 +211,59 @@ def ws_args(text, start):
     return spans
 
 
-def check(path):
+def stats(path):
+    """What's in compiled workshop code: nested array functions (the conditions they're in), the rules biggest first as
+    (KB, name), and the element count."""
     text = open(path, encoding='utf-8').read()
-    problems = 0
+    nested = []
     for f in WS_ARRAY_FUNCS:
         for m in re.finditer(re.escape(f), text):
             spans = ws_args(text, m.end())
             if len(spans) >= 2:
                 condition = text[spans[1][0]:spans[1][1]]
                 if any(g in condition for g in WS_ARRAY_FUNCS):
-                    problems += 1
-                    if problems <= 5:
-                        print('NESTED:', condition[:160].strip())
-    print('nested array function problems:', problems)
-    sizes = []
-    for m in re.finditer(r'^rule ?\("([^"]*)"\).*?^}\n', text, re.S | re.M):
-        sizes.append((len(m.group(0).encode('utf-8')) / 1024, m.group(1)))
+                    nested.append(condition[:160].strip())
+    sizes = sorted(((len(m.group(0).encode('utf-8')) / 1024, m.group(1))
+                    for m in re.finditer(r'^rule ?\("([^"]*)"\).*?^}\n', text, re.S | re.M)), reverse=True)
     counts = [int(c) for c in re.findall(r'Rule Element Count: (\d+)', text)]
-    if sizes:
-        sizes.sort(reverse=True)
-        print(f'rules: {len(sizes)}   elements: {sum(counts)}   biggest: ' + ', '.join(f'{n} ({s:.1f} KB)' for s, n in sizes[:3]))
-    return problems
+    return {'nested': nested, 'rules': sizes, 'elements': sum(counts)}
+
+
+def check(path):
+    found = stats(path)
+    for condition in found['nested'][:5]:
+        print('NESTED:', condition)
+    print('nested array function problems:', len(found['nested']))
+    if found['rules']:
+        print(f'rules: {len(found["rules"])}   elements: {found["elements"]}   biggest: ' +
+              ', '.join(f'{n} ({s:.1f} KB)' for s, n in found['rules'][:3]))
+    return len(found['nested'])
+
+
+def compile(path):
+    """Compiles one .ostw file with tools/compile.sh, from its own folder (imports in the main file resolve from there).
+    Returns (the compiler's error lines, the path of the compiled code, or None when nothing came out)."""
+    import subprocess
+    path = os.path.abspath(path)
+    result = subprocess.run([os.path.join(LIB, 'tools', 'compile.sh'), path], cwd=os.path.dirname(path), capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    errors = [line.strip() for line in output.split('\n') if 'Error at' in line or 'crashed' in line or 'exception' in line.lower()]
+    size = re.search(r'--- output: (\d+) bytes', output)
+    return errors, (path + '.out.txt' if size and int(size.group(1)) > 0 else None)
+
+
+def coverage(modules=None, examples=None):
+    """The macros, methods and constants of modules (default: the library's) that no example uses: [(module, name)]."""
+    folder = examples or os.path.join(LIB, 'examples')
+    sources = [re.sub(r'//[^\n]*', '', open(os.path.join(folder, f), encoding='utf-8').read())
+               for f in sorted(os.listdir(folder)) if f.endswith('.ostw')]
+    text = '\n'.join(sources)
+    unused = []
+    for m in (modules if modules is not None else library_modules()):
+        for name in [e['name'] for e in module_info(m)[1]] + [c[0] for c in constants(m)]:
+            if not re.search(r'\b' + name + r'\b', text):
+                unused.append((m, name))
+    return unused
 
 
 # ---------- README ----------
@@ -367,5 +400,11 @@ if __name__ == '__main__':
         readme()
     elif command == 'structs':
         sys.exit(1 if check_structs() else 0)
+    elif command == 'coverage':
+        unused = coverage()
+        for module, name in unused:
+            print(f'  {module}: {name}')
+        print(f'{len(unused)} not used by any example')
+        sys.exit(1 if unused else 0)
     else:
         print(__doc__)

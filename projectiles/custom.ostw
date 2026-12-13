@@ -77,11 +77,12 @@ Number ProjectileKindHealing: 10;
 
 // ---------- The pool ----------
 
-// A new pool with slots empty slots (up to 64).
+// A new pool with slots empty slots (at most 64: asking for more gives 64).
 Any[] NewProjectilePool(Number slots = 16): MappedArray(IndexArray(slots), 0);
 // The slot is in use.
 Boolean IsProjectileActive(Any[] pool, Number slot): CountOf(pool[slot]) > 0;
-// The first empty slot, or -1 when the pool is full.
+// The first empty slot, or -1 when the pool is full. It's the slot the next shot takes: check it before firing to know
+// whether the shot will fire (before spending ammo or playing a firing effect).
 Number FreeProjectileSlot(Any[] pool): IndexOfArrayValue(MappedArray(pool, CountOf(ArrayElement()) > 0), false);
 // How many projectiles are flying (or waiting, like mines).
 Number NumberOfActiveProjectiles(Any[] pool): CountOf(FilteredArray(pool, CountOf(ArrayElement()) > 0));
@@ -120,7 +121,7 @@ Player LockOnTargetOf(Player owner, Number maxDegrees = 25): FirstOf(SortedArray
 
 // ---------- Firing ----------
 
-// Puts a projectile in the first empty slot (nothing happens when the pool is full). kind is a ProjectileKind... number;
+// Puts a projectile in the first empty slot (nothing happens when the pool is full: check FreeProjectileSlot first). kind is a ProjectileKind... number;
 // amount is damage (healing for healing orbs, per second for orbiters and gravity wells); radius is the blast radius
 // (0 = only what it touches; an orbiter's orbit); extra depends on the kind (see the Fire methods below).
 void FireCustomProjectile(ref Any[] pool, in Number kind, in Player owner, in Vector position, in Vector velocity, in Number amount = 40, in Number radius = 2,

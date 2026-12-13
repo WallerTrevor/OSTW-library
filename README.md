@@ -193,18 +193,24 @@ fields, `Slot(...)` and `...Field` numbers are in the same order). `tests/` has 
 
 ## Testing
 
-Three levels, from cheapest to most real:
+Three levels, from cheapest to most real. `python3 tests/check_all.py` runs everything that doesn't need Overwatch in one go
+(the struct check, both READMEs being up to date, the harness, every example, the game kits, coverage, the simulations, and both
+test modes compiling within Overwatch's limits): run it before committing. Name steps to run only those
+(`python3 tests/check_all.py examples simulate`).
 
 * **Compiled.** The `libtools.py harness` mode calls every macro and method and has to compile with no nested array functions, and
-  every example compiles too (between them they use everything).
+  every example compiles within Overwatch's element limit with no rule too big to paste (between them they use everything).
 * **Simulated.** `python3 tests/simulate.py` runs both projectile pools' step methods line for line in Python, in a small world of
-  walls, a floor and players, through 26 scenarios. It checks the logic, not Overwatch: the world and its ray casts are modelled.
-* **Run in Overwatch.** `python3 tests/selftest.py` writes `tests/self-test.ostw`, a mode that checks 358 results of the
-  deterministic macros (math, random ranges, time, arrays, vectors, zones, paths, grids, bits, text, ballistics, collisions,
-  filters, quaternions, inventory, projectiles, map data and every compression accuracy) inside Overwatch itself. Compile it from
-  inside `tests/`, start it alone on Workshop Expanse, and read the HUD: the count passed, the first failures (all of them are
-  in the Workshop Inspector), and Overwatch's own answers for the cross product and the angle of `Forward()`, which the vector
-  and rotation math rely on. It hasn't been run yet.
+  walls, a floor and players, through 26 scenarios. Each scenario's outcome is worked out from where things are, not from the
+  code (that's how it found near misses ignoring the projectile's radius). It checks the logic, not Overwatch: the world and its
+  ray casts are modelled, and the Python copy has to be kept in step with the methods.
+* **Run in Overwatch.** `python3 tests/selftest.py` writes two modes. Compile each from inside `tests/`, start it alone on
+  Workshop Expanse, and read the HUD: the count passed and the first failures (all of them are in the Workshop Inspector).
+  `tests/self-test.ostw` checks 364 results of the deterministic macros (math, random ranges, time, arrays, vectors, zones, paths,
+  grids, bits, text, ballistics, collisions, filters, quaternions, inventory, projectiles, map data and every compression accuracy)
+  and shows Overwatch's own answers for the cross product and the angle of `Forward()`, which the vector and rotation math rely
+  on. `tests/game-test.ostw` fires real projectiles from both pools into the floor, at a dummy bot and into open air, and
+  checks where and when they end and what they hit, independently of the Python copy. Neither has been run yet.
 
 ## Pathfinding (separate)
 
@@ -1050,9 +1056,9 @@ another). Each slot is a CustomProjectile (the struct below), or 0 when it's emp
 
 | | Name | Description |
 |---|---|---|
-| ⚠ | `NewProjectilePool(Number slots = 16)` → Any[] | A new pool with slots empty slots (up to 64). |
+| ⚠ | `NewProjectilePool(Number slots = 16)` → Any[] | A new pool with slots empty slots (at most 64: asking for more gives 64). |
 |  | `IsProjectileActive(Any[] pool, Number slot)` → Boolean | The slot is in use. |
-| ⚠ | `FreeProjectileSlot(Any[] pool)` → Number | The first empty slot, or -1 when the pool is full. |
+| ⚠ | `FreeProjectileSlot(Any[] pool)` → Number | The first empty slot, or -1 when the pool is full. It's the slot the next shot takes: check it before firing to know whether the shot will fire (before spending ammo or playing a firing effect). |
 | ⚠ | `NumberOfActiveProjectiles(Any[] pool)` → Number | How many projectiles are flying (or waiting, like mines). |
 |  | `ProjectilePosition(Any[] pool, Number slot)` → Vector | A projectile's position, velocity, owner and kind. |
 |  | `ProjectileVelocity(Any[] pool, Number slot)` → Vector |  |
@@ -1066,7 +1072,7 @@ another). Each slot is a CustomProjectile (the struct below), or 0 when it's emp
 | ⚠ | `AlliesAlongLine(Vector from, Vector to, Player owner, Number reach)` → Player[] | The same for the owner's teammates. |
 | ⚠ | `NearestEnemyToSpot(Vector position, Player owner, Number range = 40)` → Player | The owner's enemy nearest a spot within range, or null. |
 | ⚠ | `LockOnTargetOf(Player owner, Number maxDegrees = 25)` → Player | The enemy closest to the owner's crosshair within maxDegrees (a lock-on target), or null. |
-|  | `FireCustomProjectile(ref Any[] pool, in Number kind, in Player owner, in Vector position, in Vector velocity, in Number amount = 40, in Number radius = 2, in Number lifetime = 4, in Any target = null, in Number extra = 0, in Number gravity = 0)` → method | Puts a projectile in the first empty slot (nothing happens when the pool is full). kind is a ProjectileKind... number; amount is damage (healing for healing orbs, per second for orbiters and gravity wells); radius is the blast radius (0 = only what it touches; an orbiter's orbit); extra depends on the kind (see the Fire methods below). |
+|  | `FireCustomProjectile(ref Any[] pool, in Number kind, in Player owner, in Vector position, in Vector velocity, in Number amount = 40, in Number radius = 2, in Number lifetime = 4, in Any target = null, in Number extra = 0, in Number gravity = 0)` → method | Puts a projectile in the first empty slot (nothing happens when the pool is full: check FreeProjectileSlot first). kind is a ProjectileKind... number; amount is damage (healing for healing orbs, per second for orbiters and gravity wells); radius is the blast radius (0 = only what it touches; an orbiter's orbit); extra depends on the kind (see the Fire methods below). |
 |  | `FireStraightProjectile(ref Any[] pool, in Player owner, in Number speed = 30, in Number damage = 40, in Number radius = 2, in Number gravity = 0)` → method | A straight shot from the owner's eyes (give it gravity to make it arc). |
 |  | `FireHomingProjectile(ref Any[] pool, in Player owner, in Number speed = 22, in Number damage = 50, in Number radius = 2, in Number turn = 0.12)` → method | A missile that locks onto the enemy nearest the crosshair and finds a new target if that one dies (turn: 0.05 lazy to 0.3 sharp). |
 |  | `FireProjectileSwarm(ref Any[] pool, in Player owner, in Number count = 4, in Number speed = 18, in Number damage = 25, in Number turn = 0.15)` → method | A swarm of up to 4 homing missiles launched up and outward, each hunting the nearest enemy. |
@@ -1116,8 +1122,8 @@ Each slot is an ArcProjectile (the struct below), or 0 when it's empty.
 | | Name | Description |
 |---|---|---|
 |  | `ArcPosition(Vector start, Vector velocity, Vector gravity, Number seconds)` → Vector | Where something is seconds after it left start with velocity, pulled by gravity (a vector, so it can pull any way). |
-| ⚠ | `NewArcProjectilePool(Number slots = 16)` → Any[] | A new pool with slots empty slots. |
-| ⚠ | `FreeArcProjectileSlot(Any[] pool)` → Number | The slot a new projectile gets: an empty one, or one whose projectile ended over a second ago. -1 when the pool is full. Read it just before firing to know which slot is yours. |
+| ⚠ | `NewArcProjectilePool(Number slots = 16)` → Any[] | A new pool with slots empty slots (at most 64: asking for more gives 64). |
+| ⚠ | `FreeArcProjectileSlot(Any[] pool)` → Number | The slot a new projectile gets: an empty one, or one whose projectile ended over a second ago. -1 when the pool is full. Read it just before firing to know which slot is yours, and whether the shot will fire at all. |
 | ⚠ | `NumberOfFlyingArcProjectiles(Any[] pool)` → Number | How many projectiles are flying. |
 |  | `IsArcProjectileFlying(Any[] pool, Number slot)` → Boolean | The projectile in slot is flying. |
 |  | `HasArcProjectileEnded(Any[] pool, Number slot)` → Boolean | The projectile in slot has ended: it hit a player or a wall, its life ran out, or EndArcProjectile ended it. |
@@ -1128,7 +1134,7 @@ Each slot is an ArcProjectile (the struct below), or 0 when it's empty.
 |  | `PlayerHitByArcProjectile(Any[] pool, Number slot)` → Player | The player it hit, or null (it hit a wall, its life ran out or it was ended). |
 |  | `ArcProjectileHitPosition(Any[] pool, Number slot)` → Vector | Where it ended: the spot where it hit a player or a wall, or where its life ran out. |
 |  | `ShooterOfArcProjectile(Any[] pool, Number slot)` → Player | Who fired it. |
-|  | `LaunchArcProjectile(ref Any[] pool, in Vector start, in Vector velocity, in Any targets, in Player shooter = null, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Puts a projectile in the first free slot (nothing happens when the pool is full): it flies from start with velocity, pulled by gravity, and can hit the players in targets. radius is for hits (0 = a thin ray); look picks the Show... call that draws it. |
+|  | `LaunchArcProjectile(ref Any[] pool, in Vector start, in Vector velocity, in Any targets, in Player shooter = null, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Puts a projectile in the first free slot (nothing happens when the pool is full: check FreeArcProjectileSlot first). It flies from start with velocity, pulled by gravity, and can hit the players in targets. radius is for hits (0 = a thin ray); look picks the Show... call that draws it. |
 |  | `FireArcProjectile(ref Any[] pool, in Player shooter, in Number speed = 20, in Number look = 0, in Vector gravity = Down() * 5, in Number radius = 0, in Number lifetime = 3)` → method | Fires a projectile from the shooter's eyes the way they face, at speed, able to hit their enemies. Big ones start a little out from the shooter. |
 |  | `EndArcProjectile(ref Any[] pool, in Number slot)` → method | Ends the flying projectile in slot where it is now, with no player hit. |
 |  | `RemoveArcProjectile(ref Any[] pool, in Number slot)` → method | Empties slot, once you've handled its ended projectile. |
@@ -1392,7 +1398,7 @@ Keep each objective's progress (0 to 100) in a variable of yours.
 |  | `RemoveAllFromInventory(ref Any[] items, in Any item)` → method | Removes every copy of item. |
 |  | `StackCount(Any[] ids, Number[] counts, Any id)` → Number | How many of id the stacks hold. |
 |  | `AddToStack(ref Any[] ids, ref Number[] counts, in Any id, in Number amount = 1)` → method | Adds amount of id (making a new stack if needed). |
-|  | `TakeFromStack(ref Any[] ids, ref Number[] counts, in Any id, in Number amount = 1)` → method | Takes amount of id away (never below 0). |
+|  | `TakeFromStack(ref Any[] ids, ref Number[] counts, in Any id, in Number amount = 1)` → method | Takes amount of id away. A stack that runs out is removed from both arrays, so ids only lists what's there. |
 | ⚠ | `DroppedItemInReach(Vector[] dropSpots, Player player = EventPlayer(), Number reach = 2)` → Number | The index of the dropped item within reach of the player (-1 if none). dropSpots is your array of drop positions. |
 |  | `DropItem(ref Any[] dropItems, ref Vector[] dropSpots, ref Any[] dropEffects, ref Any[] dropTexts, in Any item, in String name, in Vector position, in Color color = Color.Yellow)` → method | Drops an item in the world: a glowing orb with its name. Keeps the item, spot, orb and label in four arrays of yours. |
 |  | `PickUpItem(ref Any[] dropItems, ref Vector[] dropSpots, ref Any[] dropEffects, ref Any[] dropTexts, ref Any[] items, in Number dropIndex)` → method | Picks up the dropped item at dropIndex into items, removing its orb and label. |

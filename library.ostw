@@ -21,7 +21,9 @@ import "core/core.ostw";
 import "math/math.ostw";
 import "math/random.ostw";
 import "time/time.ostw";
+import "time/timers.ostw";
 import "arrays/arrays.ostw";
+import "collections/collections.ostw";
 import "state/state.ostw";
 import "vectors/vectors.ostw";
 

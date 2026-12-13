@@ -5,11 +5,11 @@ import "self-test.lobby";
 
 globalvar define Zero;                    // 0, set while the game runs, so OSTW can't work the checks out itself
 globalvar define ZeroVector;              // Vector(Zero, Zero, Zero), for the same reason
-globalvar define Result;
 globalvar define Table;                   // Base1024Table() for the compression checks
 globalvar define T0;
 globalvar define T1;
 globalvar define T2;
+globalvar define Result;
 globalvar define ChecksRun;
 globalvar define Failures;
 globalvar define Finished;
@@ -1071,230 +1071,263 @@ void Checks30() "Checks 31"
     // #308  projectiles: FreeProjectileSlot([[1], 0])
     Result = FreeProjectileSlot([[(1 + Zero)], (0 + Zero)]);
     Check(AbsoluteValue(Result - 1) <= 0.001, 308, "projectiles: FreeProjectileSlot([[1], 0])");
-    // #309  maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night)
-    Result = IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night);
-    Check(Result == true, 309, "maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Worksh...");
-    // #310  maps: MapNameOf(2)
-    Result = MapNameOf((2 + Zero));
-    Check(Result == "Black Forest", 310, "maps: MapNameOf(2)");
+    // #309  projectiles: CountOf(NewProjectilePool(100))
+    Result = CountOf(NewProjectilePool((100 + Zero)));
+    Check(AbsoluteValue(Result - 64) <= 0.064, 309, "projectiles: CountOf(NewProjectilePool(100))");
+    // #310  projectiles: CountOf(NewArcProjectilePool(100))
+    Result = CountOf(NewArcProjectilePool((100 + Zero)));
+    Check(AbsoluteValue(Result - 64) <= 0.064, 310, "projectiles: CountOf(NewArcProjectilePool(100))");
 }
 
 void Checks31() "Checks 32"
 {
-    // #311  maps: MapRadiusOf(2)
+    // #311  maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night)
+    Result = IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Workshop_Expanse_Night);
+    Check(Result == true, 311, "maps: IsCurrentMap(Map.Workshop_Expanse) || IsCurrentMap(Map.Worksh...");
+    // #312  maps: MapNameOf(2)
+    Result = MapNameOf((2 + Zero));
+    Check(Result == "Black Forest", 312, "maps: MapNameOf(2)");
+    // #313  maps: MapRadiusOf(2)
     Result = MapRadiusOf((2 + Zero));
-    Check(AbsoluteValue(Result - 43.6) <= 0.0436, 311, "maps: MapRadiusOf(2)");
-    // #312  arrays: T0
+    Check(AbsoluteValue(Result - 43.6) <= 0.0436, 313, "maps: MapRadiusOf(2)");
+    // #314  arrays: T0
     SumArray(T0, T1, [(1 + Zero), (2 + Zero), (3 + Zero), (4 + Zero)]);
     Result = T0;
-    Check(AbsoluteValue(Result - 10) <= 0.01, 312, "arrays: T0");
-    // #313  arrays: T0
+    Check(AbsoluteValue(Result - 10) <= 0.01, 314, "arrays: T0");
+    // #315  arrays: T0
     AverageArray(T0, T1, [(2 + Zero), (4 + Zero), (9 + Zero)]);
     Result = T0;
-    Check(AbsoluteValue(Result - 5) <= 0.005, 313, "arrays: T0");
-    // #314  inventory: T1
+    Check(AbsoluteValue(Result - 5) <= 0.005, 315, "arrays: T0");
+    // #316  inventory: T1
     T0 = [(1 + Zero)];
     T1 = [(5 + Zero)];
     AddToStack(T0, T1, (1 + Zero), (2 + Zero));
     Result = T1;
-    Check(CountOf(Result) == 1 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [7][CurrentArrayIndex()]) <= 0.001), 314, "inventory: T1");
-    // #315  inventory: T0
+    Check(CountOf(Result) == 1 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [7][CurrentArrayIndex()]) <= 0.001), 316, "inventory: T1");
+    // #317  inventory: T0
     T0 = [(1 + Zero)];
     T1 = [(5 + Zero)];
     AddToStack(T0, T1, (4 + Zero), (1 + Zero));
     Result = T0;
-    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 4][CurrentArrayIndex()]) <= 0.001), 315, "inventory: T0");
-    // #316  inventory: T1
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [1, 4][CurrentArrayIndex()]) <= 0.001), 317, "inventory: T0");
+    // #318  inventory: T0
+    T0 = [(1 + Zero), (4 + Zero)];
+    T1 = [(2 + Zero), (3 + Zero)];
+    TakeFromStack(T0, T1, (1 + Zero), (5 + Zero));
+    Result = T0;
+    Check(CountOf(Result) == 1 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [4][CurrentArrayIndex()]) <= 0.001), 318, "inventory: T0");
+    // #319  inventory: T1
     T0 = [(1 + Zero), (4 + Zero)];
     T1 = [(2 + Zero), (3 + Zero)];
     TakeFromStack(T0, T1, (1 + Zero), (5 + Zero));
     Result = T1;
-    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [0, 3][CurrentArrayIndex()]) <= 0.001), 316, "inventory: T1");
-    // #317  inventory: CountOf(T0)
-    T0 = [(3 + Zero), (1 + Zero), (3 + Zero)];
-    RemoveOneFromInventory(T0, (3 + Zero));
-    Result = CountOf(T0);
-    Check(AbsoluteValue(Result - 2) <= 0.002, 317, "inventory: CountOf(T0)");
-    // #318  quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))
-    T0 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
-    Result = AbsoluteValue(XOf(VectorRotatedBy(T0, (Forward() + ZeroVector))));
-    Check(AbsoluteValue(Result - 1) <= 0.001, 318, "quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))");
-    // #319  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 0))
-    T0 = RotationFromYawPitchRoll((30 + Zero), (0 + Zero), (0 + Zero));
-    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (0 + Zero)));
-    Check(AbsoluteValue(Result - 0) <= 0.001, 319, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
-    // #320  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 20))
-    T0 = RotationFromYawPitchRoll((30 + Zero), (20 + Zero), (0 + Zero));
-    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (20 + Zero)));
-    Check(AbsoluteValue(Result - 0) <= 0.001, 320, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
+    Check(CountOf(Result) == 1 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [3][CurrentArrayIndex()]) <= 0.001), 319, "inventory: T1");
+    // #320  inventory: T1
+    T0 = [(1 + Zero), (4 + Zero)];
+    T1 = [(2 + Zero), (3 + Zero)];
+    TakeFromStack(T0, T1, (4 + Zero), (1 + Zero));
+    Result = T1;
+    Check(CountOf(Result) == 2 && IsTrueForAll(Result, AbsoluteValue(ArrayElement() - [2, 2][CurrentArrayIndex()]) <= 0.001), 320, "inventory: T1");
 }
 
 void Checks32() "Checks 33"
 {
-    // #321  quaternions: RotationAngle(T0)
+    // #321  projectiles: FreeProjectileSlot(T0)
+    T0 = NewProjectilePool((2 + Zero));
+    FireStraightProjectile(T0, HostPlayer());
+    FireStraightProjectile(T0, HostPlayer());
+    Result = FreeProjectileSlot(T0);
+    Check(AbsoluteValue(Result - -1) <= 0.001, 321, "projectiles: FreeProjectileSlot(T0)");
+    // #322  projectiles: FreeArcProjectileSlot(T0)
+    T0 = NewArcProjectilePool((1 + Zero));
+    FireArcProjectile(T0, HostPlayer());
+    Result = FreeArcProjectileSlot(T0);
+    Check(AbsoluteValue(Result - -1) <= 0.001, 322, "projectiles: FreeArcProjectileSlot(T0)");
+    // #323  inventory: CountOf(T0)
+    T0 = [(3 + Zero), (1 + Zero), (3 + Zero)];
+    RemoveOneFromInventory(T0, (3 + Zero));
+    Result = CountOf(T0);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 323, "inventory: CountOf(T0)");
+    // #324  quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
+    Result = AbsoluteValue(XOf(VectorRotatedBy(T0, (Forward() + ZeroVector))));
+    Check(AbsoluteValue(Result - 1) <= 0.001, 324, "quaternions: AbsoluteValue(XOf(VectorRotatedBy(T0, Forward())))");
+    // #325  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 0))
+    T0 = RotationFromYawPitchRoll((30 + Zero), (0 + Zero), (0 + Zero));
+    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (0 + Zero)));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 325, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
+    // #326  quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), DirectionFromAngles(30, 20))
+    T0 = RotationFromYawPitchRoll((30 + Zero), (20 + Zero), (0 + Zero));
+    Result = DistanceBetween(VectorRotatedBy(T0, (Forward() + ZeroVector)), DirectionFromAngles((30 + Zero), (20 + Zero)));
+    Check(AbsoluteValue(Result - 0) <= 0.001, 326, "quaternions: DistanceBetween(VectorRotatedBy(T0, Forward()), Direct...");
+    // #327  quaternions: RotationAngle(T0)
     T0 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
     Result = RotationAngle(T0);
-    Check(AbsoluteValue(Result - 90) <= 0.09, 321, "quaternions: RotationAngle(T0)");
-    // #322  quaternions: RotationAxis(T0)
+    Check(AbsoluteValue(Result - 90) <= 0.09, 327, "quaternions: RotationAngle(T0)");
+    // #328  quaternions: RotationAxis(T0)
     T0 = RotationFromAxisAngle((Left() + ZeroVector), (60 + Zero));
     Result = RotationAxis(T0);
-    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 322, "quaternions: RotationAxis(T0)");
-    // #323  quaternions: RotationAngle(T1)
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 328, "quaternions: RotationAxis(T0)");
+    // #329  quaternions: RotationAngle(T1)
     T0 = RotationFromAxisAngle((Up() + ZeroVector), (45 + Zero));
     T1 = CombinedRotation(T0, T0);
     Result = RotationAngle(T1);
-    Check(AbsoluteValue(Result - 90) <= 0.09, 323, "quaternions: RotationAngle(T1)");
-    // #324  quaternions: VectorRotatedBy(T2, T1)
+    Check(AbsoluteValue(Result - 90) <= 0.09, 329, "quaternions: RotationAngle(T1)");
+    // #330  quaternions: VectorRotatedBy(T2, T1)
     T0 = RotationFromAxisAngle((Up() + ZeroVector), (70 + Zero));
     T1 = VectorRotatedBy(T0, Vector((1 + Zero), (2 + Zero), (3 + Zero)));
     T2 = InverseRotation(T0);
     Result = VectorRotatedBy(T2, T1);
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 324, "quaternions: VectorRotatedBy(T2, T1)");
-    // #325  quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)
-    T0 = RotationFromAxisAngle((Left() + ZeroVector), (30 + Zero));
-    T1 = LocalToWorldSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, Vector((1 + Zero), (2 + Zero), (3 + Zero)));
-    Result = WorldToLocalSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, T1);
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 325, "quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)");
-    // #326  quaternions: VectorRotatedBy(T0, Forward())
-    T1 = (Forward() + ZeroVector);
-    T2 = (Left() + ZeroVector);
-    T0 = RotationFromTo(T1, T2);
-    Result = VectorRotatedBy(T0, (Forward() + ZeroVector));
-    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 326, "quaternions: VectorRotatedBy(T0, Forward())");
-    // #327  quaternions: RotationAngle(T2)
-    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
-    T1 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
-    T2 = SlerpedRotation(T0, T1, (0.5 + Zero));
-    Result = RotationAngle(T2);
-    Check(AbsoluteValue(Result - 45) <= 0.045, 327, "quaternions: RotationAngle(T2)");
-    // #328  quaternions: RotationForward(T0)
-    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
-    Result = RotationForward(T0);
-    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 328, "quaternions: RotationForward(T0)");
-    // #329  quaternions: RotationForward(T0)
-    T1 = (Left() + ZeroVector);
-    T0 = LookAtRotation(T1);
-    Result = RotationForward(T0);
-    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 329, "quaternions: RotationForward(T0)");
-    // #330  quaternions: RotationUp(T0)
-    T1 = (Left() + ZeroVector);
-    T0 = LookAtRotation(T1);
-    Result = RotationUp(T0);
-    Check(DistanceBetween(Result, Vector(0, 1, 0)) <= 0.001, 330, "quaternions: RotationUp(T0)");
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 330, "quaternions: VectorRotatedBy(T2, T1)");
 }
 
 void Checks33() "Checks 34"
 {
-    // #331  compression: NumberOfQuarterNumbers(["޼'޻ௌ޼ّ"])
+    // #331  quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)
+    T0 = RotationFromAxisAngle((Left() + ZeroVector), (30 + Zero));
+    T1 = LocalToWorldSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, Vector((1 + Zero), (2 + Zero), (3 + Zero)));
+    Result = WorldToLocalSpot(Vector((5 + Zero), (0 + Zero), (0 + Zero)), T0, T1);
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 331, "quaternions: WorldToLocalSpot(Vector(5, 0, 0), T0, T1)");
+    // #332  quaternions: VectorRotatedBy(T0, Forward())
+    T1 = (Forward() + ZeroVector);
+    T2 = (Left() + ZeroVector);
+    T0 = RotationFromTo(T1, T2);
+    Result = VectorRotatedBy(T0, (Forward() + ZeroVector));
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 332, "quaternions: VectorRotatedBy(T0, Forward())");
+    // #333  quaternions: RotationAngle(T2)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
+    T1 = RotationFromAxisAngle((Up() + ZeroVector), (90 + Zero));
+    T2 = SlerpedRotation(T0, T1, (0.5 + Zero));
+    Result = RotationAngle(T2);
+    Check(AbsoluteValue(Result - 45) <= 0.045, 333, "quaternions: RotationAngle(T2)");
+    // #334  quaternions: RotationForward(T0)
+    T0 = RotationFromAxisAngle((Up() + ZeroVector), (0 + Zero));
+    Result = RotationForward(T0);
+    Check(DistanceBetween(Result, Vector(0, 0, 1)) <= 0.001, 334, "quaternions: RotationForward(T0)");
+    // #335  quaternions: RotationForward(T0)
+    T1 = (Left() + ZeroVector);
+    T0 = LookAtRotation(T1);
+    Result = RotationForward(T0);
+    Check(DistanceBetween(Result, Vector(1, 0, 0)) <= 0.001, 335, "quaternions: RotationForward(T0)");
+    // #336  quaternions: RotationUp(T0)
+    T1 = (Left() + ZeroVector);
+    T0 = LookAtRotation(T1);
+    Result = RotationUp(T0);
+    Check(DistanceBetween(Result, Vector(0, 1, 0)) <= 0.001, 336, "quaternions: RotationUp(T0)");
+    // #337  compression: NumberOfQuarterNumbers(["޼'޻ௌ޼ّ"])
     Result = NumberOfQuarterNumbers(["޼'޻ௌ޼ّ"]);
-    Check(AbsoluteValue(Result - 3) <= 0.003, 331, "compression: NumberOfQuarterNumbers(['޼'޻ௌ޼ّ'])");
-    // #332  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 0)
+    Check(AbsoluteValue(Result - 3) <= 0.003, 337, "compression: NumberOfQuarterNumbers(['޼'޻ௌ޼ّ'])");
+    // #338  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 0)
     Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (0 + Zero));
-    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 332, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 0)");
-    // #333  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 1)
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 338, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 0)");
+    // #339  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 1)
     Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (1 + Zero));
-    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 333, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 1)");
-    // #334  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 2)
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 339, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 1)");
+    // #340  compression: QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], 2)
     Result = QuarterNumberAt(Table, ["޼'޻ௌ޼ّ"], (2 + Zero));
-    Check(AbsoluteValue(Result - 100) <= 0.1, 334, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 2)");
-    // #335  compression: NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"])
-    Result = NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"]);
-    Check(AbsoluteValue(Result - 2) <= 0.002, 335, "compression: NumberOfQuarterVectors(['޼࡜̆^޹੠؝୰'])");
-    // #336  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 0)
-    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (0 + Zero));
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 336, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 0)");
-    // #337  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 1)
-    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (1 + Zero));
-    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 337, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 1)");
-    // #338  compression: NumberOfTenthNumbers(["޼:޻ி޼஽"])
-    Result = NumberOfTenthNumbers(["޼:޻ி޼஽"]);
-    Check(AbsoluteValue(Result - 3) <= 0.003, 338, "compression: NumberOfTenthNumbers(['޼:޻ி޼஽'])");
-    // #339  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 0)
-    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (0 + Zero));
-    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 339, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 0)");
-    // #340  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 1)
-    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (1 + Zero));
-    Check(AbsoluteValue(Result - -2.2) <= 0.0022, 340, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 1)");
+    Check(AbsoluteValue(Result - 100) <= 0.1, 340, "compression: QuarterNumberAt(Table, ['޼'޻ௌ޼ّ'], 2)");
 }
 
 void Checks34() "Checks 35"
 {
-    // #341  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 2)
+    // #341  compression: NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"])
+    Result = NumberOfQuarterVectors(["޼࡜̆^޹੠؝୰"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 341, "compression: NumberOfQuarterVectors(['޼࡜̆^޹੠؝୰'])");
+    // #342  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 0)
+    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 342, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 0)");
+    // #343  compression: QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], 1)
+    Result = QuarterVectorAt(Table, ["޼࡜̆^޹੠؝୰"], (1 + Zero));
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 343, "compression: QuarterVectorAt(Table, ['޼࡜̆^޹੠؝୰'], 1)");
+    // #344  compression: NumberOfTenthNumbers(["޼:޻ி޼஽"])
+    Result = NumberOfTenthNumbers(["޼:޻ி޼஽"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 344, "compression: NumberOfTenthNumbers(['޼:޻ி޼஽'])");
+    // #345  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 0)
+    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 345, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 0)");
+    // #346  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 1)
+    Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.2) <= 0.0022, 346, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 1)");
+    // #347  compression: TenthNumberAt(Table, ["޼:޻ி޼஽"], 2)
     Result = TenthNumberAt(Table, ["޼:޻ி޼஽"], (2 + Zero));
-    Check(AbsoluteValue(Result - 100) <= 0.1, 341, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 2)");
-    // #342  compression: NumberOfTenthVectors(["޼̦&˾˶޻֯:˽঱"])
+    Check(AbsoluteValue(Result - 100) <= 0.1, 347, "compression: TenthNumberAt(Table, ['޼:޻ி޼஽'], 2)");
+    // #348  compression: NumberOfTenthVectors(["޼̦&˾˶޻֯:˽঱"])
     Result = NumberOfTenthVectors(["޼̦&˾˶޻֯:˽঱"]);
-    Check(AbsoluteValue(Result - 2) <= 0.002, 342, "compression: NumberOfTenthVectors(['޼̦&˾˶޻֯:˽঱'])");
-    // #343  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 0)
+    Check(AbsoluteValue(Result - 2) <= 0.002, 348, "compression: NumberOfTenthVectors(['޼̦&˾˶޻֯:˽঱'])");
+    // #349  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 0)
     Result = TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], (0 + Zero));
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 343, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 0)");
-    // #344  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 1)
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 349, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 0)");
+    // #350  compression: TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], 1)
     Result = TenthVectorAt(Table, ["޼̦&˾˶޻֯:˽঱"], (1 + Zero));
-    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.2)) <= 0.010397, 344, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 1)");
-    // #345  compression: NumberOfHundredthNumbers(["޼̔޻਺߰਀"])
-    Result = NumberOfHundredthNumbers(["޼̔޻਺߰਀"]);
-    Check(AbsoluteValue(Result - 3) <= 0.003, 345, "compression: NumberOfHundredthNumbers(['޼̔޻਺߰਀'])");
-    // #346  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 0)
-    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (0 + Zero));
-    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 346, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 0)");
-    // #347  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 1)
-    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (1 + Zero));
-    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 347, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 1)");
-    // #348  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 2)
-    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (2 + Zero));
-    Check(AbsoluteValue(Result - 100) <= 0.1, 348, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 2)");
-    // #349  compression: NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"])
-    Result = NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"]);
-    Check(AbsoluteValue(Result - 2) <= 0.002, 349, "compression: NumberOfHundredthVectors(['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'])");
-    // #350  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 0)
-    Result = HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], (0 + Zero));
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 350, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 0)");
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.2)) <= 0.010397, 350, "compression: TenthVectorAt(Table, ['޼̦&˾˶޻֯:˽঱'], 1)");
 }
 
 void Checks35() "Checks 36"
 {
-    // #351  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 1)
+    // #351  compression: NumberOfHundredthNumbers(["޼̔޻਺߰਀"])
+    Result = NumberOfHundredthNumbers(["޼̔޻਺߰਀"]);
+    Check(AbsoluteValue(Result - 3) <= 0.003, 351, "compression: NumberOfHundredthNumbers(['޼̔޻਺߰਀'])");
+    // #352  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 0)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (0 + Zero));
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 352, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 0)");
+    // #353  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 1)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (1 + Zero));
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 353, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 1)");
+    // #354  compression: HundredthNumberAt(Table, ["޼̔޻਺߰਀"], 2)
+    Result = HundredthNumberAt(Table, ["޼̔޻਺߰਀"], (2 + Zero));
+    Check(AbsoluteValue(Result - 100) <= 0.1, 354, "compression: HundredthNumberAt(Table, ['޼̔޻਺߰਀'], 2)");
+    // #355  compression: NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"])
+    Result = NumberOfHundredthVectors(["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"]);
+    Check(AbsoluteValue(Result - 2) <= 0.002, 355, "compression: NumberOfHundredthVectors(['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'])");
+    // #356  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 0)
+    Result = HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], (0 + Zero));
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 356, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 0)");
+    // #357  compression: HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], 1)
     Result = HundredthVectorAt(Table, ["޼˛޼͆޼֣޻࡚޼ࡿ޻֢"], (1 + Zero));
-    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 351, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 1)");
-    // #352  compression: NumberOfThousandthNumbers([")!ܾ(௓ੑ)˘࣮"])
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 357, "compression: HundredthVectorAt(Table, ['޼˛޼͆޼֣޻࡚޼ࡿ޻֢'], 1)");
+    // #358  compression: NumberOfThousandthNumbers([")!ܾ(௓ੑ)˘࣮"])
     Result = NumberOfThousandthNumbers([")!ܾ(௓ੑ)˘࣮"]);
-    Check(AbsoluteValue(Result - 3) <= 0.003, 352, "compression: NumberOfThousandthNumbers([')!ܾ(௓ੑ)˘࣮'])");
-    // #353  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 0)
+    Check(AbsoluteValue(Result - 3) <= 0.003, 358, "compression: NumberOfThousandthNumbers([')!ܾ(௓ੑ)˘࣮'])");
+    // #359  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 0)
     Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (0 + Zero));
-    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 353, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 0)");
-    // #354  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 1)
+    Check(AbsoluteValue(Result - 1.5) <= 0.0015, 359, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 0)");
+    // #360  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 1)
     Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (1 + Zero));
-    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 354, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 1)");
-    // #355  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 2)
+    Check(AbsoluteValue(Result - -2.25) <= 0.00225, 360, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 1)");
+}
+
+void Checks36() "Checks 37"
+{
+    // #361  compression: ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], 2)
     Result = ThousandthNumberAt(Table, [")!ܾ(௓ੑ)˘࣮"], (2 + Zero));
-    Check(AbsoluteValue(Result - 100) <= 0.1, 355, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 2)");
-    // #356  compression: NumberOfThousandthVectors(["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"])
+    Check(AbsoluteValue(Result - 100) <= 0.1, 361, "compression: ThousandthNumberAt(Table, [')!ܾ(௓ੑ)˘࣮'], 2)");
+    // #362  compression: NumberOfThousandthVectors(["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"])
     Result = NumberOfThousandthVectors(["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"]);
-    Check(AbsoluteValue(Result - 2) <= 0.002, 356, "compression: NumberOfThousandthVectors(['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'])");
-    // #357  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 0)
+    Check(AbsoluteValue(Result - 2) <= 0.002, 362, "compression: NumberOfThousandthVectors(['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'])");
+    // #363  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 0)
     Result = ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], (0 + Zero));
-    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 357, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 0)");
-    // #358  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 1)
+    Check(DistanceBetween(Result, Vector(1, 2, 3)) <= 0.003742, 363, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 0)");
+    // #364  compression: ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], 1)
     Result = ThousandthVectorAt(Table, ["޼˻¢҉&૎޻ܑ࡜˔৤ெ઴"], (1 + Zero));
-    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 358, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 1)");
+    Check(DistanceBetween(Result, Vector(-4.5, 6, -7.25)) <= 0.010431, 364, "compression: ThousandthVectorAt(Table, ['޼˻¢҉&૎޻ܑ࡜˔৤ெ઴'], 1)");
 }
 
 rule: "Run every check, then show the results"
 {
+    Failures = [];
     Zero = 0;
     ZeroVector = Vector(Zero, Zero, Zero);
-    Failures = [];
     Table = Base1024Table();
-    CreateHudText(AllPlayers(Team.All), Finished ? <"Library self-test: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :
-        <"Library self-test: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :
-        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
-    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,
-        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
     // Overwatch's own conventions, to read failures by. The library's math assumes the usual cross product (Left cross Forward
     // is Down, which is also what OSTW computes) and a yaw of 0 for Forward.
     CreateHudText(AllPlayers(Team.All), null, null, <"Overwatch: Left cross Forward = <0>, yaw of Forward = <1>", CrossProduct(Left() + ZeroVector,
         Forward()), HorizontalAngleFromDirection(Forward() + ZeroVector)>, Location.Right, 0, Color.White, Color.White, Color.White,
         HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), Finished ? <"Library self-test: <0> of <1> checks passed", ChecksRun - CountOf(Failures), ChecksRun> :
+        <"Library self-test: <0> checks run...", ChecksRun>, null, null, Location.Top, 0, Finished && CountOf(Failures) == 0 ? Color.Green :
+        (Finished ? Color.Red : Color.White), Color.White, Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
+    CreateHudText(AllPlayers(Team.All), null, "Every failure is in the Workshop Inspector too", null, Location.Top, 1, Color.White, Color.White,
+        Color.White, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
     CreateHudText(CountOf(Failures) > 0 ? AllPlayers(Team.All) : null, null, null, Failures[0], Location.Left, 0, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
     CreateHudText(CountOf(Failures) > 1 ? AllPlayers(Team.All) : null, null, null, Failures[1], Location.Left, 1, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
     CreateHudText(CountOf(Failures) > 2 ? AllPlayers(Team.All) : null, null, null, Failures[2], Location.Left, 2, Color.White, Color.White, Color.Red, HudTextRev.VisibleToSortOrderStringAndColor, Spectators.DefaultVisibility);
@@ -1374,6 +1407,8 @@ rule: "Run every check, then show the results"
     Checks34();
     MinWait();
     Checks35();
+    MinWait();
+    Checks36();
     MinWait();
     Finished = true;
 }
